@@ -26,7 +26,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react"
-import { BellIcon, FilePlus2Icon, SearchIcon, SigmaIcon, CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, ClockIcon, SendIcon, LinkIcon, DownloadIcon, PlusIcon, FlaskConicalIcon, XIcon, GitForkIcon, LayoutListIcon, MailIcon, PencilIcon, SaveIcon, RepeatIcon, TagIcon, TagsIcon, Trash2Icon, WebhookIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BellIcon, FilePlus2Icon, SearchIcon, SigmaIcon, CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, ClockIcon, SendIcon, LinkIcon, DownloadIcon, UploadIcon, PlusIcon, FlaskConicalIcon, XIcon, GitForkIcon, LayoutListIcon, MailIcon, PencilIcon, SaveIcon, RepeatIcon, TagIcon, TagsIcon, Trash2Icon, WebhookIcon, ZapIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { RichTextEditor } from "@/components/rich-text-editor"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -41,7 +41,7 @@ import { ActionsMenu, MenuSubmit } from "@/components/actions-menu"
 import { useT } from "@/i18n/client"
 import { usePhone } from "@/lib/use-phone"
 import { cn } from "@/lib/utils"
-import { ACTIONS, DATA_STEPS, stepKey, triggerKey, validate, WAIT_UNITS, type Graph, type NodeType, type TraceStep } from "@/automations/graph"
+import { ACTIONS, DATA_STEPS, stepKey, triggerKey, validate, WAIT_UNITS, GraphInput, type Graph, type NodeType, type TraceStep } from "@/automations/graph"
 import { creatableFor, deletableFor, def, OBJECTS, searchFields, objectsFor, OPS_FOR, parseRecordTrigger, SCHEDULE_OBJECTS, splitPath, writableFor, type Field, type Kind, type ObjectKey, type RefList } from "@/automations/objects"
 import { saveWorkflow, setActiveAction, testPickers, testRun, testSamples, type TestPicker } from "../actions"
 import { useLeaveGuard } from "@/components/save-bar"
@@ -519,6 +519,27 @@ function Editor({ id, name: initialName, description: initialDescription, graph,
     a.click()
     URL.revokeObjectURL(a.href)
   }
+  // Load an exported file (or a bare graph) into this workflow; nothing is saved until "Speichern".
+  const fileInput = useRef<HTMLInputElement>(null)
+  const importJson = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 500_000) return void toast.error(t("automations.importInvalid"))
+    let raw: { name?: unknown; description?: unknown; graph?: unknown } | null = null
+    try {
+      raw = JSON.parse(await file.text())
+    } catch {}
+    // GraphInput: positions optional (a graph written by hand or by Claude), filled by layout().
+    const parsed = GraphInput.safeParse(raw?.graph ?? raw)
+    if (!parsed.success) return void toast.error(t("automations.importInvalid"))
+    setNodes(parsed.data.nodes.map((n) => ({ ...n, data: n.data as Data })) as FlowNode[])
+    setEdges(parsed.data.edges.map((e) => ({ ...e, sourceHandle: e.sourceHandle ?? null, label: branchLabel(e.sourceHandle) })))
+    if (typeof raw?.name === "string" && raw.name.trim()) setName(raw.name.slice(0, 200))
+    if (typeof raw?.description === "string") setDescription(raw.description.slice(0, 2000))
+    setSelected(null)
+    setTest(null)
+    setDirty(true)
+    toast.success(t("automations.importLoaded"))
+  }
   const sel = nodes.find((n) => n.id === selected)
   const phone = usePhone()
   const select = (nid: string | null) => (setSelected(nid), setNodes((ns) => ns.map((n) => (n.selected !== (n.id === nid) ? { ...n, selected: n.id === nid } : n))))
@@ -708,6 +729,11 @@ function Editor({ id, name: initialName, description: initialDescription, graph,
               <DropdownMenuItem onClick={exportJson}>
                 <DownloadIcon /> {t("automations.export")}
               </DropdownMenuItem>
+              {canEdit && (
+                <DropdownMenuItem onClick={() => fileInput.current?.click()}>
+                  <UploadIcon /> {t("automations.importInto")}
+                </DropdownMenuItem>
+              )}
               {canEdit && <DropdownMenuSeparator />}
               {canEdit && (
                 <MenuSubmit form="trash-workflow" icon={<Trash2Icon />} destructive>
@@ -715,6 +741,7 @@ function Editor({ id, name: initialName, description: initialDescription, graph,
                 </MenuSubmit>
               )}
             </ActionsMenu>
+            <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" aria-hidden tabIndex={-1} onChange={(e) => (importJson(e.target.files?.[0]), (e.target.value = ""))} />
           </div>
         </div>
         <div ref={box} className="relative h-[calc(100dvh-14rem)] min-h-[420px] overflow-hidden rounded-xl border bg-background md:h-[calc(100dvh-10.5rem)]">

@@ -5089,6 +5089,8 @@
     "importFile": "JSON-Datei",
     "importButton": "Importieren",
     "importInvalid": "Das ist keine gültige exportierte Automation.",
+    "importInto": "Aus Datei laden",
+    "importLoaded": "Datei geladen – prüfen und speichern.",
     "activated": "Automation ist aktiv.",
     "deactivated": "Automation ist aus.",
     "activeHint": "Aktiv: Änderungen gelten für neue Schritte, auch bei Durchläufen, die gerade warten.",

@@ -196,6 +196,7 @@ export async function saveBilling(fd: FormData) {
     vat_id: vat,
     tax_mode: fd.get("tax_mode") === "small_business" ? "small_business" : "standard",
     short_invoices: fd.get("short_invoices") === "1",
+    ticket_vat_rate: [19, 7, 0].find((r) => String(r) === fd.get("ticket_vat_rate")) ?? 19,
     register: text(fd, "register", 200),
     representatives: text(fd, "representatives", 300),
     bank_name: text(fd, "bank_name", 100),

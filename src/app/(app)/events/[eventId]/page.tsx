@@ -38,7 +38,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const none = Promise.resolve({ data: null, count: null })
   const on = (m: string, p: string) => ctx.modules.has(m) && ctx.can(p)
   const mails = on("email", "email.view")
-  const [{ data: ev }, { data: sold }, { data: types }, { count: waiting }, { data: slots }, defs, { count: orders }, { count: shifts }, { count: lists }, { data: projects }, { count: campaigns }, { data: locations }, { data: templates }] = await Promise.all([
+  const [{ data: ev }, { data: sold }, { data: types }, { count: waiting }, { data: slots }, defs, { count: orders }, { count: shifts }, { count: lists }, { data: projects }, { count: campaigns }, { data: locations }, { data: templates }, { data: limitTypes }] = await Promise.all([
     ctx.supabase.from("events").select("*, locations(name, address), email_templates(name)").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     tickets ? ctx.supabase.from("tickets").select("type_id, status, price").eq("event_id", eventId).in("status", ["valid", "used"]) : none,
     tickets ? ctx.supabase.from("ticket_types").select("id, guest_list_id, for_members").eq("event_id", eventId) : none,
@@ -65,6 +65,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     // Choices for the inline properties (saved place, mail template).
     canManage ? ctx.supabase.from("locations").select("id, name").eq("org_id", ctx.org.id).order("name") : none,
     canManage && mails ? ctx.supabase.from("email_templates").select("id, name").eq("org_id", ctx.org.id).order("name") : none,
+    // Membership types with a visit limit: does this event count for them (by its type)? Info only.
+    on("members", "members.view") ? ctx.supabase.from("membership_types").select("name, visit_limit, visit_event_types").eq("org_id", ctx.org.id).eq("active", true).not("visit_limit", "is", null).order("name") : none,
   ])
   if (!ev) notFound()
 
@@ -150,6 +152,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     prop("venue_name", t("eventsPage.venueNameShort"), ev.venue_name),
     prop("venue_address", t("eventsPage.venueAddressShort"), ev.venue_address),
     prop("capacity", t("eventsPage.capacityShort"), ev.capacity == null ? null : String(ev.capacity), { kind: "number", display: ev.capacity == null ? undefined : String(ev.capacity) }),
+    ...((limitTypes?.length ?? 0) > 0
+      ? [
+          {
+            label: t("eventsPage.countsAsVisit"),
+            value: (() => {
+              const counts = (limitTypes ?? []).filter((m) => !m.visit_event_types || (ev.event_type_id && m.visit_event_types.includes(ev.event_type_id)))
+              return counts.length ? t.list(counts.map((m) => m.name)) : <span className="text-muted-foreground">{t("eventsPage.countsAsVisitNone")}</span>
+            })(),
+          },
+        ]
+      : []),
     ...(mails && (canManage || ev.email_templates)
       ? [prop("email_template_id", t("eventsPage.emailTemplate"), ev.email_template_id, { kind: "choice", options: (templates ?? []).map((x) => ({ value: x.id, label: x.name })), display: ev.email_templates?.name })]
       : []),

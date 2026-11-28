@@ -78,6 +78,11 @@ export default async function InvoiceSettings({ searchParams }: PageProps<"/invo
             <Label htmlFor="b-tax_mode">{t("invoices.taxStatus")}</Label>
             <Choice id="b-tax_mode" name="tax_mode" label={t("invoices.taxStatus")} required defaultValue={b?.tax_mode ?? "standard"} options={(["standard", "small_business"] as const).map((x) => ({ value: x, label: t(`invoices.taxModes.${x}`) }))} />
           </div>
+          <div className="grid gap-2">
+            <Label htmlFor="b-ticket_vat">{t("invoices.ticketVat")}</Label>
+            <Choice id="b-ticket_vat" name="ticket_vat_rate" label={t("invoices.ticketVat")} required defaultValue={String(b?.ticket_vat_rate ?? 19)} options={["19", "7", "0"].map((r) => ({ value: r, label: `${r} %` }))} />
+            <p className="text-xs text-muted-foreground">{t("invoices.ticketVatHint")}</p>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {field("tax_number", t("invoices.taxNumber"), b?.tax_number, { maxLength: 50, placeholder: "214/5678/1234" })}
             {field("vat_id", t("invoices.vatId"), b?.vat_id, { maxLength: 20, placeholder: "DE123456789" })}

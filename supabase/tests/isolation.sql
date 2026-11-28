@@ -1500,9 +1500,9 @@ begin
     begin
       insert into public.events (org_id, title, slug, starts_at, status) values (org_a, 'Mitglieder', 'mo-ev', now() + interval '3 days', 'published') returning id into v_pe;
       insert into public.ticket_types (org_id, event_id, name, price) values (org_a, v_pe, 'Normal', 1000);
-      insert into public.ticket_types (org_id, event_id, name, price, members_only, vat_rate) values (org_a, v_pe, 'Mitglied', 500, true, 7);
+      insert into public.ticket_types (org_id, event_id, name, price, members_only) values (org_a, v_pe, 'Mitglied', 500, true);
       select count(*) into n from public.ticket_offer(v_pe); assert n = 1, 'public offer hides members-only types';
-      select count(*) into n from public.ticket_offer_for(v_pe, null, null, true) where members_only and vat_rate = 7; assert n = 1, 'member offer has them, with the VAT rate';
+      select count(*) into n from public.ticket_offer_for(v_pe, null, null, true) where members_only and vat_rate = (select coalesce((select case when tax_mode = 'small_business' then 0 else ticket_vat_rate end from public.org_billing where org_id = org_a), 19)); assert n = 1, 'member offer has them, with the org''s ticket VAT rate';
       assert not has_function_privilege('anon', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'anon must not ask for the member offer';
       assert not has_function_privilege('authenticated', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'signed-in users must not ask for the member offer';
     end;

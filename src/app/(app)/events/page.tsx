@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { BulkBar } from "@/components/bulk-bar"
 import { SubmitButton } from "@/components/submit-button"
-import { bulkRestoreEvents, bulkTrashEvents } from "./actions"
+import { bulkCancelEvents, bulkRestoreEvents, bulkTrashEvents } from "./actions"
 import { notFound, redirect } from "next/navigation"
 import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
-import { CalendarDaysIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { CalendarDaysIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XCircleIcon } from "lucide-react"
 import { Segments } from "@/components/segments"
 import { ActionsMenu, MenuLink } from "@/components/actions-menu"
 import { FilterMenu } from "@/components/filter-menu"
@@ -160,9 +160,14 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
               <RotateCcwIcon /> {t("eventsPage.restore")}
             </SubmitButton>
           ) : (
+            <>
+            <SubmitButton size="sm" variant="ghost" formAction={bulkCancelEvents} data-confirm="eventsPage.confirmCancelMany">
+              <XCircleIcon /> {t("eventsPage.series.cancel")}
+            </SubmitButton>
             <SubmitButton size="sm" variant="ghost" formAction={bulkTrashEvents} data-confirm="common.confirmTrashMany" className="text-destructive hover:text-destructive">
               <Trash2Icon /> {t("common.toTrash")}
             </SubmitButton>
+            </>
           )}
         </BulkBar>
       )}

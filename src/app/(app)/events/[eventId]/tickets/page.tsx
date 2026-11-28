@@ -408,12 +408,6 @@ function TypeForm({ t, eventId, ty, tiers }: { t: T; eventId: string; ty?: Ticke
           </TipLabel>
           <TypedInput kind="number" id="ty-quota" name="quota" min={1} step={1} defaultValue={ty?.quota ?? ""} placeholder="∞" />
         </div>
-        <div className="grid gap-2">
-          <TipLabel htmlFor="ty-vat" tip={t("tickets.vatHint")}>
-            {t("tickets.vat")}
-          </TipLabel>
-          <Choice id="ty-vat" name="vat_rate" label={t("tickets.vat")} required defaultValue={String(ty?.vat_rate ?? 19)} options={["19", "7", "0"].map((r) => ({ value: r, label: `${r} %` }))} />
-        </div>
       </div>
       {ty && (
         <div className="flex items-center gap-1">

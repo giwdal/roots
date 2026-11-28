@@ -78,7 +78,7 @@ const Offer = z.object({
   price: z.number().int().describe("Base price in cents"),
   final_price: z.number().int().describe("Price to pay in cents (tier + code applied)"),
   tier_name: z.string().nullable(),
-  vat_rate: z.number().int().describe("VAT in % contained in the price (19, 7 or 0; show none for Kleinunternehmer orgs)"),
+  vat_rate: z.number().int().describe("VAT in % contained in the price (the org's ticket rate; 0 for Kleinunternehmer)"),
   code_applies: z.boolean(),
   remaining: z.number().int().nullable().describe("Left (null = unlimited)"),
   sales_start: ts.nullable(),

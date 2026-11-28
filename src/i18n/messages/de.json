@@ -1436,6 +1436,9 @@
     "deleted": "Typ gelöscht."
   },
   "eventsPage": {
+    "confirmCancelMany": {"one": "Dieses Event absagen? Es bleibt öffentlich sichtbar, als abgesagt markiert; verkaufte Tickets erstattest du einzeln.", "other": "Diese {count} Events absagen? Sie bleiben öffentlich sichtbar, als abgesagt markiert; verkaufte Tickets erstattest du einzeln."},
+    "countsAsVisit": "Zählt als Besuch für",
+    "countsAsVisitNone": "für keine Mitgliedsart (der Event-Typ entscheidet)",
     "series": {"repeat": "Duplizieren / Wiederholen", "repeatHint": "Legt neue Events mit allen Einstellungen, Ticketarten und Gästelisten (ohne Gäste) an. Line-up, Schichten und Rabattcodes werden nicht kopiert; jedes Event bleibt danach einzeln bearbeitbar.", "first": "Erster neuer Termin", "every": "Wiederholen", "once": "Nein, nur eine Kopie", "everyOptions": {"week": "Jede Woche", "2weeks": "Alle 2 Wochen", "month": "Jeden Monat (gleicher Wochentag)"}, "count": "Anzahl neuer Termine", "countHint": "Nur beim Wiederholen, höchstens 52.", "publish": "Gleich veröffentlichen", "create": "Anlegen", "copied": "Kopie angelegt – Datum und Angaben prüfen.", "created": {"one": "1 Termin angelegt.", "other": "{count} Termine angelegt."}, "title": {"one": "Serie · 1 Termin", "other": "Serie · {count} Termine"}, "more": "Weitere Termine", "changeTime": "Uhrzeit ändern", "cancel": "Absagen", "scope": "Für welche Termine?", "thisOne": "Nur diesen", "following": "Diesen und alle folgenden", "startTime": "Beginn", "endTime": "Ende (optional)", "timeHint": "Das Datum bleibt. Ohne Ende bleibt die Dauer gleich; ein Ende vor dem Beginn liegt am nächsten Tag.", "retimed": {"one": "Uhrzeit geändert.", "other": "Uhrzeit bei {count} Terminen geändert."}, "cancelHint": "Abgesagte Events bleiben öffentlich sichtbar und sind als abgesagt markiert; an der Tür wird niemand mehr eingelassen. Bereits verkaufte Tickets erstattest du einzeln.", "confirmCancel": "Wirklich absagen?", "cancelled": {"one": "Termin abgesagt.", "other": "{count} Termine abgesagt."}},
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",
@@ -1855,8 +1858,6 @@
     "membersOnlyLabel": "Nur für Mitglieder",
     "membersOnlyBadge": "nur Mitglieder",
     "membersOnlyHint": "Wird nicht im öffentlichen Shop angeboten, sondern nur im Mitgliederbereich – für alle mit aktiver Mitgliedschaft.",
-    "vat": "MwSt.",
-    "vatHint": "Im Preis enthaltene Umsatzsteuer, z. B. 7 % für Konzerte, 19 % für Partys, 0 % wenn steuerfrei. Kleinunternehmer: wird nicht ausgewiesen.",
     "tiers": "Preisstufen",
     "tiersHint": "Die erste Stufe, die nicht ausverkauft und nicht abgelaufen ist, gilt (z. B. Early Bird → Regulär → Abendkasse). Ohne Stufen gilt der Preis oben.",
     "tierName": "Name der Stufe",
@@ -2211,6 +2212,8 @@
     "representativesPlaceholder": "z. B. Vorstand: Erika Muster, Max Muster",
     "register": "Register (optional)",
     "taxSection": "Steuer",
+    "ticketVat": "MwSt. auf Tickets",
+    "ticketVatHint": "Im Ticketpreis enthaltene Umsatzsteuer, z. B. 7 % für Konzerte, 19 % für Partys. Wird im Ticketshop angezeigt; bei Kleinunternehmer gilt 0.",
     "taxStatus": "Umsatzsteuer",
     "taxModes": {
       "standard": "Regelbesteuerung (19 % / 7 %)",

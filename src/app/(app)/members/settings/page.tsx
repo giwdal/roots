@@ -19,7 +19,7 @@ import { requirePerm } from "@/lib/context"
 import { formatMoney } from "@/lib/inputs"
 import type { Tables } from "@/lib/supabase/types"
 import { param, siteUrl, withParams } from "@/lib/url"
-import { INTERVALS, type Interval } from "@/members/dues"
+import { INTERVALS, PRORATE_BY, type Interval } from "@/members/dues"
 import { deleteType, saveSettings, saveType } from "../actions"
 import { Field } from "../membership-parts"
 
@@ -62,7 +62,7 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
                   feeText(x),
                   x.entry_fee_cents ? t("membership.entryFeeShort", { fee: t.money(x.entry_fee_cents) }) : null,
                   x.notice_months ? t("membership.noticeShortValue", { n: x.notice_months }) : null,
-                  x.prorate && t("membership.prorate"),
+                  x.prorate && t.dynamic(`membership.prorateBy.${x.prorate_by}`),
                   x.visit_limit ? t("membership.visitLimitShort", { n: x.visit_limit }) : null,
                   x.visit_limit && x.visit_event_types
                     ? t("membership.countRuleShort", { types: t.list(x.visit_event_types.map((id) => eventTypes?.find((e) => e.id === id)?.name ?? "?")) })
@@ -187,11 +187,12 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
           <p className="text-xs text-muted-foreground">{t("membership.countRuleHint")}</p>
         </fieldset>
       )}
+      <div className="grid gap-2">
+        <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
+        <Choice id={`t-prorate-${id}`} name="prorate" label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
+        <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
+      </div>
       <div className="grid gap-2.5">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-primary" name="prorate" value="on" defaultChecked={type?.prorate ?? false} />
-          {t("membership.prorate")}
-        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} />
           {t("membership.feeIsMinimum")}

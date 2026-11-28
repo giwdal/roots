@@ -1205,14 +1205,14 @@ isOneToOne: true
                   ]
                 },"membership_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Relationships: [
                     {
@@ -2315,14 +2315,14 @@ isOneToOne: false
                   ]
                 },"ticket_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null,"vat_rate": number
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vat_rate"?: number
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vat_rate"?: number
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

@@ -60,3 +60,16 @@ test("builder elements: trimmed, unknown kinds dropped, ids kept or made", () =>
   assert.equal(readElements("{"), null)
   assert.equal(readElements("{}"), null)
 })
+
+test("steps and the payment step: parsed, payment only once on membership forms, cash only when allowed", () => {
+  const els = readElements(JSON.stringify([{ kind: "step", title: " Bank " }, { kind: "payment", cash: false }]))
+  assert.deepEqual(els.map((e) => [e.kind, e.title ?? e.cash]), [["step", "Bank"], ["payment", false]])
+  assert.equal(checkElements(els, "membership", []), null)
+  assert.equal(checkElements(els, "contact", []), "errors.invalid_input")
+  assert.equal(checkElements([...els, { ...els[1], id: "zz" }], "membership", []), "errors.invalid_input")
+  const form = [{ id: "a", kind: "field", field: "email", required: true }, { id: "b", kind: "field", field: "membership.type", required: true }, els[1]]
+  const ctx = { purpose: "membership", customDefs: [], typeIds: ["t1"], today: "2026-11-14" }
+  const get = (v) => (k) => ({ email: "a@b.de", "membership.type": "t1", payment: v })[k] ?? ""
+  assert.equal(readSubmission(form, get("cash"), ctx).data.payment, "online") // cash not allowed here
+  assert.equal(readSubmission([form[0], form[1], { ...els[1], cash: true }], get("cash"), ctx).data.payment, "cash")
+})

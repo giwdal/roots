@@ -59,7 +59,7 @@ export async function saveForm(fd: FormData) {
       status,
       intro: str(fd, "intro", 5000),
       success_text: str(fd, "success_text", 2000),
-      settings: { tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20) },
+      settings: { tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20), auto_accept: fd.get("auto_accept") === "on" },
       elements: elements as never,
     })
     .eq("id", id)

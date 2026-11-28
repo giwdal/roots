@@ -29,6 +29,8 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
       <>
         <p className="rounded-lg border bg-muted px-4 py-3 whitespace-pre-line">{form.success_text || t("forms.thanks")}</p>
         {param(sp, "done") === "nomail" && <p className="text-sm text-muted-foreground">{t("forms.confirmFailed")}</p>}
+        {Number(param(sp, "cash")) > 0 && <p className="text-sm">{t("forms.cashNote", { amount: t.money(Number(param(sp, "cash"))) })}</p>}
+        {param(sp, "unpaid") && <p className="text-sm text-muted-foreground">{t("forms.payCancelled")}</p>}
       </>
     ) : (
       <FormRenderer form={form} site={site} slug={slug} org={s.org.name} />

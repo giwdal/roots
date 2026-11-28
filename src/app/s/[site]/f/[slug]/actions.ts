@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation"
 import { submitPublicForm } from "@/forms/public"
 import { getT } from "@/i18n/server"
-import { siteActionPath } from "@/lib/url"
+import { siteActionPath, siteUrl } from "@/lib/url"
 import { getSite } from "../../data"
 import type { PublicForm } from "./data"
 
@@ -11,7 +11,8 @@ type State = { error: string; values: Record<string, string>; attempt: number }
 
 // Public: anyone. The form must be published (public_form), every value is validated against the form's own
 // elements, then stored with the service role. Contact forms create/update the contact right away; membership
-// applications wait for the board (Forms → submissions).
+// applications wait for the board (Forms → submissions), unless the form accepts directly (setting or payment step):
+// then the member exists at once and a payment step sends the person to the payment provider.
 export async function submitForm(prev: State, fd: FormData): Promise<State> {
   const t = await getT()
   const values = Object.fromEntries([...fd.entries()].filter(([k, v]) => !k.startsWith("$") && typeof v === "string").map(([k, v]) => [k, String(v).slice(0, 2000)]))
@@ -23,10 +24,14 @@ export async function submitForm(prev: State, fd: FormData): Promise<State> {
   const { data } = s ? await s.db.rpc("public_form", { p_org: s.org.id, p_slug: slug }) : { data: null }
   if (!s || !data) return fail(t("forms.closed"))
   const form = data as unknown as PublicForm
-  const r = await submitPublicForm(s.org, form, (k) => values[k] ?? "", t)
+  const r = await submitPublicForm(s.org, form, (k) => values[k] ?? "", t, {
+    done: siteUrl(site, `/f/${slug}?done=1`, s.org.site_domain),
+    unpaid: siteUrl(site, `/f/${slug}?done=1&unpaid=1`, s.org.site_domain),
+  })
   if ("error" in r) {
     const label = r.field?.startsWith("custom.") ? form.custom_fields.find((d) => `custom.${d.key}` === r.field)?.label : r.field
     return fail(t.has(r.error) ? t.dynamic(r.error) : t("errors.invalid_input"), label)
   }
-  redirect(`${siteActionPath(site, `/f/${slug}`)}?done=${r.mailFailed ? "nomail" : "1"}`)
+  if (r.payUrl) redirect(r.payUrl)
+  redirect(`${siteActionPath(site, `/f/${slug}`)}?done=${r.mailFailed ? "nomail" : "1"}${r.cash ? `&cash=${r.cash}` : ""}`)
 }

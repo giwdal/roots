@@ -48,7 +48,7 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t.dynamic(`forms.kinds.${e.kind}`)}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                {e.kind === "field" ? label(e.field) : e.kind === "consent" ? e.label : e.kind === "text" ? e.body.slice(0, 80) : t("forms.mandate")}
+                {e.kind === "field" ? label(e.field) : e.kind === "consent" ? e.label : e.kind === "text" ? e.body.slice(0, 80) : e.kind === "step" ? e.title : e.kind === "payment" ? t("forms.kinds.payment") : t("forms.mandate")}
               </span>
               {!disabled && (
                 <div className="flex shrink-0 gap-1">
@@ -89,6 +89,21 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
               </div>
             )}
             {e.kind === "mandate" && <p className="text-xs text-muted-foreground">{t("forms.mandateHint")}</p>}
+            {e.kind === "step" && (
+              <div className="grid gap-2">
+                <Label htmlFor={`s-${e.key}`}>{t("forms.stepTitle")}</Label>
+                <Input id={`s-${e.key}`} value={e.title} onChange={(v) => patch(e.key, { title: v.target.value })} maxLength={200} disabled={disabled} />
+                <p className="text-xs text-muted-foreground">{t("forms.stepHint")}</p>
+              </div>
+            )}
+            {e.kind === "payment" && (
+              <div className="grid gap-2">
+                <p className="text-xs text-muted-foreground">{t("forms.paymentHint")}</p>
+                <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                  <input type="checkbox" checked={e.cash} onChange={(v) => patch(e.key, { cash: v.target.checked })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.paymentCash")}
+                </label>
+              </div>
+            )}
             {(e.kind === "field" || e.kind === "consent") && (
               <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
                 <input type="checkbox" checked={e.required} onChange={(v) => patch(e.key, { required: v.target.checked })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.required")}
@@ -118,7 +133,9 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             )}
             <DropdownMenuItem onClick={() => add({ id: "", kind: "text", body: "" })}>{t("forms.kinds.text")}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => add({ id: "", kind: "consent", label: t("forms.consent"), required: true })}>{t("forms.kinds.consent")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => add({ id: "", kind: "step", title: "" })}>{t("forms.kinds.step")}</DropdownMenuItem>
             {membership && !rows.some((r) => r.kind === "mandate") && <DropdownMenuItem onClick={() => add({ id: "", kind: "mandate" })}>{t("forms.mandate")}</DropdownMenuItem>}
+            {membership && !rows.some((r) => r.kind === "payment") && <DropdownMenuItem onClick={() => add({ id: "", kind: "payment", cash: true })}>{t("forms.kinds.payment")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

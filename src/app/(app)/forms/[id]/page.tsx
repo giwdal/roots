@@ -28,7 +28,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
     ...defs.map((d) => ({ value: `custom.${d.key}`, label: d.label })),
     ...(purpose === "membership" ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label) })) : []),
   ]
-  const settings = form.settings as { tags?: string[] }
+  const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")
 
   return (
@@ -66,6 +66,15 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                   <TagSelect id="s-tags" name="tags" options={(tagRows ?? []) as unknown as string[]} defaultValue={settings.tags ?? []} creatable disabled={!canManage} />
                   <p className="text-xs text-muted-foreground">{t("forms.tagsHelp")}</p>
                 </div>
+                {form.purpose === "membership" && (
+                  <div className="grid gap-1">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="auto_accept" value="on" defaultChecked={settings.auto_accept ?? false} className="size-4 accent-primary" />
+                      {t("forms.autoAccept")}
+                    </label>
+                    <p className="text-xs text-muted-foreground">{t("forms.autoAcceptHint")}</p>
+                  </div>
+                )}
               </fieldset>
             </FormCard>
           }

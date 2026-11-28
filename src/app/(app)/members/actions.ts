@@ -8,7 +8,7 @@ import { back } from "@/lib/url"
 import type { ImportOutcome } from "@/components/csv-import"
 import { loadFields, patchCustom, readCustom } from "@/lib/custom-fields"
 import { validRangeFormat } from "@/lib/number-ranges"
-import { INTERVALS } from "@/members/dues"
+import { INTERVALS, PRORATE_BY, type ProrateBy } from "@/members/dues"
 import { readVisitTypes } from "@/members/visit-rule"
 import * as members from "@/members/server"
 import { compact, CREDITOR_ID, PAYMENT_METHODS, today, type Fail } from "@/members/server"
@@ -235,7 +235,8 @@ export async function saveType(fd: FormData) {
     interval,
     notice_months: Math.min(24, Math.max(0, Math.floor(Number(fd.get("notice_months")) || 0))),
     active: !fd.has("active") || fd.getAll("active").includes("on"), // new types have no checkbox
-    prorate: fd.get("prorate") === "on",
+    prorate: PRORATE_BY.includes(fd.get("prorate") as ProrateBy),
+    prorate_by: PRORATE_BY.find((x) => x === fd.get("prorate")) ?? "months",
     fee_is_minimum: fd.get("fee_is_minimum") === "on",
     visit_limit: (() => {
       const n = Math.floor(Number(fd.get("visit_limit")))

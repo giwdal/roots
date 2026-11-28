@@ -11,7 +11,7 @@ import { sendOrgEmail } from "@/lib/org-email"
 import type { Database } from "@/lib/supabase/types"
 import { siteUrl } from "@/lib/url"
 import type { CustomValues } from "@/lib/custom-fields"
-import { billable, earliestEnd, periodFee, periods, type Interval } from "./dues"
+import { billable, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
 import { IMPORT_FIELDS, readMember, type MemberRow } from "./fields"
 import { pain008 } from "./sepa"
 import { bicValid, ibanValid } from "@/lib/inputs"
@@ -27,7 +27,7 @@ const fail = (error: string, extra?: Omit<Fail, "error">): Fail => ({ error, ...
 const dbFail = (e: { code?: string; message: string }): Fail => ({ error: "db", db: e })
 
 /** "2027", "Q2 2027", "H1 2027", "03/2027" */
-function periodLabel(interval: Interval, start: string) {
+export function periodLabel(interval: Interval, start: string) {
   const [y, m] = start.split("-").map(Number)
   if (interval === "quarter") return `Q${Math.ceil(m / 3)} ${y}`
   if (interval === "half_year") return `H${m <= 6 ? 1 : 2} ${y}`
@@ -165,7 +165,7 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
   const [{ data: members }, { data: settings }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, starts_on, ends_on, paused_from, paused_until, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate)")
+      .select("id, starts_on, ends_on, paused_from, paused_until, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by)")
       .eq("org_id", orgId)
       .is("deleted_at", null)
       .lte("starts_on", to)
@@ -185,7 +185,7 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
         membership_id: m.id,
         kind: "fee" as const,
         description: `${m.types!.name} ${periodLabel(interval, p.start)}`.slice(0, 140),
-        amount_cents: periodFee(fee, interval, p, m, m.types!.prorate),
+        amount_cents: periodFee(fee, interval, p, m, m.types!.prorate, m.types!.prorate_by as ProrateBy),
         period_start: p.start,
         due_on: `${p.start.slice(0, 8)}${dueDay}`,
       }))

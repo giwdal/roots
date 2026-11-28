@@ -10,6 +10,6 @@ export type PublicForm = {
   elements: Element[]
   success_text: string | null
   custom_fields: Omit<FieldDef, "required">[]
-  types: { id: string; name: string; fee_cents: number; interval: string; entry_fee_cents: number }[]
+  types: { id: string; name: string; fee_cents: number; interval: string; entry_fee_cents: number; prorate: boolean; prorate_by: string }[]
   creditor: { name: string | null; id: string | null } | null
 }

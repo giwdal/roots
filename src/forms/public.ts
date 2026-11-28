@@ -4,7 +4,10 @@
 import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { readSubmission } from "@/forms/elements"
-import { upsertContact } from "@/forms/server"
+import { membershipFromSubmission, upsertContact } from "@/forms/server"
+import { firstPayment, type Interval } from "@/members/dues"
+import { periodLabel } from "@/members/server"
+import { createOrder, startCheckout } from "@/payments/server"
 import type { T } from "@/i18n/translate"
 import { sendOrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -14,7 +17,8 @@ export async function submitPublicForm(
   form: PublicForm,
   value: (key: string) => string,
   t: T,
-): Promise<{ error: string; field?: string } | { id: string; mailFailed: boolean }> {
+  urls?: { done: string; unpaid: string }, // where the payment provider sends the person back (hosted page)
+): Promise<{ error: string; field?: string } | { id: string; mailFailed: boolean; payUrl?: string; cash?: number }> {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
   const r = readSubmission(form.elements, value, {
     purpose: form.purpose,
@@ -27,6 +31,8 @@ export async function submitPublicForm(
   const db = createAdminClient()
   const { data: f } = await db.from("forms").select("settings").eq("id", form.id).single()
   const tags = ((f?.settings as { tags?: string[] })?.tags ?? []).slice(0, 20)
+  // Membership forms with "Direkt aufnehmen" or a payment step make the member right away (no board acceptance).
+  const direct = form.purpose === "membership" && (!!(f?.settings as { auto_accept?: boolean })?.auto_accept || !!r.data.payment)
   let contactId: string | null = null
   if (form.purpose === "contact") {
     try {
@@ -46,11 +52,38 @@ export async function submitPublicForm(
       contact_id: contactId,
       status: form.purpose === "contact" ? "accepted" : "new",
     })
-    .select("id")
+    .select("id, created_at")
     .single()
   if (error) {
     console.error(error)
     return { error: "errors.generic" }
+  }
+  let payUrl: string | undefined
+  let cash: number | undefined
+  if (direct) {
+    try {
+      const m = await membershipFromSubmission(db, org.id, r.data, row.created_at, tags, (type) => t("membership.entryFeeText", { type }))
+      await db.from("form_submissions").update({ status: "accepted", contact_id: m.contactId, membership_id: m.membershipId }).eq("id", row.id)
+      if (r.data.payment) {
+        const due = await firstDues(db, org.id, m.membershipId, form, r.data.membership!.type_id)
+        if (due.total > 0 && r.data.payment === "cash") cash = due.total
+        if (due.total > 0 && r.data.payment === "online" && urls) {
+          const order = await createOrder({
+            orgId: org.id,
+            sourceModule: "members",
+            sourceId: m.membershipId,
+            customerEmail: r.data.contact.email ?? undefined,
+            customerName: [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ") || undefined,
+            metadata: { due_ids: due.ids },
+            items: due.lines,
+          })
+          payUrl = await startCheckout(order, { successUrl: urls.done, cancelUrl: urls.unpaid })
+        }
+      }
+    } catch (e) {
+      // The submission is stored either way; the board can still accept it by hand under Einsendungen.
+      console.error("direct membership", e)
+    }
   }
   deliverSoon()
   // Confirmation to the submitter; the submission counts either way, the page says when the mail couldn't go out.
@@ -64,5 +97,29 @@ export async function submitPublicForm(
       html: text.split("\n").map((l) => `<p style="margin:0 0 4px">${l.replace(/[<>&]/g, (x) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[x]!)}</p>`).join(""),
     }, { kind: "form.confirmation", entity: "forms", entityId: form.id }).catch(() => false))
   }
-  return { id: row.id, mailFailed }
+  return { id: row.id, mailFailed, ...(payUrl && { payUrl }), ...(cash && { cash }) }
+}
+
+// The first period's (pro-rata) fee as a dues entry due today, plus the entry fee entry membershipFromSubmission made.
+async function firstDues(db: ReturnType<typeof createAdminClient>, orgId: string, membershipId: string, form: PublicForm, typeId: string) {
+  const type = form.types.find((x) => x.id === typeId)!
+  const { data: m } = await db.from("memberships").select("starts_on").eq("id", membershipId).single()
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  const p = firstPayment(type, m!.starts_on)
+  if (p.period && p.fee > 0)
+    await db.from("member_dues").insert({
+      org_id: orgId,
+      membership_id: membershipId,
+      kind: "fee",
+      description: `${type.name} ${periodLabel(type.interval as Interval, p.period.start)}`.slice(0, 140),
+      amount_cents: p.fee,
+      period_start: p.period.start,
+      due_on: today,
+    })
+  const { data: dues } = await db.from("member_dues").select("id, description, amount_cents").eq("membership_id", membershipId).eq("status", "open")
+  return {
+    ids: (dues ?? []).map((d) => d.id),
+    total: (dues ?? []).reduce((n, d) => n + d.amount_cents, 0),
+    lines: (dues ?? []).map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents, sourceId: d.id })),
+  }
 }

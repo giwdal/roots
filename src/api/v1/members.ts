@@ -40,9 +40,10 @@ const MembershipType = z.object({
   visit_limit: z.number().int().nullable().describe("Counting visits allowed per membership (null = unlimited); the door blocks after that unless overridden"),
   visit_event_types: z.array(uuid).nullable().describe("Event types whose events count towards the limit (see GET /event-types); null = every event counts"),
   prorate: z.boolean(),
+  prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, active"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -54,6 +55,7 @@ const TypeInput = z
     visit_limit: z.number().int().min(1).max(1000).nullable().describe("Counting visits allowed per membership (null = unlimited)"),
     visit_event_types: z.array(uuid).max(50).nullable().describe("Only events of these event types count towards the limit (ids from GET /event-types); null or [] = every event counts. Events without a type don't count under a list"),
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
+    prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
   })
   .partial()
@@ -74,6 +76,7 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.notice_months !== undefined && { notice_months: b.notice_months }),
   ...(b.visit_limit !== undefined && { visit_limit: b.visit_limit }),
   ...(b.prorate !== undefined && { prorate: b.prorate }),
+  ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
   ...(b.active !== undefined && { active: b.active }),
 })

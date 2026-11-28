@@ -28,6 +28,8 @@ const elementSchemas = (id: z.ZodType<string | undefined>) =>
     z.object({ id, kind: z.literal("text"), body: z.string().max(5000) }).strict(),
     z.object({ id, kind: z.literal("consent"), label: z.string().min(1).max(1000), required: z.boolean().default(true) }).strict(),
     z.object({ id, kind: z.literal("mandate").describe("SEPA direct debit mandate (membership forms only, once)") }).strict(),
+    z.object({ id, kind: z.literal("step").describe("Starts a new step: the public form shows one step at a time"), title: z.string().max(200).default("") }).strict(),
+    z.object({ id, kind: z.literal("payment").describe("Membership forms only, once: shows the first (pro-rata) amount and lets the person pay it right away online, or in cash when `cash` is true. Such forms accept new members immediately"), cash: z.boolean().default(false) }).strict(),
   ])
 const ElementOut = elementSchemas(elementId)
 const ElementIn = elementSchemas(elementId.optional().describe("Keep existing ids; omit for new elements"))
@@ -36,12 +38,13 @@ const FormDetail = Form.extend({
   intro: z.string().nullable(),
   success_text: z.string().nullable(),
   tags: z.array(z.string()).describe("Tags added to contacts created from submissions"),
+  auto_accept: z.boolean().describe("Membership forms: submissions become members right away (no acceptance under submissions); always the case with a payment element"),
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
@@ -143,6 +146,7 @@ export const endpoints: Endpoint[] = [
         intro: z.string().max(5000).nullable(),
         success_text: z.string().max(2000).nullable(),
         tags: z.array(z.string().max(40)).max(20),
+        auto_accept: z.boolean(),
         elements: z.array(ElementIn).max(100),
       })
       .partial()
@@ -150,12 +154,15 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, elements: els, slug, intro, success_text, ...rest } = body
+      const { tags, auto_accept, elements: els, slug, intro, success_text, ...rest } = body
       const patch: Database["public"]["Tables"]["forms"]["Update"] = { ...rest }
       if (slug !== undefined) patch.slug = slugify(slug)
       if (intro !== undefined) patch.intro = intro?.trim() || null
       if (success_text !== undefined) patch.success_text = success_text?.trim() || null
-      if (tags) patch.settings = { tags: parseTags(tags.join(",")).slice(0, 20) }
+      if (tags || auto_accept !== undefined) {
+        const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }) }
+      }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)
         const custom = (await loadFields(db, orgId, "contacts")).map((d) => d.key)

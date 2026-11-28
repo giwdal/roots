@@ -46,12 +46,35 @@ export function earliestEnd(today: string, noticeMonths: number, interval: Inter
   return iso(ay, Math.floor((am - 1) / step) * step + step, 0)
 }
 
-/** Fee for one period; with pro-rata, only the months the membership touches and isn't paused count (joining in November = 2/12). */
-export function periodFee(feeCents: number, interval: Interval, p: { start: string; end: string }, m: { starts_on: string; ends_on: string | null } & Pause, prorate: boolean) {
+/** How the joining month counts with pro-rata: whole month, thirds (day 1–10 all, 11–20 two thirds, 21+ one third) or per day. */
+export type ProrateBy = "months" | "thirds" | "days"
+export const PRORATE_BY: ProrateBy[] = ["months", "thirds", "days"]
+
+/** Share of the joining month still to pay when joining on `day` ("YYYY-MM-DD"). */
+export function joiningShare(day: string, by: ProrateBy) {
+  const [y, m, d] = parts(day)
+  if (by === "months") return 1
+  if (by === "thirds") return d <= 10 ? 1 : d <= 20 ? 2 / 3 : 1 / 3
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return (dim - d + 1) / dim
+}
+
+/**
+ * Fee for one period; with pro-rata, only the months the membership touches and isn't paused count (joining in November
+ * = 2/12), the joining month by `by`. Thirds and days are rounded down to whole euros.
+ */
+export function periodFee(feeCents: number, interval: Interval, p: { start: string; end: string }, m: { starts_on: string; ends_on: string | null } & Pause, prorate: boolean, by: ProrateBy = "months") {
   if (!prorate || interval === "none") return feeCents
   const months = periods("month", p.start, p.end)
-  const covered = months.filter((x) => billable(m, x)).length
-  return Math.round((feeCents * covered) / months.length)
+  const covered = months.reduce((n, x) => n + (!billable(m, x) ? 0 : m.starts_on > x.start ? joiningShare(m.starts_on, by) : 1), 0)
+  const amount = (feeCents * covered) / months.length
+  return by === "months" ? Math.round(amount) : Math.floor(amount / 100 + 1e-9) * 100
+}
+
+/** The billing period that contains `day` (for a first payment at sign-up). */
+export function periodOf(interval: Exclude<Interval, "none">, day: string) {
+  const [y] = parts(day)
+  return periods(interval, `${y - 1}-12-01`, day).at(-1)!
 }
 
 /** Who "Erinnerung an alle Überfälligen" mails, as sendReminders() picks them: overdue, open, not in a SEPA run. */
@@ -75,4 +98,15 @@ export function paidUntil(dues: { kind: string; period_start: string | null; sta
     until = periodEnd(d.period_start!, interval)
   }
   return until
+}
+
+/**
+ * What a new member pays at sign-up for a type: the (pro-rata) fee of the period they join in, plus the entry fee.
+ * Types without an interval have no period fee. Same numbers on the public form and on the server.
+ */
+export function firstPayment(t: { fee_cents: number; interval: string; prorate: boolean; prorate_by: string; entry_fee_cents: number }, startsOn: string) {
+  const interval = t.interval as Interval
+  const period = interval === "none" || t.fee_cents <= 0 ? null : periodOf(interval, startsOn)
+  const fee = period ? periodFee(t.fee_cents, interval, period, { starts_on: startsOn, ends_on: null }, t.prorate, t.prorate_by as ProrateBy) : 0
+  return { period, fee, entry: t.entry_fee_cents, total: fee + t.entry_fee_cents }
 }

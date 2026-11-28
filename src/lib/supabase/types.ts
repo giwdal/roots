@@ -2315,14 +2315,14 @@ isOneToOne: false
                   ]
                 },"ticket_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null,"vat_rate": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vat_rate"?: number
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vat_rate"?: number
                   }
                   Relationships: [
                     {
@@ -2978,7 +2978,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "reserve_tickets":
-{ Args: { "p_code"?: string,"p_event": string,"p_items": Json,"p_minutes": number,"p_order": string,"p_waitlist"?: string }; Returns: {
+{ Args: { "p_code"?: string,"p_event": string,"p_items": Json,"p_member"?: boolean,"p_minutes": number,"p_order": string,"p_waitlist"?: string }; Returns: {
               "checked_in_at": string | null,
 "checked_in_by": string | null,
 "code": string,
@@ -3084,7 +3084,12 @@ isOneToOne: false
                            },
 "ticket_offer":
 { Args: { "p_code"?: string,"p_event": string,"p_waitlist"?: string }; Returns: {
-              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string
+              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"members_only": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string,"vat_rate": number
+            }[]
+                           },
+"ticket_offer_for":
+{ Args: { "p_code": string,"p_event": string,"p_member": boolean,"p_waitlist": string }; Returns: {
+              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"members_only": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string,"vat_rate": number
             }[]
                            },
 "tickets_public":

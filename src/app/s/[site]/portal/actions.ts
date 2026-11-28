@@ -4,12 +4,14 @@ import { redirect } from "next/navigation"
 import { deliverSoon } from "@/events/worker"
 import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { back, siteActionPath } from "@/lib/url"
+import { back, siteActionPath, siteUrl } from "@/lib/url"
 import { earliestEnd, type Interval } from "@/members/dues"
 import { sendLoginLink } from "@/portal/login"
 import { getPortalContact, signIn, signOut } from "@/portal/session"
 import { getSite } from "../data"
 import { ibanValid } from "@/lib/inputs"
+import { isActiveMember } from "@/portal/sections/tickets"
+import { buyTickets } from "@/tickets/server"
 
 const str = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
@@ -111,4 +113,43 @@ export async function cancelMyMembership(fd: FormData) {
   if (error) back(here, { error: t("errors.generic") })
   deliverSoon() // membership.ended → board
   back(here, { ok: t("portal.cancelled", { date: t.date(endsOn) }) })
+}
+
+// ---------- tickets section: members-only tickets ----------
+
+const BUYER_ERRORS = ["tickets.soldOut", "tickets.notOnSale", "tickets.priceChanged"]
+
+/** Buy tickets of a members-only type as a signed-in person with an active membership (checked again here). */
+export async function buyAsMember(fd: FormData) {
+  const t = await getT()
+  const s = await site(fd)
+  const me = await getPortalContact(s.org.id)
+  if (!me) back(s.here, { error: t("portal.signInFirst") })
+  if (!me.contact.email || !(await isActiveMember(s.org.id, me.contact.id))) back(s.here, { error: t("portal.tickets.membersOnly") })
+  const eventId = String(fd.get("event") ?? "")
+  const typeId = String(fd.get("type") ?? "")
+  const { data: ev } = await createAdminClient().from("events").select("id, max_tickets_per_order").eq("id", eventId).eq("org_id", s.org.id).eq("status", "published").is("deleted_at", null).maybeSingle()
+  const n = Math.floor(Number(fd.get("quantity")))
+  if (!ev || !/^[0-9a-f-]{36}$/.test(typeId)) back(s.here, { error: t("tickets.notOnSale") })
+  if (!(n >= 1 && n <= ev.max_tickets_per_order)) back(s.here, { error: t("shop.tooMany", { max: ev.max_tickets_per_order }) })
+  const name = [me.contact.first_name, me.contact.last_name].filter(Boolean).join(" ") || me.contact.email
+  let url: string
+  try {
+    url = await buyTickets({
+      orgId: s.org.id,
+      eventId: ev.id,
+      email: me.contact.email,
+      name,
+      code: null,
+      member: true,
+      items: Array.from({ length: n }, (_, i) => ({ typeId, holderName: i === 0 ? name : null })),
+      successUrl: (order, token) => siteUrl(s.slug, `/t/${order}?k=${token}&paid=1`, s.org.site_domain),
+      cancelUrl: siteUrl(s.slug, "/portal?tab=tickets", s.org.site_domain),
+    })
+  } catch (e) {
+    const key = e instanceof Error ? e.message : ""
+    if (!BUYER_ERRORS.includes(key)) console.error("member tickets", s.slug, key)
+    back(s.here, { error: BUYER_ERRORS.includes(key) ? t.dynamic(key) : t("shop.unavailable") })
+  }
+  redirect(url)
 }

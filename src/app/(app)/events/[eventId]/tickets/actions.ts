@@ -17,6 +17,8 @@ async function manager(eventId: string) {
   return { ctx, t, here }
 }
 
+const VAT_RATES = [19, 7, 0] as const
+
 function readType(fd: FormData) {
   const name = String(fd.get("name") ?? "").trim().slice(0, 100)
   const description = String(fd.get("description") ?? "").trim().slice(0, 1000) || null
@@ -30,7 +32,7 @@ function readType(fd: FormData) {
     checkTicketType({ name, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null }) ??
     (sales_start === undefined || sales_end === undefined ? "errors.invalid_time" : null)
   if (error) return { error }
-  return { row: { name, description, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null, hidden: fd.get("hidden") === "1" } }
+  return { row: { name, description, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null, hidden: fd.get("hidden") === "1", members_only: fd.get("members_only") === "1", vat_rate: VAT_RATES.find((r) => String(r) === fd.get("vat_rate")) ?? 19 } }
 }
 
 // Price tiers posted by <TierRows> (one value per row and field, read by index).

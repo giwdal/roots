@@ -1495,6 +1495,17 @@ begin
     end;
     reset role;
     assert not has_function_privilege('anon', 'public.copy_event(uuid, timestamptz[], uuid, text)', 'execute'), 'anon must not copy events';
+    -- members-only ticket types: never in the public offer, only via ticket_offer_for (service role)
+    declare v_pe uuid;
+    begin
+      insert into public.events (org_id, title, slug, starts_at, status) values (org_a, 'Mitglieder', 'mo-ev', now() + interval '3 days', 'published') returning id into v_pe;
+      insert into public.ticket_types (org_id, event_id, name, price) values (org_a, v_pe, 'Normal', 1000);
+      insert into public.ticket_types (org_id, event_id, name, price, members_only, vat_rate) values (org_a, v_pe, 'Mitglied', 500, true, 7);
+      select count(*) into n from public.ticket_offer(v_pe); assert n = 1, 'public offer hides members-only types';
+      select count(*) into n from public.ticket_offer_for(v_pe, null, null, true) where members_only and vat_rate = 7; assert n = 1, 'member offer has them, with the VAT rate';
+      assert not has_function_privilege('anon', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'anon must not ask for the member offer';
+      assert not has_function_privilege('authenticated', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'signed-in users must not ask for the member offer';
+    end;
     assert not has_table_privilege('anon', 'public.event_types', 'select'), 'anon sees no types';
     assert not has_column_privilege('anon', 'public.events', 'event_type_id', 'select'), 'anon must not read events.event_type_id';
   end;

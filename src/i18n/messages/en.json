@@ -1852,6 +1852,11 @@
     "hiddenBadge": "hidden",
     "hiddenLabel": "Hidden",
     "hiddenHint": "Only available with a code that unlocks this type (e.g. a crew link).",
+    "membersOnlyLabel": "Members only",
+    "membersOnlyBadge": "members only",
+    "membersOnlyHint": "Not offered in the public shop, only in the member area – for everyone with an active membership.",
+    "vat": "VAT",
+    "vatHint": "VAT contained in the price, e.g. 7 % for concerts, 19 % for parties, 0 % if exempt. Small business (Kleinunternehmer): not shown.",
     "tiers": "Price tiers",
     "tiersHint": "The first tier that isn't sold out or expired applies (e.g. early bird → regular → door). Without tiers the price above applies.",
     "tierName": "Tier name",
@@ -1960,6 +1965,7 @@
     "settingsSaved": "Ticket settings saved."
   },
   "shop": {
+    "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
     "soldOut": "sold out",
@@ -3714,6 +3720,11 @@
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
+      "forMembers": "For members",
+      "quantity": "Quantity",
+      "buy": "Buy",
+      "get": "Sign up",
+      "membersOnly": "These tickets are only for people with an active membership.",
       "none": "No tickets yet.",
       "count": {
         "one": "{count} ticket",

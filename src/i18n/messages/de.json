@@ -1852,6 +1852,11 @@
     "hiddenBadge": "versteckt",
     "hiddenLabel": "Versteckt",
     "hiddenHint": "Nur mit einem Code erhältlich, der diese Ticketart freischaltet (z. B. Crew-Link).",
+    "membersOnlyLabel": "Nur für Mitglieder",
+    "membersOnlyBadge": "nur Mitglieder",
+    "membersOnlyHint": "Wird nicht im öffentlichen Shop angeboten, sondern nur im Mitgliederbereich – für alle mit aktiver Mitgliedschaft.",
+    "vat": "MwSt.",
+    "vatHint": "Im Preis enthaltene Umsatzsteuer, z. B. 7 % für Konzerte, 19 % für Partys, 0 % wenn steuerfrei. Kleinunternehmer: wird nicht ausgewiesen.",
     "tiers": "Preisstufen",
     "tiersHint": "Die erste Stufe, die nicht ausverkauft und nicht abgelaufen ist, gilt (z. B. Early Bird → Regulär → Abendkasse). Ohne Stufen gilt der Preis oben.",
     "tierName": "Name der Stufe",
@@ -1960,6 +1965,7 @@
     "settingsSaved": "Ticket-Einstellungen gespeichert."
   },
   "shop": {
+    "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",
     "soldOut": "ausverkauft",
@@ -3714,6 +3720,11 @@
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
+      "forMembers": "Für Mitglieder",
+      "quantity": "Anzahl",
+      "buy": "Kaufen",
+      "get": "Anmelden",
+      "membersOnly": "Diese Tickets gibt es nur mit aktiver Mitgliedschaft.",
       "none": "Noch keine Tickets.",
       "count": {
         "one": "{count} Ticket",

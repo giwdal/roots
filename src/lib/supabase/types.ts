@@ -865,6 +865,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"form_links": {
+                  Row: {
+                    "contact_id": string | null,"created_at": string,"created_by": string | null,"email": string | null,"expires_at": string,"first_name": string | null,"form_id": string,"id": string,"last_name": string | null,"org_id": string,"submission_id": string | null,"token": string,"updated_at": string,"updated_by": string | null,"used_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"expires_at"?: string,"first_name"?: string | null,"form_id": string,"id"?: string,"last_name"?: string | null,"org_id": string,"submission_id"?: string | null,"token"?: string,"updated_at"?: string,"updated_by"?: string | null,"used_at"?: string | null
+                  }
+                  Update: {
+                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"expires_at"?: string,"first_name"?: string | null,"form_id"?: string,"id"?: string,"last_name"?: string | null,"org_id"?: string,"submission_id"?: string | null,"token"?: string,"updated_at"?: string,"updated_by"?: string | null,"used_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_invites_form_id_fkey"
+      columns: ["form_id"]
+isOneToOne: false
+      referencedRelation: "forms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_invites_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_invites_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "form_submissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_links_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"form_submissions": {
                   Row: {
                     "contact_id": string | null,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"email": string | null,"form_id": string,"id": string,"membership_id": string | null,"org_id": string,"status": string,"updated_at": string,"updated_by": string | null

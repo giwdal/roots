@@ -4,6 +4,7 @@
 import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { readSubmission } from "@/forms/elements"
+import { formGate, markLinkUsed } from "@/forms/links"
 import { membershipFromSubmission, upsertContact } from "@/forms/server"
 import { firstPayment, type Interval } from "@/members/dues"
 import { periodLabel } from "@/members/server"
@@ -18,7 +19,10 @@ export async function submitPublicForm(
   value: (key: string) => string,
   t: T,
   urls?: { done: string; unpaid: string }, // where the payment provider sends the person back (hosted page)
+  linkToken?: string, // personal link (?l=): required on link-only forms, used up by this submission
 ): Promise<{ error: string; field?: string } | { id: string; mailFailed: boolean; payUrl?: string; cash?: number }> {
+  const gate = await formGate(form.id, linkToken)
+  if (!gate.open) return { error: "forms.linkOnly" }
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
   const r = readSubmission(form.elements, value, {
     purpose: form.purpose,
@@ -58,6 +62,7 @@ export async function submitPublicForm(
     console.error(error)
     return { error: "errors.generic" }
   }
+  if (gate.link) await markLinkUsed(gate.link.id, row.id)
   let payUrl: string | undefined
   let cash: number | undefined
   if (direct) {

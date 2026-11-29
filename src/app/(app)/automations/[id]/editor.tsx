@@ -26,7 +26,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react"
-import { BellIcon, FilePlus2Icon, SearchIcon, SigmaIcon, CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, ClockIcon, SendIcon, DownloadIcon, PlusIcon, FlaskConicalIcon, XIcon, GitForkIcon, LayoutListIcon, MailIcon, PencilIcon, SaveIcon, RepeatIcon, TagIcon, TagsIcon, Trash2Icon, WebhookIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BellIcon, FilePlus2Icon, SearchIcon, SigmaIcon, CheckIcon, ChevronsUpDownIcon, CircleAlertIcon, ClockIcon, SendIcon, LinkIcon, DownloadIcon, PlusIcon, FlaskConicalIcon, XIcon, GitForkIcon, LayoutListIcon, MailIcon, PencilIcon, SaveIcon, RepeatIcon, TagIcon, TagsIcon, Trash2Icon, WebhookIcon, ZapIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { RichTextEditor } from "@/components/rich-text-editor"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -110,6 +110,7 @@ const ICONS: Record<NodeType, LucideIcon> = {
   aggregate: SigmaIcon,
   for_each: RepeatIcon,
   telegram: SendIcon,
+  send_form_link: LinkIcon,
 }
 const DEFAULTS: Record<NodeType, Data> = {
   trigger: { event: "" },
@@ -127,12 +128,13 @@ const DEFAULTS: Record<NodeType, Data> = {
   aggregate: { object: "", rules: [], op: "count", field: "", label: "" },
   for_each: { object: "", rules: [], sort: "", dir: "asc", limit: 50, label: "" },
   telegram: { chat_id: "", text: "" },
+  send_form_link: { form_id: "" },
 }
 // The step picker's groups; each group has one colour (icon tiles on the cards and in the picker).
 const PALETTE: { section: string; types: NodeType[] }[] = [
   { section: "logic", types: ["condition", "wait"] },
   { section: "query", types: ["find_record", "aggregate", "for_each"] },
-  { section: "send", types: ["send_email", "notify_team", "telegram"] },
+  { section: "send", types: ["send_email", "send_form_link", "notify_team", "telegram"] },
   { section: "data", types: ["add_tag", "remove_tag", "set_field", "create_record", "delete_record"] },
   { section: "connect", types: ["webhook"] },
 ]
@@ -916,6 +918,19 @@ function Inspector({
           {field("text", t("automations.text"), { maxLength: 4000 })}
           {chips("text")}
         </>
+      )}
+      {type === "send_form_link" && (
+        <div className="grid gap-1">
+          <Label htmlFor="in-form">{t("automations.form")}</Label>
+          <NativeSelect id="in-form" value={String(d.form_id ?? "")} disabled={!canEdit} onChange={(e) => onChange({ form_id: e.target.value })} className="w-full">
+            <NativeSelectOption value="">{t("automations.pickForm")}</NativeSelectOption>
+            {(options.refs.forms ?? []).map((f) => (
+              <NativeSelectOption key={f.value} value={f.value}>
+                {f.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
       )}
       {type === "webhook" && field("url", "URL", { type: "url", placeholder: "https://…" })}
       {type === "notify_team" && (

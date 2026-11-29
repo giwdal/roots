@@ -1,14 +1,20 @@
 import { notFound } from "next/navigation"
-import { CircleSlashIcon, RotateCcwIcon, SendIcon, Trash2Icon } from "lucide-react"
+import Link from "next/link"
+import { CircleSlashIcon, LinkIcon, RotateCcwIcon, SendIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuExport, MenuSeparator, MenuSubmit } from "@/components/actions-menu"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page"
 import { Segments } from "@/components/segments"
 import { SubmitButton } from "@/components/submit-button"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { UrlSheet } from "@/components/url-sheet"
+import { accessOf, formLinkUrl } from "@/forms/links"
 import { getT } from "@/i18n/server"
 import type { requirePerm } from "@/lib/context"
 import { siteUrl } from "@/lib/url"
-import { setFormStatus, trashForm } from "../actions"
+import { createLink, deleteLink, setFormStatus, trashForm } from "../actions"
 import { FormBadge } from "../badges"
 
 /**
@@ -20,13 +26,16 @@ import { FormBadge } from "../badges"
 export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, id: string, view: "builder" | "submissions") {
   const t = await getT()
   const canManage = ctx.can("forms.manage")
-  const [{ data: form }, { count: fresh }] = await Promise.all([
+  const [{ data: form }, { count: fresh }, { data: links }] = await Promise.all([
     ctx.supabase.from("forms").select("*").eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle(),
     ctx.supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).eq("form_id", id).eq("status", "new"),
+    // ponytail: newest 50 only; a pager in the sheet if orgs hand out more
+    ctx.supabase.from("form_links").select("id, token, email, first_name, last_name, expires_at, used_at, submission_id").eq("org_id", ctx.org.id).eq("form_id", id).order("created_at", { ascending: false }).limit(50),
   ])
   if (!form) notFound()
   const url = siteUrl(ctx.org.slug, `/f/${form.slug}`, ctx.org.site_domain)
   const live = form.status === "published"
+  const now = new Date().toISOString()
   const header = (
     <>
       <PageHeader
@@ -36,7 +45,15 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
         meta={
           <>
             <span>{t.dynamic(`forms.purposes.${form.purpose}`)}</span>
-            {live && (
+            {live && accessOf(form.settings) === "link" && (
+              <>
+                <span aria-hidden className="max-sm:hidden">
+                  ·
+                </span>
+                <span>{t("forms.accessOptions.link")}</span>
+              </>
+            )}
+            {live && accessOf(form.settings) === "public" && (
               <>
                 <span aria-hidden className="max-sm:hidden">
                   ·
@@ -48,6 +65,13 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
               </>
             )}
           </>
+        }
+        actions={
+          canManage && form.status !== "closed" ? (
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/forms/${id}?new=link`} scroll={false} />}>
+              <LinkIcon /> {t("forms.personalLink")}
+            </Button>
+          ) : undefined
         }
         menu={
           <ActionsMenu>
@@ -89,6 +113,71 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
             <input type="hidden" name="status" value={live ? "closed" : "published"} />
           </form>
         </>
+      )}
+      {canManage && (
+        <UrlSheet params={["new"]} title={t("forms.personalLink")} description={t("forms.personalLinkHint")}>
+          <form action={createLink} className="grid gap-4">
+            <input type="hidden" name="id" value={form.id} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="l-first">{t("forms.linkFirstName")}</Label>
+                <Input id="l-first" name="first_name" maxLength={100} autoComplete="off" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="l-last">{t("forms.linkLastName")}</Label>
+                <Input id="l-last" name="last_name" maxLength={100} autoComplete="off" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="l-email">{t("forms.linkEmail")}</Label>
+              <Input id="l-email" name="email" type="email" maxLength={320} autoComplete="off" />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="send" value="on" defaultChecked className="size-4 accent-primary" />
+              {t("forms.linkSendNow")}
+            </label>
+            {!live && <p className="text-xs text-muted-foreground">{t("forms.linkDraftHint")}</p>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <SubmitButton>{t("forms.linkCreate")}</SubmitButton>
+            </div>
+          </form>
+          {!!links?.length && (
+            <section className="mt-6 grid gap-2 border-t pt-4">
+              <h3 className="text-sm font-medium">{t("forms.linksTitle")}</h3>
+              <ul className="grid divide-y">
+                {links.map((l) => {
+                  const name = [l.first_name, l.last_name].filter(Boolean).join(" ") || l.email || t("forms.linkNoName")
+                  const state = l.used_at ? t("forms.linkUsed", { date: t.date(l.used_at, { dateStyle: "medium" }) }) : l.expires_at < now ? t("forms.linkExpired") : t("forms.linkOpenUntil", { date: t.date(l.expires_at, { dateStyle: "medium" }) })
+                  return (
+                    <li key={l.id} className="flex items-center gap-2 py-2 text-sm">
+                      <span className="grid min-w-0 flex-1">
+                        <span className="truncate font-medium">{name}</span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {l.email && name !== l.email ? `${l.email} · ` : ""}
+                          {state}
+                        </span>
+                      </span>
+                      {l.submission_id ? (
+                        <Link href={`/forms/${id}/submissions`} className="link text-xs">
+                          {t("forms.linkSubmission")}
+                        </Link>
+                      ) : (
+                        !l.used_at && l.expires_at >= now && <CopyButton value={formLinkUrl(ctx.org, form.slug, l.token)} label={t("forms.copyLink")} />
+                      )}
+                      <form action={deleteLink}>
+                        <input type="hidden" name="id" value={l.id} />
+                        <input type="hidden" name="form" value={form.id} />
+                        <SubmitButton size="icon" variant="ghost" aria-label={t("forms.linkDelete")} data-confirm="forms.confirmLinkDelete">
+                          <Trash2Icon />
+                        </SubmitButton>
+                      </form>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+        </UrlSheet>
       )}
       <Segments
         label={form.title}

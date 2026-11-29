@@ -17,9 +17,9 @@ import { Button } from "@/components/ui/button"
 const noop = () => () => {}
 
 // Renders a published form. Client-side so a rejected submission keeps what the person typed.
-export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site: string; slug: string; org: string }) {
+export function FormRenderer({ form, site, slug, org, link, initial = {} }: { form: PublicForm; site: string; slug: string; org: string; link?: string; initial?: Record<string, string> }) {
   const t = useT()
-  const [state, action] = useActionState(submitForm, { error: "", values: {} as Record<string, string>, attempt: 0 })
+  const [state, action] = useActionState(submitForm, { error: "", values: initial, attempt: 0 })
   const v = (k: string) => state.values[k] ?? ""
   const regions = new Intl.DisplayNames([t.locale], { type: "region" })
   const creditor = form.creditor?.name || org
@@ -185,6 +185,7 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
     >
       <input type="hidden" name="$site" value={site} />
       <input type="hidden" name="$slug" value={slug} />
+      {link && <input type="hidden" name="$link" value={link} />}
       {/* Honeypot: people never see or fill it, bots usually do. */}
       <input type="text" name="$website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       {groups.map((g, i) => (

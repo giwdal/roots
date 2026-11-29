@@ -1,4 +1,5 @@
 import { FormCard, RecordLayout } from "@/components/page"
+import { Choice } from "@/components/choice"
 import { Notice } from "@/components/notice"
 import { SaveBar } from "@/components/save-bar"
 import { TagSelect } from "@/components/tag-select"
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
+import { accessOf } from "@/forms/links"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
@@ -60,6 +62,11 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                     {urlPrefix}
                     {form.slug}
                   </p>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="s-access">{t("forms.access")}</Label>
+                  <Choice id="s-access" name="access" label={t("forms.access")} required defaultValue={accessOf(form.settings)} options={(["public", "link"] as const).map((a) => ({ value: a, label: t(`forms.accessOptions.${a}`) }))} />
+                  <p className="text-xs text-muted-foreground">{t("forms.accessHint")}</p>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="s-intro">{t("forms.intro")}</Label>

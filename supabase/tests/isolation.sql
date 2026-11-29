@@ -659,6 +659,25 @@ begin
   set local role authenticated;
   select count(*) into n from public.forms where org_id = org_a;             assert n = 0, 'B sees forms of A';
   reset role;
+  declare v_form uuid := (select id from public.forms where org_id = org_a and slug = 'antrag');
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      insert into public.form_links (org_id, form_id) values (org_a, v_form);
+      assert false, 'B must not make links to forms of A';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.form_links (org_id, form_id, email) values (org_a, v_form, 'x@example.org');
+    select count(*) into n from public.form_links where org_id = org_a;    assert n = 1, 'A makes links to own form';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.form_links where org_id = org_a;    assert n = 0, 'B sees form links of A';
+    reset role;
+  end;
 
   -- Event capacity + waiting list: capacity caps all types, a freed seat is offered (held) to the next in line,
   -- only the claim token can take it; B / anon see nothing

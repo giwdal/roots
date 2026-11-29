@@ -27,7 +27,7 @@ export async function submitForm(prev: State, fd: FormData): Promise<State> {
   const r = await submitPublicForm(s.org, form, (k) => values[k] ?? "", t, {
     done: siteUrl(site, `/f/${slug}?done=1`, s.org.site_domain),
     unpaid: siteUrl(site, `/f/${slug}?done=1&unpaid=1`, s.org.site_domain),
-  })
+  }, String(fd.get("$link") ?? ""))
   if ("error" in r) {
     const label = r.field?.startsWith("custom.") ? form.custom_fields.find((d) => `custom.${d.key}` === r.field)?.label : r.field
     return fail(t.has(r.error) ? t.dynamic(r.error) : t("errors.invalid_input"), label)

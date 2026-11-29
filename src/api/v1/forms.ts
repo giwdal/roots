@@ -3,6 +3,7 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
+import { accessOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
@@ -39,12 +40,13 @@ const FormDetail = Form.extend({
   success_text: z.string().nullable(),
   tags: z.array(z.string()).describe("Tags added to contacts created from submissions"),
   auto_accept: z.boolean().describe("Membership forms: submissions become members right away (no acceptance under submissions); always the case with a payment element"),
+  access: z.enum(["public", "link"]).describe("public = anyone with the address; link = only through personal links (POST /forms/{id}/links)"),
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
@@ -75,6 +77,28 @@ async function getSubmission(db: Db, orgId: string, id: string) {
   if (!data) throw notFound()
   return data
 }
+const Link = z.object({
+  id: uuid,
+  form_id: uuid,
+  url: z.string().describe("The personal link to hand out"),
+  email: z.string().nullable(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  contact_id: uuid.nullable(),
+  expires_at: ts,
+  used_at: ts.nullable(),
+  submission_id: uuid.nullable(),
+  created_at: ts,
+})
+type LinkRow = { token: string } & Omit<z.infer<typeof Link>, "url">
+async function linkOut(db: Db, orgId: string, rows: LinkRow[], formSlug?: string) {
+  const [{ data: org }, { data: forms }] = await Promise.all([
+    db.from("orgs").select("slug, site_domain").eq("id", orgId).single(),
+    formSlug ? Promise.resolve({ data: null }) : db.from("forms").select("id, slug").eq("org_id", orgId).in("id", [...new Set(rows.map((r) => r.form_id))]),
+  ])
+  return rows.map(({ token, ...r }) => ({ ...r, url: formLinkUrl(org!, formSlug ?? forms?.find((f) => f.id === r.form_id)?.slug ?? "", token) }))
+}
+
 const slugTaken = (e: { code?: string; message: string }) => (e.code === "23505" ? new ApiError(409, "slug_taken", "Another form already uses this slug.") : dbError(e))
 
 export const endpoints: Endpoint[] = [
@@ -147,6 +171,7 @@ export const endpoints: Endpoint[] = [
         success_text: z.string().max(2000).nullable(),
         tags: z.array(z.string().max(40)).max(20),
         auto_accept: z.boolean(),
+        access: z.enum(["public", "link"]),
         elements: z.array(ElementIn).max(100),
       })
       .partial()
@@ -154,14 +179,14 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, auto_accept, elements: els, slug, intro, success_text, ...rest } = body
+      const { tags, auto_accept, access, elements: els, slug, intro, success_text, ...rest } = body
       const patch: Database["public"]["Tables"]["forms"]["Update"] = { ...rest }
       if (slug !== undefined) patch.slug = slugify(slug)
       if (intro !== undefined) patch.intro = intro?.trim() || null
       if (success_text !== undefined) patch.success_text = success_text?.trim() || null
-      if (tags || auto_accept !== undefined) {
+      if (tags || auto_accept !== undefined || access) {
         const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
-        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }) }
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }) }
       }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)
@@ -205,6 +230,73 @@ export const endpoints: Endpoint[] = [
       if (error) throw slugTaken(error) // another live form took the slug meanwhile
       refreshPublicFromApi(orgId)
       return formOut(await getForm(db, orgId, params.id))
+    },
+  }),
+  endpoint({
+    method: "GET",
+    path: "/forms/{id}/links",
+    permission: "forms.view",
+    tag: "Forms",
+    summary: "Personal links of a form",
+    description: "Newest first. A link opens the form for one person (prefilled), works once and for 30 days; forms with `access: link` open only through one.",
+    query: page,
+    response: list(Link),
+    async handler({ db, orgId, params, query }) {
+      const form = await getForm(db, orgId, params.id)
+      const { data } = await db.from("form_links").select(LINK_COLS).eq("org_id", orgId).eq("form_id", params.id).order("created_at", { ascending: false }).range(query.offset, query.offset + query.limit)
+      return paged(await linkOut(db, orgId, data ?? [], form.slug as string), query)
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/forms/{id}/links",
+    permission: "forms.manage",
+    tag: "Forms",
+    summary: "Make a personal link to a form",
+    description: "For one person: `contact_id` and/or email + name (they prefill the form; a contact fills in what's missing). Nothing is sent: hand out `url` yourself or send it with POST /form-links/{id}/send.",
+    body: z.object({ contact_id: uuid.optional(), email: z.email().max(320).optional(), first_name: z.string().max(100).optional(), last_name: z.string().max(100).optional() }).strict(),
+    response: Link,
+    status: 201,
+    async handler({ db, orgId, params, body }) {
+      const form = await getForm(db, orgId, params.id)
+      try {
+        const row = await createFormLink(db, orgId, params.id, body)
+        return (await linkOut(db, orgId, [row], form.slug as string))[0]
+      } catch (e) {
+        if (e instanceof Error && e.message === "not_found") throw notFound()
+        throw e
+      }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/form-links/{id}/send",
+    permission: "forms.manage",
+    tag: "Forms",
+    summary: "Email a personal form link to its person",
+    description: "Sends the link to the link's email address in the org's name (org's language and email integration).",
+    response: z.object({ sent: z.boolean() }),
+    async handler({ db, orgId, params }) {
+      const { data } = await db.from("form_links").select("id, email, used_at").eq("id", params.id).eq("org_id", orgId).maybeSingle()
+      if (!data) throw notFound()
+      if (!data.email) throw new ApiError(422, "no_email", "This link has no email address.")
+      if (data.used_at) throw new ApiError(422, "used", "This link was already used.")
+      return { sent: await sendFormLink(orgId, data.id) }
+    },
+  }),
+  endpoint({
+    method: "DELETE",
+    path: "/form-links/{id}",
+    permission: "forms.manage",
+    tag: "Forms",
+    summary: "Delete a personal form link",
+    description: "The link stops working at once.",
+    response: z.object({ ok: z.literal(true) }),
+    async handler({ db, orgId, params }) {
+      const { data, error } = await db.from("form_links").delete().eq("id", params.id).eq("org_id", orgId).select("id")
+      if (error) throw dbError(error)
+      if (!data?.length) throw notFound()
+      return { ok: true as const }
     },
   }),
   endpoint({

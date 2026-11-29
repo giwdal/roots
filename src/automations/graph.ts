@@ -5,7 +5,7 @@ import { z } from "zod"
 import { berlinDay, resolveDate } from "./schedule.ts"
 
 export const DATA_STEPS = ["find_record", "aggregate", "for_each"] as const // read only: they put a result into the run (for_each: one run per record)
-export const ACTIONS = ["send_email", "add_tag", "remove_tag", "set_field", "create_record", "delete_record", "notify_team", "telegram", "webhook"] as const
+export const ACTIONS = ["send_email", "add_tag", "remove_tag", "set_field", "create_record", "delete_record", "notify_team", "telegram", "send_form_link", "webhook"] as const
 export const NODE_TYPES = ["trigger", "condition", "wait", ...DATA_STEPS, ...ACTIONS] as const
 export type NodeType = (typeof NODE_TYPES)[number]
 export const OPS = ["eq", "neq", "contains", "not_contains", "gt", "gte", "lt", "lte", "empty", "not_empty"] as const
@@ -71,6 +71,7 @@ export const NODE_DATA = {
   webhook: z.object({ url: text(2000) }),
   notify_team: z.object({ text: text(500) }),
   telegram: z.object({ chat_id: text(40), text: text(4000) }),
+  send_form_link: z.object({ form_id: text(36) }), // the run's person gets a personal link to this form
   create_record: z.object({ object: text(40), values: z.record(z.string().max(100), text(2000)).default({}) }),
   delete_record: z.object({ object: text(80) }), // an object of the run or a found record (step_…)
 } satisfies Record<NodeType, z.ZodType>
@@ -184,6 +185,8 @@ function filled(type: NodeType, d: Record<string, unknown>) {
       return !!d.object && (d.op === undefined || d.op === "count" || !!d.field)
     case "wait":
       return d.mode !== "until" || !!d.until
+    case "send_form_link":
+      return /^[0-9a-f-]{36}$/.test(String(d.form_id))
     case "telegram":
       return /^-?\d+$/.test(String(d.chat_id)) && !!d.text
     default:

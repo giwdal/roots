@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { formGate } from "@/forms/links"
 import { getT } from "@/i18n/server"
 import { param } from "@/lib/url"
 import { cachedForm } from "@/lib/public-cache"
@@ -23,7 +24,9 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
   const data = await cachedForm(s.org.id, slug)
   if (!data) notFound()
   const form = data as unknown as PublicForm
-  const t = await getT()
+  const [t, gate] = await Promise.all([getT(), formGate(form.id, param(sp, "l"))])
+  // A personal link prefills the person; a link-only form without a live link says so.
+  const initial = gate.link ? Object.fromEntries(Object.entries({ email: gate.link.email, first_name: gate.link.first_name, last_name: gate.link.last_name }).filter(([, v]) => v)) as Record<string, string> : {}
   const body = () =>
     param(sp, "done") ? (
       <>
@@ -32,8 +35,10 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
         {Number(param(sp, "cash")) > 0 && <p className="text-sm">{t("forms.cashNote", { amount: t.money(Number(param(sp, "cash"))) })}</p>}
         {param(sp, "unpaid") && <p className="text-sm text-muted-foreground">{t("forms.payCancelled")}</p>}
       </>
+    ) : !gate.open ? (
+      <p className="rounded-lg border bg-muted px-4 py-3">{t(param(sp, "l") ? "forms.linkInvalid" : "forms.linkOnly")}</p>
     ) : (
-      <FormRenderer form={form} site={site} slug={slug} org={s.org.name} />
+      <FormRenderer form={form} site={site} slug={slug} org={s.org.name} link={param(sp, "l")} initial={initial} />
     )
 
   return (
@@ -42,7 +47,7 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
         <p className="text-sm text-muted-foreground">{s.org.name}</p>
         <h1 className="font-heading text-2xl font-semibold">{form.title}</h1>
       </header>
-      {!param(sp, "done") && form.intro && <p className="whitespace-pre-line text-muted-foreground">{form.intro}</p>}
+      {!param(sp, "done") && gate.open && form.intro && <p className="whitespace-pre-line text-muted-foreground">{form.intro}</p>}
       {body()}
     </main>
   )

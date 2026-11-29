@@ -3252,6 +3252,8 @@
     "createType": "Create membership type"
   },
   "forms": {
+    "offered": "Offered in this form",
+    "offeredHint": "Unticked choices don't appear here and are refused. All ticked = all, future ones too.",
     "stepTitle": "Step title",
     "stepHint": "Everything from here on is its own step; the page shows one step at a time (Next / Back).",
     "paymentHint": "Shows the first amount at the end (pro rata by the membership type) to pay right away through your payment provider. With payment, new members are accepted immediately.",

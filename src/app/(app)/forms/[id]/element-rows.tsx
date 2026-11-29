@@ -17,7 +17,7 @@ type Row = Element & { key: string }
  * edit in place, ↑ ↓ to reorder, ✕ removes (asks first), "+ Element hinzufügen" lists the fields not used yet, text,
  * consent and (membership forms, once) the SEPA mandate. `fields` = every field the form may use with its label.
  */
-export function ElementRows({ initial, fields, membership, disabled }: { initial: Element[]; fields: { value: string; label: string }[]; membership: boolean; disabled?: boolean }) {
+export function ElementRows({ initial, fields, membership, disabled }: { initial: Element[]; fields: { value: string; label: string; choices?: { value: string; label: string }[] }[]; membership: boolean; disabled?: boolean }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const next = useRef(0)
@@ -76,6 +76,32 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
                 </div>
               </div>
             )}
+            {e.kind === "field" && fields.find((f) => f.value === e.field)?.choices?.length ? (
+              <fieldset className="grid gap-1.5">
+                <legend className="mb-1 text-sm font-medium">{t("forms.offered")}</legend>
+                {fields
+                  .find((f) => f.value === e.field)!
+                  .choices!.map((c) => (
+                    <label key={c.value} className="flex min-h-7 w-fit items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={!e.options?.length || e.options.includes(c.value)}
+                        onChange={(v) => {
+                          const all = fields.find((f) => f.value === e.field)!.choices!.map((x) => x.value)
+                          const now = new Set(e.options?.length ? e.options : all)
+                          if (v.target.checked) now.add(c.value)
+                          else now.delete(c.value)
+                          patch(e.key, { options: now.size === all.length ? undefined : all.filter((x) => now.has(x)) })
+                        }}
+                        disabled={disabled}
+                        className="size-4 accent-primary"
+                      />
+                      {c.label}
+                    </label>
+                  ))}
+                <p className="text-xs text-muted-foreground">{t("forms.offeredHint")}</p>
+              </fieldset>
+            ) : null}
             {e.kind === "consent" && (
               <div className="grid gap-2">
                 <Label htmlFor={`c-${e.key}`}>{t("forms.consentText")}</Label>

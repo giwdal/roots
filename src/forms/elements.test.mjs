@@ -73,3 +73,12 @@ test("steps and the payment step: parsed, payment only once on membership forms,
   assert.equal(readSubmission(form, get("cash"), ctx).data.payment, "online") // cash not allowed here
   assert.equal(readSubmission([form[0], form[1], { ...els[1], cash: true }], get("cash"), ctx).data.payment, "cash")
 })
+
+test("a choice field limited to some options accepts only those", () => {
+  const els = readElements(JSON.stringify([{ id: "a", kind: "field", field: "email", required: true }, { id: "b", kind: "field", field: "membership.type", required: true, options: ["t1"] }]))
+  assert.deepEqual(els[1].options, ["t1"])
+  const ctx = { purpose: "membership", customDefs: [], typeIds: ["t1", "t2"], today: "2026-11-14" }
+  const get = (type) => (k) => ({ email: "a@b.de", "membership.type": type })[k] ?? ""
+  assert.ok(readSubmission(els, get("t1"), ctx).data)
+  assert.equal(readSubmission(els, get("t2"), ctx).error, "errors.invalid_option")
+})

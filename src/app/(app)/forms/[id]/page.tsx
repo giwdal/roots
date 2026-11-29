@@ -21,12 +21,20 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   const ctx = await requirePerm("forms.view")
   const t = await getT()
   const canManage = ctx.can("forms.manage")
-  const [{ form, header }, defs, { data: tagRows }] = await Promise.all([formHeader(ctx, id, "builder"), loadFields(ctx.supabase, ctx.org.id, "contacts"), ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id })])
+  const [{ form, header }, defs, { data: tagRows }, { data: types }] = await Promise.all([
+    formHeader(ctx, id, "builder"),
+    loadFields(ctx.supabase, ctx.org.id, "contacts"),
+    ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
+    ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),
+  ])
   const purpose = form.purpose as Purpose
+  // Choice fields carry their choices, so the builder can limit what this form offers.
   const fields = [
     ...Object.entries(CONTACT_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label) })),
-    ...defs.map((d) => ({ value: `custom.${d.key}`, label: d.label })),
-    ...(purpose === "membership" ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label) })) : []),
+    ...defs.map((d) => ({ value: `custom.${d.key}`, label: d.label, ...(d.type === "select" && { choices: d.options.map((o) => ({ value: o, label: o })) }) })),
+    ...(purpose === "membership"
+      ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label), ...(k === "membership.type" && { choices: (types ?? []).map((x) => ({ value: x.id, label: x.name })) }) }))
+      : []),
   ]
   const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")

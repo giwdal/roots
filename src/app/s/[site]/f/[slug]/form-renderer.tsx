@@ -29,7 +29,9 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
   const js = useSyncExternalStore(noop, () => true, () => false) // false while server-rendered / without JS
   const box = useRef<HTMLFormElement>(null)
   // The payment step's amount follows the chosen type and start date.
-  const [picked, setPicked] = useState({ type: v("membership.type") || (form.types.length === 1 ? form.types[0].id : ""), starts: v("membership.starts_on") })
+  const typeEl = form.elements.find((e): e is Extract<Element, { kind: "field" }> => e.kind === "field" && e.field === "membership.type")
+  const offeredTypes = form.types.filter((x) => !typeEl?.options?.length || typeEl.options.includes(x.id))
+  const [picked, setPicked] = useState({ type: v("membership.type") || (offeredTypes.length === 1 ? offeredTypes[0].id : ""), starts: v("membership.starts_on") })
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
   const pickedType = form.types.find((x) => x.id === picked.type)
   const pay = pickedType ? firstPayment(pickedType, picked.starts && picked.starts > today ? picked.starts : today) : null
@@ -52,9 +54,9 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
     if (e.field === "membership.type")
       input = (
         <div role="radiogroup" aria-labelledby={`${id}-l`} className="grid gap-2">
-          {form.types.map((x) => (
+          {form.types.filter((x) => !e.options?.length || e.options.includes(x.id)).map((x, _, offered) => (
             <label key={x.id} className="flex items-start gap-2 rounded-lg border p-3 text-sm has-checked:border-primary">
-              <input type="radio" name={e.field} value={x.id} required={e.required} defaultChecked={v(e.field) === x.id || form.types.length === 1} className="mt-0.5 size-4" />
+              <input type="radio" name={e.field} value={x.id} required={e.required} defaultChecked={v(e.field) === x.id || offered.length === 1} className="mt-0.5 size-4" />
               <span className="grid">
                 <span className="font-medium">{x.name}</span>
                 <span className="text-muted-foreground">
@@ -76,7 +78,7 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
       input = (
         <NativeSelect {...common} className="w-full">
           <NativeSelectOption value="">–</NativeSelectOption>
-          {(custom ? custom.options : COUNTRIES).map((o) => (
+          {(custom ? custom.options.filter((o) => !e.options?.length || e.options.includes(o)) : COUNTRIES).map((o) => (
             <NativeSelectOption key={o} value={o}>
               {custom ? o : regions.of(o)}
             </NativeSelectOption>

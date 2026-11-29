@@ -8,7 +8,7 @@ export type Purpose = "contact" | "membership"
 export const PURPOSES: Purpose[] = ["contact", "membership"]
 
 export type Element =
-  | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string }
+  | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string; options?: string[] } // options: the choices this form offers (choice fields; none = all)
   | { id: string; kind: "text"; body: string }
   | { id: string; kind: "consent"; label: string; required: boolean }
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
@@ -81,7 +81,11 @@ export function readSubmission(
 ): { error: string; field?: string } | { data: Submission } {
   const fields = els.filter((e): e is Extract<Element, { kind: "field" }> => e.kind === "field")
   const has = (f: string) => fields.some((e) => e.field === f)
-  for (const e of fields) if (e.required && !get(e.field).trim()) return { error: "errors.field_required", field: e.label || e.field }
+  for (const e of fields) {
+    if (e.required && !get(e.field).trim()) return { error: "errors.field_required", field: e.label || e.field }
+    // A form that offers only some choices accepts only those.
+    if (e.options?.length && get(e.field).trim() && !e.options.includes(get(e.field).trim())) return { error: "errors.invalid_option", field: e.label || e.field }
+  }
   // Contact part: only the included built-ins and custom fields count.
   const defs = ctx.customDefs.filter((d) => has(`custom.${d.key}`)).map((d) => ({ ...d, required: fields.find((e) => e.field === `custom.${d.key}`)!.required }))
   const r = readContact((k) => (has(k) ? get(k) : ""), defs)
@@ -162,7 +166,10 @@ export function readElements(raw: string): Element[] | null {
     if (!x || typeof x !== "object") return []
     const e = x as Record<string, unknown>
     const eid = typeof e.id === "string" && /^[A-Za-z0-9_-]{1,20}$/.test(e.id) ? e.id : id()
-    if (e.kind === "field") return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true }]
+    if (e.kind === "field") {
+      const options = Array.isArray(e.options) ? e.options.slice(0, 100).map((o) => s(o, 200)).filter(Boolean) : []
+      return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true, ...(options.length && { options }) }]
+    }
     if (e.kind === "text") return [{ id: eid, kind: "text", body: s(e.body, 5000) }]
     if (e.kind === "consent") return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]

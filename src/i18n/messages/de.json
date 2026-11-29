@@ -3252,6 +3252,8 @@
     "createType": "Mitgliedsart anlegen"
   },
   "forms": {
+    "offered": "Angeboten in diesem Formular",
+    "offeredHint": "Abgewählte Möglichkeiten erscheinen hier nicht und werden abgelehnt. Alle angehakt = alle, auch künftige.",
     "stepTitle": "Titel des Schritts",
     "stepHint": "Alles ab hier erscheint als eigener Schritt; die Seite zeigt einen Schritt nach dem anderen (Weiter / Zurück).",
     "paymentHint": "Zeigt am Ende den ersten Betrag (anteilig nach der Mitgliedsart) zum direkten Bezahlen über euren Zahlungsanbieter. Mit Zahlung werden neue Mitglieder sofort aufgenommen.",

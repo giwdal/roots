@@ -779,12 +779,6 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "orgs"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "event_types_template_event"
-      columns: ["template_event_id","org_id"]
-isOneToOne: false
-      referencedRelation: "events"
-      referencedColumns: ["id","org_id"]
     }
                   ]
                 },"event_waitlist": {

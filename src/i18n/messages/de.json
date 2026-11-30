@@ -1449,7 +1449,11 @@
     "confirmDelete": "Typ wirklich löschen?",
     "inUse": "Dieser Typ wird noch von Events genutzt (auch im Papierkorb) oder von einer Mitgliedsart als Besuch gezählt. Setze ihn stattdessen auf inaktiv.",
     "saved": "Typ gespeichert.",
-    "deleted": "Typ gelöscht."
+    "deleted": "Typ gelöscht.",
+    "template": "Vorlage für neue Events",
+    "templateHint": "Ein neues Event dieses Typs übernimmt alles von diesem Event: Einstellungen, Ticketarten, Gästelisten ohne Gäste. Danach ist es ein eigenes Event.",
+    "repeat": "Wiederholung",
+    "repeatCount": "{every} · {count} Termine"
   },
   "eventsPage": {
     "confirmCancelMany": {
@@ -5130,8 +5134,8 @@
       },
       "event_type": {
         "name": "Name",
-        "slug": "Kurzname",
-        "capacity": "Kapazität"
+        "repeat_every": "Wiederholung",
+        "repeat_count": "Anzahl Termine"
       },
       "membership_type": {
         "name": "Name",
@@ -5438,7 +5442,9 @@
       "working_student": "Werkstudent:in",
       "trainee": "Azubi/Praktikum",
       "freelance": "Freie Mitarbeit",
-      "volunteer": "Ehrenamt"
+      "volunteer": "Ehrenamt",
+      "week": "wöchentlich",
+      "2weeks": "alle 2 Wochen"
     },
     "object": "Worum geht es?",
     "pickObject": "Objekt wählen…",

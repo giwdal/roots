@@ -18,7 +18,10 @@ import { requirePerm } from "@/lib/context"
 import type { Tables } from "@/lib/supabase/types"
 import { param } from "@/lib/url"
 import { DOT, STATUS_COLORS } from "@/projects/fields"
-import { deleteEventType, saveEventType } from "../actions"
+import { RecordPicker, type PickerOption } from "@/components/record-picker"
+import { TypedInput } from "@/components/typed-input"
+import { deleteEventType, saveEventType, searchEvents } from "../actions"
+import { EVERY, MAX_DATES } from "../series"
 
 const SETTINGS = "/events/settings"
 
@@ -30,6 +33,11 @@ export default async function EventSettingsPage({ searchParams }: PageProps<"/ev
   const { data: types } = await ctx.supabase.from("event_types").select("*, events(count)").eq("org_id", ctx.org.id).is("events.deleted_at", null).order("name")
   const rows = types ?? []
   const edit = rows.find((x) => x.id === param(sp, "edit"))
+  // The template has no embed (one relation between the tables only), so it comes with a second query while editing.
+  const { data: tpl } = edit?.template_event_id
+    ? await ctx.supabase.from("events").select("id, title, starts_at").eq("id", edit.template_event_id).eq("org_id", ctx.org.id).maybeSingle()
+    : { data: null }
+  const template = tpl ? { id: tpl.id, label: tpl.title, detail: t.date(tpl.starts_at, { dateStyle: "medium" }) } : null
 
   return (
     <Page size="list">
@@ -53,6 +61,15 @@ export default async function EventSettingsPage({ searchParams }: PageProps<"/ev
               ),
             },
             { header: t("eventTypes.events"), cell: (x) => <span className="tabular-nums">{x.events[0]?.count ?? 0}</span> },
+            {
+              header: t("eventTypes.repeat"),
+              cell: (x) =>
+                x.repeat_every ? (
+                  <span className="text-muted-foreground">{t("eventTypes.repeatCount", { every: t.dynamic(`eventsPage.series.everyOptions.${x.repeat_every}`), count: x.repeat_count ?? 4 })}</span>
+                ) : (
+                  "–"
+                ),
+            },
             { header: t("eventTypes.status"), cell: (x) => (x.active ? <Badge>{t("eventTypes.active")}</Badge> : <Badge variant="outline">{t("eventTypes.inactive")}</Badge>) },
           ]}
         />
@@ -70,14 +87,14 @@ export default async function EventSettingsPage({ searchParams }: PageProps<"/ev
 
       {(param(sp, "new") === "type" || edit) && (
         <UrlSheet params={["new", "edit"]} title={edit ? edit.name : t("eventTypes.new")}>
-          <TypeForm t={t} type={edit} />
+          <TypeForm t={t} type={edit} template={template} />
         </UrlSheet>
       )}
     </Page>
   )
 }
 
-function TypeForm({ t, type }: { t: T; type?: Tables<"event_types"> }) {
+function TypeForm({ t, type, template }: { t: T; type?: Tables<"event_types">; template: PickerOption | null }) {
   const id = type?.id ?? "new"
   return (
     <div className="grid gap-6">
@@ -90,6 +107,21 @@ function TypeForm({ t, type }: { t: T; type?: Tables<"event_types"> }) {
         <div className="grid gap-2">
           <Label htmlFor={`et-color-${id}`}>{t("eventTypes.color")}</Label>
           <Choice id={`et-color-${id}`} name="color" label={t("eventTypes.color")} defaultValue={type?.color} options={STATUS_COLORS.map((c) => ({ value: c, label: t.dynamic(`eventTypes.colors.${c}`) }))} />
+        </div>
+        <div className="grid gap-2">
+          <Label>{t("eventTypes.template")}</Label>
+          <RecordPicker name="template_event" label={t("eventTypes.template")} search={searchEvents} initial={template} />
+          <p className="text-xs text-muted-foreground">{t("eventTypes.templateHint")}</p>
+        </div>
+        <div className="flex flex-wrap gap-x-8 gap-y-4">
+          <div className="grid gap-2">
+            <Label htmlFor={`et-every-${id}`}>{t("eventsPage.series.every")}</Label>
+            <Choice id={`et-every-${id}`} name="repeat_every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.never")} defaultValue={type?.repeat_every} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`et-count-${id}`}>{t("eventsPage.series.total")}</Label>
+            <TypedInput kind="number" id={`et-count-${id}`} name="repeat_count" min={2} max={MAX_DATES} defaultValue={type?.repeat_count ?? ""} />
+          </div>
         </div>
         {type && (
           <label className="flex items-center gap-2 text-sm">

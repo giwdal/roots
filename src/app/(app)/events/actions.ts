@@ -263,16 +263,35 @@ export async function bulkTrashEvents(fd: FormData) {
   back(PATH, error ? { error: dbError(t, error) } : { ok: t("common.bulkTrashed", { count: ids.length }) })
 }
 
+/** Template picker on an event type: the org's events by title (no templates), upcoming first, else the latest (≤ 20). */
+export async function searchEvents(q: string) {
+  const { ctx, t } = await manager()
+  const clean = q.replace(/[%,()*]/g, "").trim()
+  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).eq("is_template", false).order("starts_at", { ascending: false }).limit(20)
+  if (clean) query = query.ilike("title", `%${clean}%`)
+  const { data } = await query
+  return (data ?? []).map((e) => ({ id: e.id, label: e.title, detail: t.date(e.starts_at, { dateStyle: "medium" }) }))
+}
+
 // Settings → Event-Typen.
 export async function saveEventType(fd: FormData) {
   const { ctx, t } = await manager()
   const id = String(fd.get("id") ?? "")
-  const r = readEventType({ name: fd.get("name"), color: fd.get("color"), active: fd.has("active") ? fd.getAll("active").includes("on") : true })
-  if ("error" in r) back(SETTINGS, { error: t.dynamic(r.error) })
+  const r = readEventType({
+    name: fd.get("name"),
+    color: fd.get("color"),
+    active: fd.has("active") ? fd.getAll("active").includes("on") : true,
+    template_event_id: fd.get("template_event"),
+    repeat_every: fd.get("repeat_every"),
+    repeat_count: fd.get("repeat_count"),
+  })
+  const retry = id ? `${SETTINGS}?edit=${id}` : `${SETTINGS}?new=type`
+  if ("error" in r) back(retry, { error: t.dynamic(r.error) })
   const { error } = id
     ? await ctx.supabase.from("event_types").update(r.row).eq("id", id).eq("org_id", ctx.org.id)
     : await ctx.supabase.from("event_types").insert({ ...r.row, org_id: ctx.org.id })
-  if (error) back(SETTINGS, { error: dbError(t, error) })
+  // 23503: the template is not an event of this org
+  if (error) back(retry, { error: error.code === "23503" ? t("errors.invalid_input") : dbError(t, error) })
   back(SETTINGS, { ok: t("eventTypes.saved") })
 }
 

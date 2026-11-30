@@ -2,6 +2,7 @@ import { z } from "zod"
 import { readEventType } from "@/app/(app)/events/type-fields"
 import { messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
+import { EVERY, MAX_DATES } from "@/app/(app)/events/series"
 import { STATUS_COLORS } from "@/projects/fields"
 import { ApiError, dbError, endpoint, notFound, uuid, type Endpoint } from "../core"
 import { ts } from "./shared"
@@ -14,18 +15,28 @@ const EventType = z.object({
   name: z.string(),
   color: z.enum(STATUS_COLORS).nullable().describe("Colour in calendar and lists"),
   active: z.boolean().describe("Inactive types can't be chosen for new events"),
+  template_event_id: uuid.nullable().describe("Event copied into every new event of this type: settings, ticket types, guest lists"),
+  repeat_every: z.enum(EVERY).nullable().describe("New events of this type repeat: week, 2weeks, month (same weekday in the same week of the month)"),
+  repeat_count: z.number().int().nullable().describe("Dates in total when repeating, the new event included (null = 4)"),
   created_at: ts,
   updated_at: ts,
 })
-const COLS = "id, name, color, active, created_at, updated_at"
+const COLS = "id, name, color, active, template_event_id, repeat_every, repeat_count, created_at, updated_at"
 const Input = z
   .object({
     name: z.string().trim().min(1).max(100),
     color: z.enum(STATUS_COLORS).nullable(),
     active: z.boolean(),
+    template_event_id: uuid.nullable(),
+    repeat_every: z.enum(EVERY).nullable(),
+    repeat_count: z.number().int().min(2).max(MAX_DATES).nullable(),
   })
   .partial()
   .strict()
+
+// 23503 from the template trigger: the template is not an event of this organisation.
+const badTemplate = (error: { code?: string; message: string }) =>
+  error.code === "23503" ? new ApiError(422, "invalid_reference", "template_event_id does not belong to this organisation.") : dbError(error)
 
 // Same checks as the App's form.
 function read(body: Parameters<typeof readEventType>[0]) {
@@ -68,13 +79,13 @@ export const endpoints: Endpoint[] = [
     tag: "Events",
     summary: "Create an event type",
     description:
-      "A type labels events (filter, colour in calendar and lists). Which types count towards a membership type's visit limit is set on the membership type (`visit_event_types`).",
+      "A type labels events (filter, colour in calendar and lists) and prefills new events: `template_event_id` is copied into every new event of this type (settings, ticket types, guest lists), `repeat_every` + `repeat_count` repeat it. Existing events never change with the type. Which types count towards a membership type's visit limit is set on the membership type (`visit_event_types`).",
     body: Input.required({ name: true }),
     response: EventType,
     status: 201,
     async handler({ db, orgId, body }) {
       const { data, error } = await db.from("event_types").insert({ ...read(body), org_id: orgId }).select(COLS).single()
-      if (error) throw dbError(error)
+      if (error) throw badTemplate(error)
       return data
     },
   }),
@@ -91,7 +102,7 @@ export const endpoints: Endpoint[] = [
       const { data: old } = await db.from("event_types").select(COLS).eq("id", params.id).eq("org_id", orgId).maybeSingle()
       if (!old) throw notFound()
       const { data, error } = await db.from("event_types").update(read({ ...old, ...body })).eq("id", params.id).eq("org_id", orgId).select(COLS).single()
-      if (error) throw dbError(error)
+      if (error) throw badTemplate(error)
       return data
     },
   }),

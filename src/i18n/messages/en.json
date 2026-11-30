@@ -1449,7 +1449,11 @@
     "confirmDelete": "Really delete this type?",
     "inUse": "This type is still used by events (also in the trash) or counted as a visit by a membership type. Set it to inactive instead.",
     "saved": "Type saved.",
-    "deleted": "Type deleted."
+    "deleted": "Type deleted.",
+    "template": "Template for new events",
+    "templateHint": "A new event of this type takes everything from this event: settings, ticket types, guest lists without guests. After that it is an event of its own.",
+    "repeat": "Repeats",
+    "repeatCount": "{every} · {count} dates"
   },
   "eventsPage": {
     "confirmCancelMany": {
@@ -5130,8 +5134,8 @@
       },
       "event_type": {
         "name": "Name",
-        "slug": "Short name",
-        "capacity": "Capacity"
+        "repeat_every": "Repeats",
+        "repeat_count": "Number of dates"
       },
       "membership_type": {
         "name": "Name",
@@ -5438,7 +5442,9 @@
       "working_student": "working student",
       "trainee": "trainee/intern",
       "freelance": "freelance",
-      "volunteer": "volunteer"
+      "volunteer": "volunteer",
+      "week": "weekly",
+      "2weeks": "every 2 weeks"
     },
     "object": "What is it about?",
     "pickObject": "Pick an object…",

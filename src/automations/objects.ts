@@ -70,7 +70,7 @@ export const OBJECTS = {
     // An open item on the run's membership (first payment, card fee …): amount in cents, may be calculated ("{x}*3").
     create: { fields: ["description", "amount_cents", "due_on", "kind"], parents: { membership_id: "membership" } },
   },
-  event_type: { table: "event_types", module: "events", fields: [text("name"), text("slug"), num("capacity")] },
+  event_type: { table: "event_types", module: "events", fields: [text("name"), pick("repeat_every", ["week", "2weeks", "month"]), num("repeat_count")] },
   event: {
     table: "events", remove: "soft",
     module: "events",

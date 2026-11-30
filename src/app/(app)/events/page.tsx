@@ -50,7 +50,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
     .range(...pageRange(page))
   if (trash) query = query.not("deleted_at", "is", null).order("deleted_at", { ascending: false })
   else {
-    query = query.is("deleted_at", null)
+    query = query.is("deleted_at", null).eq("is_template", false) // a type's template lives on the type
     if (view === "upcoming") query = query.or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`).order("starts_at")
     else if (view === "past")
       query = query.or(`ends_at.lt.${now},and(ends_at.is.null,starts_at.lt.${now})`).order("starts_at", { ascending: false })

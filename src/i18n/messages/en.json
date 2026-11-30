@@ -1453,7 +1453,14 @@
     "template": "Template for new events",
     "templateHint": "A new event of this type takes everything from this event: settings, ticket types, guest lists without guests. After that it is an event of its own.",
     "repeat": "Repeats",
-    "repeatCount": "{every} · {count} dates"
+    "repeatCount": "{every} · {count} dates",
+    "createTemplate": "Create template",
+    "editTemplate": "Edit template",
+    "createTemplateHint": "The template is a draft only this type uses. It does not show in the list, calendar or search. Set up tickets, guest lists and door there.",
+    "templateCreated": "Template created. Set up tickets, guest lists and door.",
+    "templateBadge": "Template · {type}",
+    "templateDraft": "A template always stays a draft.",
+    "noRepeat": "No"
   },
   "eventsPage": {
     "confirmCancelMany": {

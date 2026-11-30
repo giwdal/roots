@@ -128,7 +128,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
   // Before going live: what a good event page has (Luma/Eventbrite-style checklist), each step one click away.
   const steps =
-    ev.status === "draft"
+    ev.status === "draft" && !ev.is_template
       ? [
           { done: !!(ev.venue_name || ev.location_id), label: t("eventsPage.steps.place"), href: `${base}#details` },
           { done: !!ev.description, label: t("eventsPage.steps.description"), href: `${base}#about` },
@@ -258,7 +258,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 </ul>
               </Section>
             )}
-            <SeriesSection ctx={ctx} t={t} ev={ev} sp={sp} canManage={canManage} />
+            {!ev.is_template && <SeriesSection ctx={ctx} t={t} ev={ev} sp={sp} canManage={canManage} />}
             <Section id="image" title={t("eventsPage.image")}>
               {canManage ? (
                 <ImageForm labelHidden action={updateEventImage} id="ev-image" label={t("eventsPage.image")} hint={t("eventsPage.imageHint")} name={ev.title} path={ev.image_path} square hidden={{ id: ev.id }} />

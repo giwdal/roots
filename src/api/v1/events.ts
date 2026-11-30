@@ -36,6 +36,7 @@ export const Event = z.object({
   links: z.array(z.object({ label: z.string(), url: z.string() })).describe("The event's own links (max 3), shown as buttons on its page"),
   show_code_field: z.boolean().describe("Shop shows the discount code field (?code= links work either way)"),
   event_type_id: uuid.nullable().describe("The event's type (GET /event-types), null = none"),
+  is_template: z.boolean().describe("A type's template (POST /event-types/{id}/template): always a draft, not in GET /events"),
   series_id: uuid.nullable().describe("Dates created together as a series share this id (POST /events/{id}/series); null = a single event"),
   waitlist: z.boolean().describe("Sold out → the shop offers the waiting list (default true)"),
   door: z.object({ methods: z.array(z.enum(DOOR_METHODS)), reader_id: z.string().nullable(), cash_account_id: uuid.nullable() }).describe("Door sales (POS): payment methods offered, card reader, cash book account for cash"),
@@ -47,7 +48,7 @@ export const Event = z.object({
   updated_at: ts,
 })
 export const EVENT_COLS =
-  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, event_type_id, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
+  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, event_type_id, is_template, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
 const eventOut = <T extends { image_path: string | null; door: unknown }>({ image_path, ...e }: T) => ({
   ...e,
   door: readDoor(e.door),
@@ -266,7 +267,7 @@ export const endpoints: Endpoint[] = [
     response: list(Event),
     async handler({ db, orgId, query }) {
       let q = db.from("events").select(EVENT_COLS).eq("org_id", orgId).order("starts_at").range(query.offset, query.offset + query.limit)
-      q = query.deleted ? q.not("deleted_at", "is", null) : q.is("deleted_at", null)
+      q = query.deleted ? q.not("deleted_at", "is", null) : q.is("deleted_at", null).eq("is_template", false)
       if (query.status) q = q.eq("status", query.status)
       if (query.event_type_id) q = q.eq("event_type_id", query.event_type_id)
       if (query.series_id) q = q.eq("series_id", query.series_id)

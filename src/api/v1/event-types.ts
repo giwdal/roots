@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { readEventType } from "@/app/(app)/events/type-fields"
+import { createTypeTemplate } from "@/app/(app)/events/type-server"
 import { messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
 import { EVERY, MAX_DATES } from "@/app/(app)/events/series"
@@ -104,6 +105,22 @@ export const endpoints: Endpoint[] = [
       const { data, error } = await db.from("event_types").update(read({ ...old, ...body })).eq("id", params.id).eq("org_id", orgId).select(COLS).single()
       if (error) throw badTemplate(error)
       return data
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/event-types/{id}/template",
+    permission: "events.manage",
+    tag: "Events",
+    summary: "Create the type's template event",
+    description:
+      "Creates the type's template event (a draft that never shows in lists, the calendar or GET /events; it can't be published) and links it as `template_event_id`, or returns the existing one. Edit it with the normal event endpoints: ticket types, guest lists, door. New events of this type start as a copy of it.",
+    response: z.object({ id: uuid }),
+    status: 201,
+    async handler({ db, orgId, params }) {
+      const r = await createTypeTemplate(db, orgId, params.id)
+      if ("error" in r) throw r.db ? dbError(r.db) : notFound()
+      return { id: r.id }
     },
   }),
   endpoint({

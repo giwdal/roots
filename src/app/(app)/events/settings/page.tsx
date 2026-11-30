@@ -20,7 +20,7 @@ import { param } from "@/lib/url"
 import { DOT, STATUS_COLORS } from "@/projects/fields"
 import { RecordPicker, type PickerOption } from "@/components/record-picker"
 import { TypedInput } from "@/components/typed-input"
-import { deleteEventType, saveEventType, searchEvents } from "../actions"
+import { createTypeTemplate, deleteEventType, saveEventType, searchEvents } from "../actions"
 import { EVERY, MAX_DATES } from "../series"
 
 const SETTINGS = "/events/settings"
@@ -30,7 +30,7 @@ export default async function EventSettingsPage({ searchParams }: PageProps<"/ev
   if (!ctx.modules.has("events")) notFound()
   const t = await getT()
   const sp = await searchParams
-  const { data: types } = await ctx.supabase.from("event_types").select("*, events(count)").eq("org_id", ctx.org.id).is("events.deleted_at", null).order("name")
+  const { data: types } = await ctx.supabase.from("event_types").select("*, events(count)").eq("org_id", ctx.org.id).is("events.deleted_at", null).eq("events.is_template", false).order("name")
   const rows = types ?? []
   const edit = rows.find((x) => x.id === param(sp, "edit"))
   // The template has no embed (one relation between the tables only), so it comes with a second query while editing.
@@ -109,14 +109,13 @@ function TypeForm({ t, type, template }: { t: T; type?: Tables<"event_types">; t
           <Choice id={`et-color-${id}`} name="color" label={t("eventTypes.color")} defaultValue={type?.color} options={STATUS_COLORS.map((c) => ({ value: c, label: t.dynamic(`eventTypes.colors.${c}`) }))} />
         </div>
         <div className="grid gap-2">
-          <Label>{t("eventTypes.template")}</Label>
           <RecordPicker name="template_event" label={t("eventTypes.template")} search={searchEvents} initial={template} />
           <p className="text-xs text-muted-foreground">{t("eventTypes.templateHint")}</p>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-4">
           <div className="grid gap-2">
             <Label htmlFor={`et-every-${id}`}>{t("eventsPage.series.every")}</Label>
-            <Choice id={`et-every-${id}`} name="repeat_every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.never")} defaultValue={type?.repeat_every} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
+            <Choice id={`et-every-${id}`} name="repeat_every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventTypes.noRepeat")} defaultValue={type?.repeat_every} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor={`et-count-${id}`}>{t("eventsPage.series.total")}</Label>
@@ -132,6 +131,23 @@ function TypeForm({ t, type, template }: { t: T; type?: Tables<"event_types">; t
         )}
         <SaveBar label={type ? undefined : t("eventTypes.new")} always={!type} />
       </form>
+      {type && (
+        <div className="grid gap-1 border-t pt-4">
+          {template ? (
+            <Link href={`/events/${template.id}`} className="text-sm text-[var(--link)] hover:underline">
+              {t("eventTypes.editTemplate")}
+            </Link>
+          ) : (
+            <form action={createTypeTemplate}>
+              <input type="hidden" name="id" value={type.id} />
+              <SubmitButton size="sm" variant="outline">
+                <PlusIcon /> {t("eventTypes.createTemplate")}
+              </SubmitButton>
+            </form>
+          )}
+          <p className="text-xs text-muted-foreground">{t("eventTypes.createTemplateHint")}</p>
+        </div>
+      )}
       {type && (
         <form action={deleteEventType} className="border-t pt-4">
           <input type="hidden" name="id" value={type.id} />

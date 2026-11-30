@@ -148,7 +148,7 @@ export async function searchListEvents(q: string) {
   const { ctx, t } = await manager()
   const clean = q.replace(/[%,()*]/g, "").trim()
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString()
-  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).order("starts_at").limit(20)
+  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).eq("is_template", false).order("starts_at").limit(20)
   query = clean ? query.ilike("title", `%${clean}%`) : query.gte("starts_at", since)
   const { data } = await query
   return (data ?? []).map((e) => ({ id: e.id, label: e.title, detail: t.date(e.starts_at, { dateStyle: "medium" }) }))

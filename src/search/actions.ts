@@ -58,7 +58,7 @@ export async function searchApp(input: string): Promise<SearchGroup[]> {
     on("members", "members.view")
       ? matchWords(db.from("memberships").select("id, member_no, contacts!inner(first_name, last_name, company)").eq("org_id", org).is("deleted_at", null), q, ["first_name", "last_name", "company"], { referencedTable: "contacts" }).limit(PER_GROUP)
       : none,
-    on("events", "events.view") ? db.from("events").select("id, title, starts_at").eq("org_id", org).is("deleted_at", null).ilike("title", like).order("starts_at", { ascending: false }).limit(PER_GROUP) : none,
+    on("events", "events.view") ? db.from("events").select("id, title, starts_at").eq("org_id", org).is("deleted_at", null).eq("is_template", false).ilike("title", like).order("starts_at", { ascending: false }).limit(PER_GROUP) : none,
     on("invoices", "invoices.view")
       ? db
           .from("documents")

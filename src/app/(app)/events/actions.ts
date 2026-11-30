@@ -16,6 +16,7 @@ import { checkEvent, EVENT_STATUSES, insertEvent } from "./fields"
 import { readEventType } from "./type-fields"
 import { readEventLinks } from "@/site/blocks"
 import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
+import { createTypeTemplate as makeTemplate } from "./type-server"
 
 const PATH = "/events"
 const SETTINGS = "/events/settings"
@@ -160,7 +161,8 @@ export async function setEventStatus(fd: FormData) {
   const here = from === `${PATH}/${id}` || from.startsWith(`${PATH}/${id}/`) ? from : `${PATH}/${id}`
   if (!EVENT_STATUSES.includes(status)) back(here, { error: t("errors.invalid_input") })
   const { error, count } = await ctx.supabase.from("events").update({ status }, { count: "exact" }).eq("id", id).eq("org_id", ctx.org.id)
-  if (error || !count) back(here, { error: error ? dbError(t, error) : t("errors.not_allowed") })
+  // 23514: a type's template stays a draft
+  if (error || !count) back(here, { error: error?.code === "23514" ? t("eventTypes.templateDraft") : error ? dbError(t, error) : t("errors.not_allowed") })
   deliverSoon()
   refreshPublic(ctx.org.id) // public pages show this
   back(here, {
@@ -293,6 +295,15 @@ export async function saveEventType(fd: FormData) {
   // 23503: the template is not an event of this org
   if (error) back(retry, { error: error.code === "23503" ? t("errors.invalid_input") : dbError(t, error) })
   back(SETTINGS, { ok: t("eventTypes.saved") })
+}
+
+/** Event type sheet → "Vorlage anlegen": opens the type's template event (made if needed). */
+export async function createTypeTemplate(fd: FormData) {
+  const { ctx, t } = await manager()
+  const id = idOf(fd)
+  const r = await makeTemplate(ctx.supabase, ctx.org.id, id)
+  if ("error" in r) back(`${SETTINGS}?edit=${id}`, { error: r.db ? dbError(t, r.db) : t.dynamic(r.error) })
+  back(`${PATH}/${r.id}`, { ok: t("eventTypes.templateCreated") })
 }
 
 export async function deleteEventType(fd: FormData) {

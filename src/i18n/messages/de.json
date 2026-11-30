@@ -1453,7 +1453,14 @@
     "template": "Vorlage für neue Events",
     "templateHint": "Ein neues Event dieses Typs übernimmt alles von diesem Event: Einstellungen, Ticketarten, Gästelisten ohne Gäste. Danach ist es ein eigenes Event.",
     "repeat": "Wiederholung",
-    "repeatCount": "{every} · {count} Termine"
+    "repeatCount": "{every} · {count} Termine",
+    "createTemplate": "Vorlage anlegen",
+    "editTemplate": "Vorlage bearbeiten",
+    "createTemplateHint": "Die Vorlage ist ein Entwurf, den nur dieser Typ nutzt. Er erscheint nicht in Liste, Kalender und Suche. Darin richtest du Tickets, Gästelisten und Einlass ein.",
+    "templateCreated": "Vorlage angelegt. Richte Tickets, Gästelisten und Einlass ein.",
+    "templateBadge": "Vorlage · {type}",
+    "templateDraft": "Eine Vorlage bleibt immer ein Entwurf.",
+    "noRepeat": "Nein"
   },
   "eventsPage": {
     "confirmCancelMany": {

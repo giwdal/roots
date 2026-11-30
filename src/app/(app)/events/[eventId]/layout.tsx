@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation"
+import Link from "next/link"
+import { Badge } from "@/components/ui/badge"
 import { TypeBadge } from "../type-badge"
 import { CalendarClockIcon, CopyIcon, ExternalLinkIcon, EyeOffIcon, PencilIcon, RotateCcwIcon, ScanLineIcon, SendIcon, Trash2Icon, UndoIcon, XCircleIcon } from "lucide-react"
 import { ActionsMenu, MenuLink, MenuSeparator, MenuSubmit } from "@/components/actions-menu"
@@ -24,7 +26,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const t = await getT()
   const { data: ev } = await ctx.supabase
     .from("events")
-    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, locations(name), event_types(name, color)")
+    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, is_template, event_type_id, locations(name), event_types(name, color)")
     .eq("id", eventId)
     .eq("org_id", ctx.org.id)
     .maybeSingle()
@@ -61,8 +63,17 @@ export default async function EventLayout({ children, params }: { children: Reac
         badge={
           live ? (
             <>
-              <StatusBadge t={t} status={ev.status} />
-              <TypeBadge type={ev.event_types} />
+              {ev.is_template ? (
+                // A type's template: no status (always a draft), the way back to its type instead.
+                <Link href={`/events/settings?edit=${ev.event_type_id}`}>
+                  <Badge variant="outline">{t("eventTypes.templateBadge", { type: ev.event_types?.name ?? "" })}</Badge>
+                </Link>
+              ) : (
+                <>
+                  <StatusBadge t={t} status={ev.status} />
+                  <TypeBadge type={ev.event_types} />
+                </>
+              )}
             </>
           ) : (
             <StatusBadge t={t} status="trashed" />
@@ -104,7 +115,7 @@ export default async function EventLayout({ children, params }: { children: Reac
                   {t("common.editAll")}
                 </MenuLink>
               )}
-              {canManage && (
+              {canManage && !ev.is_template && (
                 <MenuLink href={`${base}?new=repeat`} icon={<CopyIcon />}>
                   {t("eventsPage.series.repeat")}
                 </MenuLink>
@@ -146,7 +157,7 @@ export default async function EventLayout({ children, params }: { children: Reac
               </form>
             )
           ) : ev.status === "draft" ? (
-            canManage && (
+            canManage && !ev.is_template && (
               <form action={setEventStatus}>
                 <input type="hidden" name="id" value={ev.id} />
                 <input type="hidden" name="status" value="published" />

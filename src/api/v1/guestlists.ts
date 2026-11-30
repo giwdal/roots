@@ -133,6 +133,11 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, query }) {
       let q = db.from("guest_lists").select(LIST_COLS).eq("org_id", orgId).is("deleted_at", null).order("created_at").range(query.offset, query.offset + query.limit)
       if (query.event_id) q = q.or(`event_id.eq.${query.event_id},event_id.is.null`)
+      else {
+        // Without an event: no lists of a type's template (those come with event_id = the template).
+        const { data: tpl } = await db.from("events").select("id").eq("org_id", orgId).eq("is_template", true)
+        if (tpl?.length) q = q.or(`event_id.is.null,event_id.not.in.(${tpl.map((e) => e.id).join(",")})`)
+      }
       if (query.permanent === "true") q = q.is("event_id", null)
       if (query.permanent === "false") q = q.not("event_id", "is", null)
       const { data } = await q

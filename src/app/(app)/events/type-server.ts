@@ -4,6 +4,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/supabase/types"
 import { fromLocalInput, toLocalInput } from "@/lib/time"
 import { insertEvent } from "./fields"
+import { templateSlug } from "./type-fields"
 
 type Db = SupabaseClient<Database>
 
@@ -24,7 +25,7 @@ export async function createTypeTemplate(db: Db, orgId: string, typeId: string):
   let id = live?.id
   if (!id) {
     const tomorrow = toLocalInput(new Date(Date.now() + 86_400_000).toISOString()).slice(0, 10)
-    const res = await insertEvent(db, { org_id: orgId, title: type.name, starts_at: fromLocalInput(`${tomorrow}T20:00`)!.toISOString(), status: "draft", is_template: true, event_type_id: type.id }, null)
+    const res = await insertEvent(db, { org_id: orgId, title: type.name, starts_at: fromLocalInput(`${tomorrow}T20:00`)!.toISOString(), status: "draft", is_template: true, event_type_id: type.id }, templateSlug())
     if (res.error) return { error: "db", db: res.error }
     id = res.data.id
   }

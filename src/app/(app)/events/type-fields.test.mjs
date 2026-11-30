@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { readEventType } from "./type-fields.ts"
+import { readEventType, templateSlug } from "./type-fields.ts"
 
 test("name is required, colour must be known, active defaults to on", () => {
   assert.equal(readEventType({ name: " " }).error, "errors.invalid_input")
@@ -18,4 +18,10 @@ test("template and repeat: optional, checked", () => {
   assert.equal(readEventType({ name: "A", repeat_count: 1 }).error, "errors.invalid_input")
   assert.equal(readEventType({ name: "A", repeat_count: 53 }).error, "errors.invalid_input")
   assert.equal(readEventType({ name: "A", template_event_id: "nope" }).error, "errors.invalid_input")
+})
+
+test("a template gets its own slug, never the type's name", () => {
+  const a = templateSlug()
+  assert.match(a, /^vorlage-[0-9a-f]{8}$/)
+  assert.notEqual(a, templateSlug())
 })

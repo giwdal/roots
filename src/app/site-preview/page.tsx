@@ -34,7 +34,7 @@ export default async function SitePreview({ searchParams }: PageProps<"/site-pre
   if (page === "event") {
     // The next upcoming public event in the draft's event template (or a note when there's none / no template).
     // Drafts too (the editors' own client): a new event can be designed before it's published.
-    const { data: e } = await ctx.supabase.from("events").select("*").eq("org_id", ctx.org.id).is("deleted_at", null).neq("status", "cancelled").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1).maybeSingle()
+    const { data: e } = await ctx.supabase.from("events").select("*").eq("org_id", ctx.org.id).is("deleted_at", null).eq("is_template", false).neq("status", "cancelled").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1).maybeSingle()
     return (
       <SiteFrame slug={ctx.org.slug} content={draft}>
         {!e ? (

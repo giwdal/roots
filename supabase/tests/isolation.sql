@@ -1532,6 +1532,9 @@ begin
       exception when check_violation then null; end;
       v_xe := (public.copy_event(v_tpl, array[now() + interval '1 day']))[1];
       select count(*) into n from public.events where id = v_xe and not is_template and status = 'draft'; assert n = 1, 'a copy of a template is a normal event';
+      begin perform public.copy_event(v_tpl, array[now() + interval '7 days'], gen_random_uuid()); assert false, 'a template joined a series';
+      exception when others then if sqlerrm <> 'invalid_input' then raise; end if; end;
+      select count(*) into n from public.events where id = v_tpl and series_id is null; assert n = 1, 'the template stays outside any series';
       insert into public.workflows (org_id, name, active, trigger_type, graph) values (org_a, 'Neues Event', true, 'record:events:insert', '{"nodes": [], "edges": []}') returning id into v_wft;
       insert into public.events (org_id, title, slug, starts_at, is_template) values (org_a, 'Vorlage 2', 'tpl-a2', now(), true);
       select count(*) into n from public.workflow_runs where workflow_id = v_wft; assert n = 0, 'a template started a workflow';

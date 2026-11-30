@@ -33,3 +33,6 @@ export function readEventType(input: TypeInput): { row: TypeRow } | { error: str
     },
   }
 }
+
+/** A template's slug: never the type's name, so a hidden template doesn't take a real event's address. */
+export const templateSlug = () => `vorlage-${crypto.randomUUID().slice(0, 8)}`

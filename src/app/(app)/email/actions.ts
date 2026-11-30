@@ -119,7 +119,7 @@ export async function searchEvents(q: string) {
   const ctx = await requirePerm("email.manage")
   const t = await getT()
   const clean = q.replace(/[%,()*]/g, "").trim()
-  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).order("starts_at", { ascending: false }).limit(20)
+  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).eq("is_template", false).order("starts_at", { ascending: false }).limit(20)
   if (clean) query = query.ilike("title", `%${clean}%`)
   const { data } = await query
   return (data ?? []).map((e) => ({ id: e.id, label: e.title, detail: t.date(e.starts_at, { dateStyle: "medium" }) }))

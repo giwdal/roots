@@ -256,7 +256,7 @@ export async function searchStaff(position: string, q: string) {
 /** Events for a shift: upcoming first (from yesterday on), by title when typing. */
 export async function searchShiftEvents(q: string) {
   const { ctx, t } = await manager()
-  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).order("starts_at").limit(20)
+  let query = ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", ctx.org.id).is("deleted_at", null).eq("is_template", false).order("starts_at").limit(20)
   query = clean(q) ? query.ilike("title", `%${clean(q)}%`) : query.gte("starts_at", new Date(Date.now() - 86_400_000).toISOString())
   const { data } = await query
   return (data ?? []).map((e) => ({ id: e.id, label: e.title, detail: t.date(e.starts_at, { dateStyle: "medium" }) }))

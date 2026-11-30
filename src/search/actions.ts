@@ -90,7 +90,7 @@ export async function searchApp(input: string): Promise<SearchGroup[]> {
       ? db.from("shop_orders").select("id, number, name").eq("org_id", org).not("placed_at", "is", null).or(/^\d+$/.test(q.trim()) ? `number.eq.${q.trim()}` : `name.ilike.${like}`).order("placed_at", { ascending: false }).limit(PER_GROUP)
       : none,
     on("guestlists", "guestlists.view")
-      ? db.from("guest_lists").select("id, name, events(title, starts_at)").eq("org_id", org).is("deleted_at", null).ilike("name", like).order("created_at", { ascending: false }).limit(PER_GROUP)
+      ? db.from("guest_lists").select("id, name, events(title, starts_at, is_template)").eq("org_id", org).is("deleted_at", null).ilike("name", like).order("created_at", { ascending: false }).limit(PER_GROUP)
       : none,
     on("hr", "hr.view") ? db.from("employees").select("id, name, job_title").eq("org_id", org).is("deleted_at", null).or(`name.ilike.${like},job_title.ilike.${like}`).order("name").limit(PER_GROUP) : none,
     on("courses", "courses.view") ? db.from("courses").select("id, title").eq("org_id", org).is("deleted_at", null).ilike("title", like).order("created_at", { ascending: false }).limit(PER_GROUP) : none,
@@ -129,7 +129,7 @@ export async function searchApp(input: string): Promise<SearchGroup[]> {
     {
       key: "guestlists",
       label: t("guestlists.nav"),
-      items: (guestLists.data ?? []).map((g) => ({
+      items: (guestLists.data ?? []).filter((g) => !g.events?.is_template).map((g) => ({
         id: g.id,
         title: g.name,
         detail: g.events ? `${g.events.title} · ${day(g.events.starts_at)}` : t("guestlists.permanent"),

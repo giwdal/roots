@@ -105,7 +105,7 @@ export default async function EventLayout({ children, params }: { children: Reac
                   {t("tickets.scanNav")}
                 </MenuLink>
               )}
-              {on("shifts", "shifts.view") && (
+              {on("shifts", "shifts.view") && !ev.is_template && (
                 <MenuLink href={`/shifts?event=${ev.id}`} icon={<CalendarClockIcon />}>
                   {t("shifts.title")}
                 </MenuLink>

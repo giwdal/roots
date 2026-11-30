@@ -2,7 +2,7 @@ import { DataTable } from "@/components/data-table"
 import { Badge } from "@/components/ui/badge"
 import type { T } from "@/i18n/translate"
 
-export const LIST_COLS = "id, name, event_id, door_price, quota, link_enabled, ticket_type_id, events(title, starts_at), artists(name), guest_entries(count)"
+export const LIST_COLS = "id, name, event_id, door_price, quota, link_enabled, ticket_type_id, events(title, starts_at, is_template), artists(name), guest_entries(count)"
 type Row = { id: string; name: string; event_id: string | null; door_price: number | null; quota: number | null; link_enabled: boolean; events: { title: string; starts_at: string } | null; artists: { name: string } | null; guest_entries: unknown }
 
 /** Guest lists as a table (overview, and the event's "Gästelisten" tab without the event column). */

@@ -63,7 +63,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     on("members") ? loadFields(ctx.supabase, org, "memberships") : [],
     ctx.supabase.rpc("contact_tags", { p_org: org }),
     // Records to pick as condition values (ponytail: newest 200 each; a search picker if orgs have more).
-    on("events") ? ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", org).is("deleted_at", null).order("starts_at", { ascending: false }).limit(200) : none,
+    on("events") ? ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", org).is("deleted_at", null).eq("is_template", false).order("starts_at", { ascending: false }).limit(200) : none,
     on("members") ? ctx.supabase.from("membership_types").select("id, name").eq("org_id", org).order("name") : none,
     on("forms") ? ctx.supabase.from("forms").select("id, title, elements").eq("org_id", org).is("deleted_at", null).order("title").limit(200) : none,
     on("courses") ? ctx.supabase.from("courses").select("id, title").eq("org_id", org).is("deleted_at", null).order("title").limit(200) : none,

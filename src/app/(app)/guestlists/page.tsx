@@ -42,7 +42,8 @@ export default async function GuestListsPage({ searchParams }: PageProps<"/guest
     eventId ? ctx.supabase.from("events").select("title").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
   const upcoming = (l: NonNullable<typeof data>[number]) => !l.event_id || (l.events?.starts_at ?? "") >= since
-  const rows = (data ?? []).filter((l) => trash || eventId || view === "all" || (view === "upcoming" ? upcoming(l) : !upcoming(l)))
+  // A type's template keeps its lists on its own page only.
+  const rows = (data ?? []).filter((l) => !l.events?.is_template && (trash || eventId || view === "all" || (view === "upcoming" ? upcoming(l) : !upcoming(l))))
   const newHref = `/guestlists/new${eventId ? `?event=${eventId}` : ""}`
 
   return (

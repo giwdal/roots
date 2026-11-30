@@ -92,8 +92,8 @@ export async function EventForm({
     </>
   )
   return (
-    // New event: a new template remounts the form, so its values replace the old defaults.
-    <form key={ev?.id ?? template?.id ?? "new"} action={action} className="grid gap-6">
+    // New event: another type remounts the form, so its template and rhythm replace the old defaults.
+    <form key={ev?.id ?? initialType ?? "new"} action={action} className="grid gap-6">
       {ev && <input type="hidden" name="id" value={ev.id} />}
       <fieldset disabled={disabled} className="grid gap-6">
         <FormCard id="when" title={t("eventsPage.basics")}>

@@ -8,7 +8,8 @@ import { back } from "@/lib/url"
 import type { ImportOutcome } from "@/components/csv-import"
 import { loadFields, patchCustom, readCustom } from "@/lib/custom-fields"
 import { validRangeFormat } from "@/lib/number-ranges"
-import { INTERVALS } from "@/members/dues"
+import { INTERVALS, PRORATE_BY, type ProrateBy } from "@/members/dues"
+import { readVisitTypes } from "@/members/visit-rule"
 import * as members from "@/members/server"
 import { compact, CREDITOR_ID, PAYMENT_METHODS, today, type Fail } from "@/members/server"
 import { bicValid, ibanValid, moneyCents } from "@/lib/inputs"
@@ -223,15 +224,24 @@ export async function saveType(fd: FormData) {
   const name = str(fd, "name", 100)
   if (!name) back(TYPES, { error: t("membership.nameRequired") })
   const interval = INTERVALS.find((i) => i === fd.get("interval")) ?? "year"
+  const { data: orgTypes } = await ctx.supabase.from("event_types").select("id").eq("org_id", ctx.org.id)
+  const rule = readVisitTypes(fd.getAll("visit_event_types"), (orgTypes ?? []).map((x) => x.id))
+  if ("error" in rule) back(TYPES, { error: t.dynamic(rule.error) })
   const row = {
+    visit_event_types: rule.types,
     name,
     fee_cents: cents(fd, "fee"),
     entry_fee_cents: cents(fd, "entry_fee"),
     interval,
     notice_months: Math.min(24, Math.max(0, Math.floor(Number(fd.get("notice_months")) || 0))),
     active: !fd.has("active") || fd.getAll("active").includes("on"), // new types have no checkbox
-    prorate: fd.get("prorate") === "on",
+    prorate: PRORATE_BY.includes(fd.get("prorate") as ProrateBy),
+    prorate_by: PRORATE_BY.find((x) => x === fd.get("prorate")) ?? "months",
     fee_is_minimum: fd.get("fee_is_minimum") === "on",
+    visit_limit: (() => {
+      const n = Math.floor(Number(fd.get("visit_limit")))
+      return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit
+    })(),
   }
   const { error } = id
     ? await ctx.supabase.from("membership_types").update(row).eq("id", id).eq("org_id", ctx.org.id)

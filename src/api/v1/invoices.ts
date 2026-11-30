@@ -149,8 +149,9 @@ const Billing = z.object({
   quote_outro: z.string().nullable(),
   template: z.enum(TEMPLATES),
   short_invoices: z.boolean().describe("Invoices up to 250 € may be issued without the buyer's address (§ 33 UStDV)"),
+  ticket_vat_rate: z.number().int().describe("VAT in % contained in ticket prices (19, 7 or 0); ignored for small_business"),
 })
-const BILLING_COLS = "legal_name, street, postal_code, city, email, phone, website, tax_number, vat_id, tax_mode, register, representatives, bank_name, iban, bic, payment_days, quote_days, invoice_intro, invoice_outro, quote_intro, quote_outro, template, short_invoices"
+const BILLING_COLS = "legal_name, street, postal_code, city, email, phone, website, tax_number, vat_id, tax_mode, register, representatives, bank_name, iban, bic, payment_days, quote_days, invoice_intro, invoice_outro, quote_intro, quote_outro, template, short_invoices, ticket_vat_rate"
 const BILLING_DEFAULTS = {
   ...Object.fromEntries(BILLING_COLS.split(", ").map((k) => [k, null])),
   tax_mode: "standard",
@@ -158,6 +159,7 @@ const BILLING_DEFAULTS = {
   quote_days: 30,
   template: "classic",
   short_invoices: true,
+  ticket_vat_rate: 19,
 }
 const NumberRange = z.object({
   kind: z.enum(["invoice", "quote", "cancellation"]),
@@ -414,6 +416,7 @@ export const endpoints: Endpoint[] = [
         quote_outro: text(5000),
         template: z.enum(TEMPLATES),
         short_invoices: z.boolean(),
+        ticket_vat_rate: z.union([z.literal(19), z.literal(7), z.literal(0)]),
       })
       .partial()
       .strict(),

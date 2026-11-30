@@ -1,4 +1,5 @@
 import { FormCard, RecordLayout } from "@/components/page"
+import { Choice } from "@/components/choice"
 import { Notice } from "@/components/notice"
 import { SaveBar } from "@/components/save-bar"
 import { TagSelect } from "@/components/tag-select"
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
+import { accessOf } from "@/forms/links"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
@@ -21,14 +23,22 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   const ctx = await requirePerm("forms.view")
   const t = await getT()
   const canManage = ctx.can("forms.manage")
-  const [{ form, header }, defs, { data: tagRows }] = await Promise.all([formHeader(ctx, id, "builder"), loadFields(ctx.supabase, ctx.org.id, "contacts"), ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id })])
+  const [{ form, header }, defs, { data: tagRows }, { data: types }] = await Promise.all([
+    formHeader(ctx, id, "builder"),
+    loadFields(ctx.supabase, ctx.org.id, "contacts"),
+    ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
+    ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),
+  ])
   const purpose = form.purpose as Purpose
+  // Choice fields carry their choices, so the builder can limit what this form offers.
   const fields = [
     ...Object.entries(CONTACT_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label) })),
-    ...defs.map((d) => ({ value: `custom.${d.key}`, label: d.label })),
-    ...(purpose === "membership" ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label) })) : []),
+    ...defs.map((d) => ({ value: `custom.${d.key}`, label: d.label, ...(d.type === "select" && { choices: d.options.map((o) => ({ value: o, label: o })) }) })),
+    ...(purpose === "membership"
+      ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label), ...(k === "membership.type" && { choices: (types ?? []).map((x) => ({ value: x.id, label: x.name })) }) }))
+      : []),
   ]
-  const settings = form.settings as { tags?: string[] }
+  const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")
 
   return (
@@ -54,6 +64,11 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                   </p>
                 </div>
                 <div className="grid gap-2">
+                  <Label htmlFor="s-access">{t("forms.access")}</Label>
+                  <Choice id="s-access" name="access" label={t("forms.access")} required defaultValue={accessOf(form.settings)} options={(["public", "link"] as const).map((a) => ({ value: a, label: t(`forms.accessOptions.${a}`) }))} />
+                  <p className="text-xs text-muted-foreground">{t("forms.accessHint")}</p>
+                </div>
+                <div className="grid gap-2">
                   <Label htmlFor="s-intro">{t("forms.intro")}</Label>
                   <Textarea id="s-intro" name="intro" rows={3} maxLength={5000} defaultValue={form.intro ?? ""} />
                 </div>
@@ -66,6 +81,15 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                   <TagSelect id="s-tags" name="tags" options={(tagRows ?? []) as unknown as string[]} defaultValue={settings.tags ?? []} creatable disabled={!canManage} />
                   <p className="text-xs text-muted-foreground">{t("forms.tagsHelp")}</p>
                 </div>
+                {form.purpose === "membership" && (
+                  <div className="grid gap-1">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="auto_accept" value="on" defaultChecked={settings.auto_accept ?? false} className="size-4 accent-primary" />
+                      {t("forms.autoAccept")}
+                    </label>
+                    <p className="text-xs text-muted-foreground">{t("forms.autoAcceptHint")}</p>
+                  </div>
+                )}
               </fieldset>
             </FormCard>
           }

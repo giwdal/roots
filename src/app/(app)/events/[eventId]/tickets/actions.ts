@@ -30,7 +30,7 @@ function readType(fd: FormData) {
     checkTicketType({ name, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null }) ??
     (sales_start === undefined || sales_end === undefined ? "errors.invalid_time" : null)
   if (error) return { error }
-  return { row: { name, description, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null, hidden: fd.get("hidden") === "1" } }
+  return { row: { name, description, quota, sales_start: sales_start ?? null, sales_end: sales_end ?? null, hidden: fd.get("hidden") === "1", members_only: fd.get("members_only") === "1" } }
 }
 
 // Price tiers posted by <TierRows> (one value per row and field, read by index).

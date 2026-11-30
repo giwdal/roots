@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useRef, useState, useSyncExternalStore } from "react"
 import { DateInput } from "@/components/date-input"
 import { SubmitButton } from "@/components/submit-button"
 import { Input } from "@/components/ui/input"
@@ -11,14 +11,38 @@ import { useT } from "@/i18n/client"
 import { COUNTRIES } from "@/app/(app)/contacts/fields"
 import type { PublicForm } from "./data"
 import { submitForm } from "./actions"
+import { firstPayment } from "@/members/dues"
+import { Button } from "@/components/ui/button"
+
+const noop = () => () => {}
 
 // Renders a published form. Client-side so a rejected submission keeps what the person typed.
-export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site: string; slug: string; org: string }) {
+export function FormRenderer({ form, site, slug, org, link, initial = {} }: { form: PublicForm; site: string; slug: string; org: string; link?: string; initial?: Record<string, string> }) {
   const t = useT()
-  const [state, action] = useActionState(submitForm, { error: "", values: {} as Record<string, string>, attempt: 0 })
+  const [state, action] = useActionState(submitForm, { error: "", values: initial, attempt: 0 })
   const v = (k: string) => state.values[k] ?? ""
   const regions = new Intl.DisplayNames([t.locale], { type: "region" })
   const creditor = form.creditor?.name || org
+  // Steps: a "step" element starts a new one. Without JS every step shows (one long form); with JS one at a time.
+  const groups = form.elements.reduce<{ title: string; els: Element[] }[]>((g, e) => (e.kind === "step" ? [...g, { title: e.title, els: [] }] : (g.at(-1)!.els.push(e), g)), [{ title: "", els: [] }]).filter((g) => g.els.length)
+  const [step, setStep] = useState(0)
+  const js = useSyncExternalStore(noop, () => true, () => false) // false while server-rendered / without JS
+  const box = useRef<HTMLFormElement>(null)
+  // The payment step's amount follows the chosen type and start date.
+  const typeEl = form.elements.find((e): e is Extract<Element, { kind: "field" }> => e.kind === "field" && e.field === "membership.type")
+  const offeredTypes = form.types.filter((x) => !typeEl?.options?.length || typeEl.options.includes(x.id))
+  const [picked, setPicked] = useState({ type: v("membership.type") || (offeredTypes.length === 1 ? offeredTypes[0].id : ""), starts: v("membership.starts_on") })
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  const pickedType = form.types.find((x) => x.id === picked.type)
+  const pay = pickedType ? firstPayment(pickedType, picked.starts && picked.starts > today ? picked.starts : today) : null
+  const hasPayment = form.elements.some((e) => e.kind === "payment")
+  const next = () => {
+    const current = box.current?.querySelector<HTMLElement>(`[data-step="${step}"]`)
+    const bad = [...(current?.querySelectorAll<HTMLInputElement>("input, select, textarea") ?? [])].find((el) => !el.checkValidity())
+    if (bad) return bad.reportValidity()
+    setStep((n) => n + 1)
+    box.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+  }
 
   const field = (e: Extract<Element, { kind: "field" }>) => {
     const custom = e.field.startsWith("custom.") ? form.custom_fields.find((d) => `custom.${d.key}` === e.field) : undefined
@@ -30,9 +54,9 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
     if (e.field === "membership.type")
       input = (
         <div role="radiogroup" aria-labelledby={`${id}-l`} className="grid gap-2">
-          {form.types.map((x) => (
+          {form.types.filter((x) => !e.options?.length || e.options.includes(x.id)).map((x, _, offered) => (
             <label key={x.id} className="flex items-start gap-2 rounded-lg border p-3 text-sm has-checked:border-primary">
-              <input type="radio" name={e.field} value={x.id} required={e.required} defaultChecked={v(e.field) === x.id || form.types.length === 1} className="mt-0.5 size-4" />
+              <input type="radio" name={e.field} value={x.id} required={e.required} defaultChecked={v(e.field) === x.id || offered.length === 1} className="mt-0.5 size-4" />
               <span className="grid">
                 <span className="font-medium">{x.name}</span>
                 <span className="text-muted-foreground">
@@ -54,7 +78,7 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
       input = (
         <NativeSelect {...common} className="w-full">
           <NativeSelectOption value="">–</NativeSelectOption>
-          {(custom ? custom.options : COUNTRIES).map((o) => (
+          {(custom ? custom.options.filter((o) => !e.options?.length || e.options.includes(o)) : COUNTRIES).map((o) => (
             <NativeSelectOption key={o} value={o}>
               {custom ? o : regions.of(o)}
             </NativeSelectOption>
@@ -80,13 +104,7 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
     )
   }
 
-  return (
-    <form key={state.attempt} action={action} className="grid gap-5" noValidate={false}>
-      <input type="hidden" name="$site" value={site} />
-      <input type="hidden" name="$slug" value={slug} />
-      {/* Honeypot: people never see or fill it, bots usually do. */}
-      <input type="text" name="$website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-      {form.elements.map((e) =>
+  const renderEl = (e: Element) =>
         e.kind === "field" ? (
           field(e)
         ) : e.kind === "text" ? (
@@ -101,7 +119,31 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
               {e.required && <span aria-hidden> *</span>}
             </span>
           </label>
-        ) : (
+        ) : e.kind === "payment" ? (
+          <fieldset key={e.id} className="grid gap-3 rounded-lg border p-4">
+            <legend className="px-1 font-medium">{t("forms.firstAmount")}</legend>
+            {pay && pay.total > 0 ? (
+              <>
+                <p className="text-2xl font-semibold tabular-nums">{t.money(pay.total)}</p>
+                {pay.period && <p className="text-sm text-muted-foreground">{t("forms.firstAmountHint", { until: t.date(pay.period.end, { dateStyle: "medium" }) })}</p>}
+                {e.cash ? (
+                  <div className="grid gap-2">
+                    {(["online", "cash"] as const).map((m) => (
+                      <label key={m} className="flex items-center gap-2 rounded-lg border p-3 text-sm has-checked:border-primary">
+                        <input type="radio" name="payment" value={m} required defaultChecked={(v("payment") || "online") === m} className="size-4" />
+                        {t(m === "online" ? "forms.payOnline" : "forms.payCash")}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <input type="hidden" name="payment" value="online" />
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{pickedType ? t("forms.firstAmountNone") : "–"}</p>
+            )}
+          </fieldset>
+        ) : e.kind === "mandate" ? (
           <fieldset key={e.id} className="grid gap-3 rounded-lg border p-4">
             <legend className="px-1 font-medium">{t("forms.mandate")}</legend>
             <div className="grid gap-2">
@@ -125,14 +167,57 @@ export function FormRenderer({ form, site, slug, org }: { form: PublicForm; site
               <span>{t("forms.mandateText", { creditor, id: form.creditor?.id ?? "–" })}</span>
             </label>
           </fieldset>
-        ),
-      )}
+        ) : null
+      
+
+  return (
+    <form
+      ref={box}
+      key={state.attempt}
+      action={action}
+      className="grid scroll-mt-6 gap-5"
+      noValidate={false}
+      onChange={(ev) => {
+        const el = ev.target as unknown as HTMLInputElement
+        if (el.name === "membership.type") setPicked((p) => ({ ...p, type: el.value }))
+        if (el.name === "membership.starts_on") setPicked((p) => ({ ...p, starts: el.value }))
+      }}
+    >
+      <input type="hidden" name="$site" value={site} />
+      <input type="hidden" name="$slug" value={slug} />
+      {link && <input type="hidden" name="$link" value={link} />}
+      {/* Honeypot: people never see or fill it, bots usually do. */}
+      <input type="text" name="$website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+      {groups.map((g, i) => (
+        <div key={i} data-step={i} hidden={js && i !== step} className="grid gap-5">
+          {groups.length > 1 && (
+            <p className="text-sm text-muted-foreground">
+              {t("forms.stepOf", { n: i + 1, total: groups.length })}
+              {g.title && <span className="block font-heading text-lg font-semibold text-foreground">{g.title}</span>}
+            </p>
+          )}
+          {g.els.map(renderEl)}
+        </div>
+      ))}
       {state.error && (
         <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
           {state.error}
         </p>
       )}
-      <SubmitButton className="justify-self-start">{t("forms.submit")}</SubmitButton>
+      <div className="flex flex-wrap gap-2">
+        {js && step > 0 && (
+          <Button type="button" variant="outline" onClick={() => setStep((n) => n - 1)}>
+            {t("forms.back")}
+          </Button>
+        )}
+        {js && step < groups.length - 1 ? (
+          <Button type="button" onClick={next}>
+            {t("forms.next")}
+          </Button>
+        ) : (
+          <SubmitButton>{hasPayment && (pay?.total ?? 0) > 0 ? t("forms.submitPay") : t("forms.submit")}</SubmitButton>
+        )}
+      </div>
     </form>
   )
 }

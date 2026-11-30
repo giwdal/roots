@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { BulkBar } from "@/components/bulk-bar"
 import { SubmitButton } from "@/components/submit-button"
-import { bulkRestoreEvents, bulkTrashEvents } from "./actions"
+import { bulkCancelEvents, bulkRestoreEvents, bulkTrashEvents } from "./actions"
 import { notFound, redirect } from "next/navigation"
 import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
-import { CalendarDaysIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import { CalendarDaysIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XCircleIcon } from "lucide-react"
 import { Segments } from "@/components/segments"
 import { ActionsMenu, MenuLink } from "@/components/actions-menu"
 import { FilterMenu } from "@/components/filter-menu"
@@ -15,6 +15,7 @@ import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { pageParam, param, withParams } from "@/lib/url"
 import { StatusBadge } from "./event-form"
+import { TypeBadge } from "./type-badge"
 
 const VIEWS = ["upcoming", "past", "all"] as const
 const STATUSES = ["draft", "published", "cancelled"] as const
@@ -32,6 +33,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const view = VIEWS.find((v) => v === param(sp, "view")) ?? "upcoming"
   const status = STATUSES.find((s) => s === param(sp, "status"))
   const page = pageParam(sp)
+  const typeId = /^[0-9a-f-]{36}$/.test(param(sp, "type") ?? "") ? param(sp, "type") : undefined
   // Old drawer links (?edit=<id>) → the event's page.
   const editId = param(sp, "edit")
   if (editId && /^[0-9a-f-]{36}$/.test(editId)) redirect(`/events/${editId}`)
@@ -43,7 +45,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const tickets = !trash && ctx.modules.has("tickets") && ctx.can("tickets.view")
   let query = ctx.supabase
     .from("events")
-    .select("id, title, slug, status, starts_at, ends_at, venue_name, capacity, deleted_at, sold:tickets(count)")
+    .select(`id, title, slug, status, starts_at, ends_at, venue_name, capacity, deleted_at, sold:tickets(count), event_types(name, color)`)
     .eq("org_id", ctx.org.id)
     .range(...pageRange(page))
   if (trash) query = query.not("deleted_at", "is", null).order("deleted_at", { ascending: false })
@@ -56,11 +58,12 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
     if (status) query = query.eq("status", status)
   }
   if (q) query = query.or(`title.ilike.%${q}%,venue_name.ilike.%${q}%`)
+  if (typeId) query = query.eq("event_type_id", typeId)
   if (tickets) query = query.in("sold.status", ["valid", "used"])
-  const { data } = await query
+  const [{ data }, { data: typeList }] = await Promise.all([query, ctx.supabase.from("event_types").select("id, name").eq("org_id", ctx.org.id).order("name")])
   const rows = data?.slice(0, PAGE_SIZE) ?? []
   const counts = tickets ? new Map(rows.map((r) => [r.id, r.sold[0]?.count ?? 0])) : null
-  const filtered = !!(q || status || view !== "upcoming")
+  const filtered = !!(q || status || typeId || view !== "upcoming")
 
   return (
     <Page>
@@ -88,6 +91,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
               items={VIEWS.map((v) => ({ href: withParams(sp, { view: v === "upcoming" ? undefined : v, page: undefined }), label: t.dynamic(`eventsPage.${v}`), current: v === view }))}
             />
             <FilterMenu param="status" label={t("eventsPage.status")} options={STATUSES.map((s) => ({ value: s, label: t.dynamic(`eventsPage.statuses.${s}`) }))} />
+            {!!typeList?.length && <FilterMenu param="type" label={t("eventsPage.type")} options={typeList.map((x) => ({ value: x.id, label: x.name }))} />}
           </>
         )}
       </ListToolbar>
@@ -123,7 +127,10 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
             header: t("eventsPage.event"),
             cell: (r) => (
               <span className="grid min-w-0">
-                <span className="font-medium">{r.title}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{r.title}</span>
+                  <TypeBadge type={r.event_types} />
+                </span>
                 {r.venue_name && <span className="truncate text-xs text-muted-foreground">{r.venue_name}</span>}
               </span>
             ),
@@ -153,9 +160,14 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
               <RotateCcwIcon /> {t("eventsPage.restore")}
             </SubmitButton>
           ) : (
+            <>
+            <SubmitButton size="sm" variant="ghost" formAction={bulkCancelEvents} data-confirm="eventsPage.confirmCancelMany">
+              <XCircleIcon /> {t("eventsPage.series.cancel")}
+            </SubmitButton>
             <SubmitButton size="sm" variant="ghost" formAction={bulkTrashEvents} data-confirm="common.confirmTrashMany" className="text-destructive hover:text-destructive">
               <Trash2Icon /> {t("common.toTrash")}
             </SubmitButton>
+            </>
           )}
         </BulkBar>
       )}

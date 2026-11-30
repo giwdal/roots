@@ -32,10 +32,11 @@ const TicketType = z.object({
   sales_end: ts.nullable(),
   active: z.boolean().describe("false = sales paused (sold tickets stay valid)"),
   hidden: z.boolean().describe("Only offered with a code that unlocks it"),
+  members_only: z.boolean().describe("Only sold in the member area, to people with an active membership; never in the public shop"),
   remaining: z.number().int().nullable().describe("Left to sell (null = unlimited; 0 when paused)"),
   tiers: z.array(Tier).describe("Price tiers (Early Bird → Regular …)"),
 })
-const TYPE_COLS = `id, event_id, name, description, price, currency, quota, sales_start, sales_end, active, hidden, tiers:ticket_tiers(${TIER_COLS})`
+const TYPE_COLS = `id, event_id, name, description, price, currency, quota, sales_start, sales_end, active, hidden, members_only, tiers:ticket_tiers(${TIER_COLS})`
 const TypeFields = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(1000).nullable(),
@@ -44,6 +45,7 @@ const TypeFields = z.object({
   sales_start: dt.nullable(),
   sales_end: dt.nullable(),
   hidden: z.boolean(),
+  members_only: z.boolean().describe("Only sold in the member area (active members)"),
   active: z.boolean().describe("false pauses sales"),
 })
 const TierFields = z.object({

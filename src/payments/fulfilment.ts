@@ -1,5 +1,19 @@
 import { issueTickets, voidTickets } from "@/tickets/server"
 import { shopPaid, shopRefunded } from "@/shop/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+
+// Sign-up payments (form payment step): the order carries the dues it pays.
+const dueIds = (o: PaidOrder) => ((o.metadata as { due_ids?: string[] } | null)?.due_ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x))
+async function duesPaid(o: PaidOrder) {
+  const ids = dueIds(o)
+  if (!ids.length) return
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  await createAdminClient().from("member_dues").update({ status: "paid", paid_on: today }).eq("org_id", o.org_id).eq("status", "open").in("id", ids)
+}
+async function duesRefunded(o: PaidOrder) {
+  const ids = dueIds(o)
+  if (ids.length) await createAdminClient().from("member_dues").update({ status: "open", paid_on: null }).eq("org_id", o.org_id).eq("status", "paid").in("id", ids)
+}
 
 // What happens when an order is paid or refunded, per selling module (pay_orders.source_module).
 // Handlers must be idempotent: a webhook can be delivered more than once.
@@ -18,4 +32,5 @@ export const fulfilment: Record<string, Handlers> = {
   test: {}, // test payments from /payments: nothing to deliver
   tickets: { onPaid: (o) => issueTickets(o), onRefunded: (o) => voidTickets(o) },
   shop: { onPaid: (o) => shopPaid(o), onRefunded: (o) => shopRefunded(o) },
+  members: { onPaid: (o) => duesPaid(o), onRefunded: (o) => duesRefunded(o) },
 }

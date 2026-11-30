@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
-import { CalendarClockIcon, ExternalLinkIcon, EyeOffIcon, PencilIcon, RotateCcwIcon, ScanLineIcon, SendIcon, Trash2Icon, UndoIcon, XCircleIcon } from "lucide-react"
+import { TypeBadge } from "../type-badge"
+import { CalendarClockIcon, CopyIcon, ExternalLinkIcon, EyeOffIcon, PencilIcon, RotateCcwIcon, ScanLineIcon, SendIcon, Trash2Icon, UndoIcon, XCircleIcon } from "lucide-react"
 import { ActionsMenu, MenuLink, MenuSeparator, MenuSubmit } from "@/components/actions-menu"
 import { SubmitButton } from "@/components/submit-button"
 import { Page, PageHeader } from "@/components/page"
@@ -23,7 +24,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const t = await getT()
   const { data: ev } = await ctx.supabase
     .from("events")
-    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, locations(name)")
+    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, locations(name), event_types(name, color)")
     .eq("id", eventId)
     .eq("org_id", ctx.org.id)
     .maybeSingle()
@@ -57,7 +58,16 @@ export default async function EventLayout({ children, params }: { children: Reac
       <PageHeader
         crumbs={[{ href: "/events", label: t("eventsPage.nav") }, { label: ev.title }]}
         title={live && canManage ? <InlineTitle action={patchEvent} id={ev.id} field="title" name={ev.title} label={t("eventsPage.titleLabel")} /> : ev.title}
-        badge={live ? <StatusBadge t={t} status={ev.status} /> : <StatusBadge t={t} status="trashed" />}
+        badge={
+          live ? (
+            <>
+              <StatusBadge t={t} status={ev.status} />
+              <TypeBadge type={ev.event_types} />
+            </>
+          ) : (
+            <StatusBadge t={t} status="trashed" />
+          )
+        }
         meta={
           <>
             <span>{when}</span>
@@ -92,6 +102,11 @@ export default async function EventLayout({ children, params }: { children: Reac
               {canManage && (
                 <MenuLink href={`${base}?edit=${ev.id}`} icon={<PencilIcon />}>
                   {t("common.editAll")}
+                </MenuLink>
+              )}
+              {canManage && (
+                <MenuLink href={`${base}?new=repeat`} icon={<CopyIcon />}>
+                  {t("eventsPage.series.repeat")}
                 </MenuLink>
               )}
               {canManage && ev.status === "published" && (

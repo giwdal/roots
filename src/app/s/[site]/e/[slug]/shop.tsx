@@ -11,10 +11,13 @@ import { joinWaitlistAction } from "./actions"
 // Free events say "Anmeldung"; sold out → waiting list; ?w=<token> = a waiting-list offer with held seats.
 export async function TicketShop({ site, slug, eventId, max, code, waitlist, codeField = true, waitlistOn = true }: { site: string; slug: string; eventId: string; max: number; code: string | null; waitlist: string | null; codeField?: boolean; waitlistOn?: boolean }) {
   const s = (await getSite(site))!
-  const [{ data: offer }, claim] = await Promise.all([
+  const [{ data: offer }, claim, { data: conf }] = await Promise.all([
     s.db.rpc("ticket_offer", { p_event: eventId, p_code: code ?? undefined, p_waitlist: waitlist ?? undefined }),
     waitlistClaim(eventId, waitlist),
+    s.db.rpc("shop_public_settings", { p_org: s.org.id }),
   ])
+  // Kleinunternehmer (§ 19 UStG) show no VAT.
+  const showVat = !(conf as { small_business?: boolean } | null)?.small_business
   const types = offer
   const codeValid = !!code && !!offer?.some((o) => o.code_applies)
   if (!types?.length) return null
@@ -73,6 +76,7 @@ export async function TicketShop({ site, slug, eventId, max, code, waitlist, cod
                   <p className="text-sm">
                     {discounted && <s className="mr-1 text-muted-foreground">{t.money(ty.price, ty.currency)}</s>}
                     {ty.final_price === 0 ? t("shop.free") : t.money(ty.final_price, ty.currency)}
+                    {showVat && ty.final_price > 0 && ty.vat_rate > 0 && <span className="text-muted-foreground"> · {t("shop.inclVat", { rate: ty.vat_rate })}</span>}
                     {!onSale && (
                       <span className="text-muted-foreground">
                         {" · "}

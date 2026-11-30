@@ -659,6 +659,25 @@ begin
   set local role authenticated;
   select count(*) into n from public.forms where org_id = org_a;             assert n = 0, 'B sees forms of A';
   reset role;
+  declare v_form uuid := (select id from public.forms where org_id = org_a and slug = 'antrag');
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin
+      insert into public.form_links (org_id, form_id) values (org_a, v_form);
+      assert false, 'B must not make links to forms of A';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.form_links (org_id, form_id, email) values (org_a, v_form, 'x@example.org');
+    select count(*) into n from public.form_links where org_id = org_a;    assert n = 1, 'A makes links to own form';
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.form_links where org_id = org_a;    assert n = 0, 'B sees form links of A';
+    reset role;
+  end;
 
   -- Event capacity + waiting list: capacity caps all types, a freed seat is offered (held) to the next in line,
   -- only the claim token can take it; B / anon see nothing
@@ -1385,6 +1404,130 @@ begin
   exception when insufficient_privilege then null;
   end;
   reset role;
+
+  -- Visit limit at the door (#17): the membership type's list of event types says which events count (no list = all), the limit blocks counting events, override lets in, non-counting stay open
+  declare v_t uuid; v_t2 uuid; v_c2 uuid; v_c uuid; v_e0 uuid; v_e1 uuid; v_e2 uuid; v_e3 uuid; v_x uuid; v_x2 uuid; v_j jsonb; v_s uuid; v_p uuid;
+  begin
+    insert into public.event_types (org_id, name) values (org_a, 'Session') returning id into v_s;
+    insert into public.event_types (org_id, name) values (org_a, 'Party') returning id into v_p;
+    insert into public.membership_types (org_id, name, visit_limit, visit_event_types) values (org_a, 'Probe', 2, array[v_s]) returning id into v_t;
+    begin insert into public.membership_types (org_id, name, visit_event_types) values (org_a, 'Leer', '{}'); assert false, 'an empty list is not a rule (null = all)';
+    exception when check_violation then null; end;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Probe', 'probe@x.de') returning id into v_c;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_t, current_date - 30);
+    insert into public.events (org_id, title, slug, starts_at, event_type_id) values
+      (org_a, 'E0', 'vl-e0', now(), v_s), (org_a, 'E1', 'vl-e1', now(), v_s), (org_a, 'E2', 'vl-e2', now(), v_s),
+      (org_a, 'E3', 'vl-e3', now(), v_s), (org_a, 'X', 'vl-x', now(), v_p), (org_a, 'X2', 'vl-x2', now(), null); -- X2: no type = does not count
+    select id into v_e0 from public.events where org_id = org_a and slug = 'vl-e0'; select id into v_e1 from public.events where org_id = org_a and slug = 'vl-e1';
+    select id into v_e2 from public.events where org_id = org_a and slug = 'vl-e2'; select id into v_e3 from public.events where org_id = org_a and slug = 'vl-e3';
+    select id into v_x from public.events where org_id = org_a and slug = 'vl-x';   select id into v_x2 from public.events where org_id = org_a and slug = 'vl-x2';
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.member_door(v_e0, '', v_c, true);
+    reset role;
+    update public.tickets set checked_in_at = now() - interval '60 days' where event_id = v_e0 and contact_id = v_c; -- before this membership started
+    set local role authenticated;
+    v_j := public.member_door(v_e1, '', v_c, false);            assert v_j->>'result' = 'member', 'lookup below limit';
+    assert (v_j->>'visits')::int = 0 and (v_j->>'visit_limit')::int = 2, 'visits before starts_on do not count; row carries the limit';
+    v_j := public.member_door(v_x, '', v_c, false);             assert (v_j->>'event_counts')::boolean = false, 'event_counts follows the list (Party is not in it)';
+    v_j := public.member_door(v_x, '', v_c, true);              assert v_j->>'result' = 'ok' and (v_j->>'visits')::int = 0, 'non-counting check-in lets in but does not count';
+    select count(*) into n from public.tickets where event_id = v_x and contact_id = v_c and status = 'used'; assert n = 1, 'non-counting check-in is a used ticket (real headcount)';
+    v_j := public.member_door(v_e1, '', v_c, true);             assert (v_j->>'visits')::int = 1, 'counting check-in counts';
+    v_j := public.member_door(v_e2, '', v_c, true);             assert (v_j->>'visits')::int = 2, 'second counts';
+    v_j := public.member_door(v_e2, '', v_c, false);            assert v_j->>'result' = 'already', 'already beats limit';
+    v_j := public.member_door(v_x2, '', v_c, false);            assert (v_j->>'event_counts')::boolean = false, 'an event without a type does not count under a list';
+    v_j := public.member_door(v_x2, '', v_c, true);             assert v_j->>'result' = 'ok', 'non-counting event stays open at the limit';
+    v_j := public.member_door(v_e3, '', v_c, false);            assert v_j->>'result' = 'limit', 'lookup at limit';
+    v_j := public.member_door(v_e3, '', v_c, true);             assert v_j->>'result' = 'limit', 'admit at limit is blocked';
+    select count(*) into n from public.tickets where event_id = v_e3 and contact_id = v_c; assert n = 0, 'blocked = no ticket';
+    v_j := public.member_door(v_e3, '', v_c, true, true);       assert v_j->>'result' = 'ok', 'override lets in';
+    reset role;
+    select count(*) into n from public.pay_orders where org_id = org_a and source_module = 'members' and (metadata->>'override')::boolean; assert n = 1, 'override is recorded on the order';
+    assert not has_function_privilege('anon', 'public.member_door(uuid, text, uuid, boolean, boolean)', 'execute'), 'anon must not run member_door';
+    update public.events set deleted_at = now() where id = v_e1;
+    select (r->>'visits')::int into n from public.member_door_rows(org_a, v_e2, v_c) r; assert n = 2, 'visits at a trashed event do not count';
+    -- a type without a list counts every event (also those the Probe list skips)
+    insert into public.membership_types (org_id, name, visit_limit) values (org_a, 'Frei', 1) returning id into v_t2;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Frei', 'frei@x.de') returning id into v_c2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c2, v_t2, current_date - 30);
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    v_j := public.member_door(v_x, '', v_c2, true);             assert v_j->>'result' = 'ok' and (v_j->>'visits')::int = 1, 'without a list every event counts (X counts for this type)';
+    v_j := public.member_door(v_x2, '', v_c2, false);           assert v_j->>'result' = 'limit', 'the list belongs to the membership type: limit 1 reached by one check-in at X';
+    reset role;
+  end;
+
+  -- Event types: per org, an event and a membership type may only use their own org's types, a type in use can't be deleted
+  declare v_ta uuid; v_tx uuid; v_x uuid; v_e uuid;
+  begin
+    insert into public.orgs (name, slug) values ('Org X', 'iso-org-x') returning id into v_x;
+    insert into public.event_types (org_id, name) values (org_a, 'Klubnacht') returning id into v_ta;
+    insert into public.event_types (org_id, name) values (v_x, 'Fremd') returning id into v_tx;
+    begin insert into public.events (org_id, title, slug, starts_at, event_type_id) values (org_a, 'X', 'et-x', now(), v_tx); assert false, 'foreign type rejected';
+    exception when foreign_key_violation then null; end;
+    begin insert into public.membership_types (org_id, name, visit_event_types) values (org_a, 'Fremdtyp', array[v_tx]); assert false, 'a membership type counted another org''s type';
+    exception when others then if sqlerrm <> 'invalid_input' then raise; end if; end;
+    insert into public.events (org_id, title, slug, starts_at, event_type_id) values (org_a, 'Mit Typ', 'et-ok', now(), v_ta) returning id into v_e;
+    begin delete from public.event_types where id = v_ta; assert false, 'type in use must not be deleted';
+    exception when foreign_key_violation then null; end;
+    -- a type only a membership type counts can't be deleted either (same error), until the list drops it
+    declare v_m uuid; v_mt uuid;
+    begin
+      insert into public.event_types (org_id, name) values (org_a, 'Nur gezählt') returning id into v_m;
+      insert into public.membership_types (org_id, name, visit_event_types) values (org_a, 'Zählt Typ', array[v_m]) returning id into v_mt;
+      begin delete from public.event_types where id = v_m; assert false, 'a type a membership type counts was deleted';
+      exception when foreign_key_violation then null; end;
+      update public.membership_types set visit_event_types = null where id = v_mt;
+      delete from public.event_types where id = v_m;
+      get diagnostics n = row_count;                                           assert n = 1, 'a type nobody uses can be deleted';
+    end;
+    assert not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name in ('events', 'event_types') and column_name = 'counts_visit'), 'counts_visit is gone (the rule lives on the membership type)';
+    update public.org_members set role_id = (select id from public.roles where org_id is null and name ->> 'en' = 'Member') where org_id = org_a and user_id = c;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true); -- plain Member: no events.manage
+    set local role authenticated;
+    begin insert into public.event_types (org_id, name) values (org_a, 'Member'); assert false, 'plain member wrote a type';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true); -- the owner writes through the policies
+    set local role authenticated;
+    select count(*) into n from public.event_types where org_id = v_x; assert n = 0, 'owner of A sees types of another org';
+    begin insert into public.event_types (org_id, name) values (v_x, 'Hack'); assert false, 'A wrote a type into another org';
+    exception when insufficient_privilege then null; end;
+    insert into public.event_types (org_id, name) values (org_a, 'Owner');
+    update public.event_types set name = 'Owner 2' where org_id = org_a and name = 'Owner';
+    get diagnostics n = row_count;                                             assert n = 1, 'owner edits a type';
+    delete from public.event_types where org_id = org_a and name = 'Owner 2';
+    get diagnostics n = row_count;                                             assert n = 1, 'owner deletes an unused type';
+    -- copy_event: copies as a series (source joins it), new slugs, same type; another org's event can't be copied
+    declare v_ids uuid[]; v_sr uuid := gen_random_uuid(); v_fe uuid;
+    begin
+      v_ids := public.copy_event(v_e, array[now() + interval '7 days', now() + interval '14 days'], v_sr, 'draft');
+      assert cardinality(v_ids) = 2, 'two copies';
+      select count(*) into n from public.events where series_id = v_sr and event_type_id = v_ta and status = 'draft'; assert n = 3, 'source + copies: drafts of the same type in the series';
+      select count(*) into n from public.events where id = v_e and series_id = v_sr; assert n = 1, 'the source joins the series';
+      select count(distinct slug) into n from public.events where series_id = v_sr; assert n = 3, 'every date has its own slug';
+      reset role;
+      insert into public.events (org_id, title, slug, starts_at) values (v_x, 'Fremd', 'fremd-ev', now()) returning id into v_fe;
+      set local role authenticated;
+      begin perform public.copy_event(v_fe, array[now()]); assert false, 'A copied an event of another org';
+      exception when others then if sqlerrm <> 'not_allowed' then raise; end if; end;
+    end;
+    reset role;
+    assert not has_function_privilege('anon', 'public.copy_event(uuid, timestamptz[], uuid, text)', 'execute'), 'anon must not copy events';
+    -- members-only ticket types: never in the public offer, only via ticket_offer_for (service role)
+    declare v_pe uuid;
+    begin
+      insert into public.events (org_id, title, slug, starts_at, status) values (org_a, 'Mitglieder', 'mo-ev', now() + interval '3 days', 'published') returning id into v_pe;
+      insert into public.ticket_types (org_id, event_id, name, price) values (org_a, v_pe, 'Normal', 1000);
+      insert into public.ticket_types (org_id, event_id, name, price, members_only) values (org_a, v_pe, 'Mitglied', 500, true);
+      select count(*) into n from public.ticket_offer(v_pe); assert n = 1, 'public offer hides members-only types';
+      select count(*) into n from public.ticket_offer_for(v_pe, null, null, true) where members_only and vat_rate = (select coalesce((select case when tax_mode = 'small_business' then 0 else ticket_vat_rate end from public.org_billing where org_id = org_a), 19)); assert n = 1, 'member offer has them, with the org''s ticket VAT rate';
+      assert not has_function_privilege('anon', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'anon must not ask for the member offer';
+      assert not has_function_privilege('authenticated', 'public.ticket_offer_for(uuid, text, text, boolean)', 'execute'), 'signed-in users must not ask for the member offer';
+    end;
+    assert not has_table_privilege('anon', 'public.event_types', 'select'), 'anon sees no types';
+    assert not has_column_privilege('anon', 'public.events', 'event_type_id', 'select'), 'anon must not read events.event_type_id';
+  end;
 
   -- contact search over custom values: text and numbers only, nothing for a non-object
   assert public.custom_text('{"nr":"TA-90","n":7,"ok":true}') = '7 TA-90', 'custom_text keeps text + numbers, drops booleans';

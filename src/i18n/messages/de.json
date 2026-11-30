@@ -298,8 +298,10 @@
     "connectAi": "Mit KI verbinden",
     "connectAiHint": "Verbinde Claude oder andere KI-Apps mit roots – dann können sie mit deinen Rechten lesen und arbeiten.",
     "openClaude": "In Claude verbinden",
+    "openChatgpt": "In ChatGPT verbinden",
     "installIn": "In {app} installieren",
     "claudeSteps": "Claude (claude.ai und Desktop): Einstellungen → Connectors → „Add custom connector“ → Adresse oben einfügen → anmelden, Organisation und Zugriff wählen.",
+    "chatgptSteps": "ChatGPT (Plus, Pro, Business): Einstellungen → Apps & Connectors → Erweitert → Entwicklermodus an → „Create“ → Adresse oben einfügen, Authentifizierung OAuth → anmelden, Organisation und Zugriff wählen.",
     "claudeCodeHint": "Claude Code im Terminal: Befehl kopieren und ausführen, beim ersten Aufruf meldest du dich an.",
     "allowAi": "KI-Apps",
     "allowAiHint": "Ausgeschaltet funktionieren auch bestehende Verbindungen sofort nicht mehr. API-Schlüssel sind davon nicht betroffen.",
@@ -697,8 +699,14 @@
     "confirmDisconnectPayHint": "Online-Zahlungen und Kartenterminals funktionieren danach nicht mehr, bis du wieder verbindest."
   },
   "activity": {
-    "createdEntity": {"projects": "Projekt angelegt", "tasks": "Aufgabe angelegt"},
-    "trashedEntity": {"projects": "Projekt in den Papierkorb gelegt", "tasks": "Aufgabe in den Papierkorb gelegt"},
+    "createdEntity": {
+      "projects": "Projekt angelegt",
+      "tasks": "Aufgabe angelegt"
+    },
+    "trashedEntity": {
+      "projects": "Projekt in den Papierkorb gelegt",
+      "tasks": "Aufgabe in den Papierkorb gelegt"
+    },
     "filter": "Nach Bereich filtern",
     "all": "Alle",
     "empty": "Noch nichts passiert.",
@@ -744,6 +752,7 @@
       "shift_assignments": "Schicht-Einteilungen",
       "files": "Dateien",
       "membership_types": "Mitgliedsarten",
+      "event_types": "Event-Typen",
       "memberships": "Mitgliedschaften",
       "member_dues": "Mitgliedsbeiträge",
       "sepa_runs": "Lastschriftdateien",
@@ -787,7 +796,8 @@
       "shop_orders": "Shop-Bestellungen",
       "shop_settings": "Shop-Einstellungen",
       "product_tracks": "Musik-Titel",
-      "stock_moves": "Lagerbewegungen"
+      "stock_moves": "Lagerbewegungen",
+      "form_links": "Formular-Links"
     },
     "title": "Aktivität",
     "comment": "Kommentieren",
@@ -1413,7 +1423,85 @@
     "none": "Für deine Rollen gibt es noch keine Benachrichtigungen.",
     "openInbox": "Zu den Benachrichtigungen"
   },
+  "eventTypes": {
+    "title": "Event-Typen",
+    "hint": "Typen ordnen Events (z. B. Session, Workshop, Klubnacht): Farbe im Kalender, Filter in der Liste, und Mitgliedsarten können nur bestimmte Typen als Besuch zählen.",
+    "new": "Neuer Typ",
+    "empty": "Noch keine Event-Typen.",
+    "name": "Name",
+    "color": "Farbe",
+    "colors": {
+      "gray": "Grau",
+      "blue": "Blau",
+      "green": "Grün",
+      "yellow": "Gelb",
+      "orange": "Orange",
+      "red": "Rot",
+      "purple": "Lila",
+      "pink": "Pink"
+    },
+    "events": "Events",
+    "status": "Status",
+    "active": "aktiv",
+    "inactive": "inaktiv",
+    "activeLabel": "aktiv (bei neuen Events wählbar)",
+    "delete": "Typ löschen",
+    "confirmDelete": "Typ wirklich löschen?",
+    "inUse": "Dieser Typ wird noch von Events genutzt (auch im Papierkorb) oder von einer Mitgliedsart als Besuch gezählt. Setze ihn stattdessen auf inaktiv.",
+    "saved": "Typ gespeichert.",
+    "deleted": "Typ gelöscht."
+  },
   "eventsPage": {
+    "confirmCancelMany": {
+      "one": "Dieses Event absagen? Es bleibt öffentlich sichtbar, als abgesagt markiert; verkaufte Tickets erstattest du einzeln.",
+      "other": "Diese {count} Events absagen? Sie bleiben öffentlich sichtbar, als abgesagt markiert; verkaufte Tickets erstattest du einzeln."
+    },
+    "countsAsVisit": "Zählt als Besuch für",
+    "countsAsVisitNone": "für keine Mitgliedsart (der Event-Typ entscheidet)",
+    "series": {
+      "repeat": "Duplizieren / Wiederholen",
+      "repeatHint": "Legt neue Events mit allen Einstellungen, Ticketarten und Gästelisten (ohne Gäste) an. Line-up, Schichten und Rabattcodes werden nicht kopiert; jedes Event bleibt danach einzeln bearbeitbar.",
+      "first": "Erster neuer Termin",
+      "every": "Wiederholen",
+      "once": "Nein, nur eine Kopie",
+      "everyOptions": {
+        "week": "Jede Woche",
+        "2weeks": "Alle 2 Wochen",
+        "month": "Jeden Monat (gleicher Wochentag)"
+      },
+      "count": "Anzahl neuer Termine",
+      "countHint": "Nur beim Wiederholen, höchstens 52.",
+      "publish": "Gleich veröffentlichen",
+      "create": "Anlegen",
+      "copied": "Kopie angelegt – Datum und Angaben prüfen.",
+      "created": {
+        "one": "1 Termin angelegt.",
+        "other": "{count} Termine angelegt."
+      },
+      "title": {
+        "one": "Serie · 1 Termin",
+        "other": "Serie · {count} Termine"
+      },
+      "more": "Weitere Termine",
+      "changeTime": "Uhrzeit ändern",
+      "cancel": "Absagen",
+      "scope": "Für welche Termine?",
+      "thisOne": "Nur diesen",
+      "following": "Diesen und alle folgenden",
+      "startTime": "Beginn",
+      "endTime": "Ende (optional)",
+      "timeHint": "Das Datum bleibt. Ohne Ende bleibt die Dauer gleich; ein Ende vor dem Beginn liegt am nächsten Tag.",
+      "retimed": {
+        "one": "Uhrzeit geändert.",
+        "other": "Uhrzeit bei {count} Terminen geändert."
+      },
+      "cancelHint": "Abgesagte Events bleiben öffentlich sichtbar und sind als abgesagt markiert; an der Tür wird niemand mehr eingelassen. Bereits verkaufte Tickets erstattest du einzeln.",
+      "confirmCancel": "Wirklich absagen?",
+      "cancelled": {
+        "one": "Termin abgesagt.",
+        "other": "{count} Termine abgesagt."
+      }
+    },
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",
     "nav": "Events",
@@ -1434,6 +1522,7 @@
     "venueAddress": "Adresse des Orts",
     "description": "Beschreibung",
     "capacity": "Kapazität (optional)",
+    "type": "Typ",
     "capacityHelp": "Maximale Anzahl Personen.",
     "image": "Bild",
     "imageHint": "PNG, JPG, WebP oder GIF, max. 2 MB.",
@@ -1828,6 +1917,9 @@
     "hiddenBadge": "versteckt",
     "hiddenLabel": "Versteckt",
     "hiddenHint": "Nur mit einem Code erhältlich, der diese Ticketart freischaltet (z. B. Crew-Link).",
+    "membersOnlyLabel": "Nur für Mitglieder",
+    "membersOnlyBadge": "nur Mitglieder",
+    "membersOnlyHint": "Wird nicht im öffentlichen Shop angeboten, sondern nur im Mitgliederbereich – für alle mit aktiver Mitgliedschaft.",
     "tiers": "Preisstufen",
     "tiersHint": "Die erste Stufe, die nicht ausverkauft und nicht abgelaufen ist, gilt (z. B. Early Bird → Regulär → Abendkasse). Ohne Stufen gilt der Preis oben.",
     "tierName": "Name der Stufe",
@@ -1936,6 +2028,7 @@
     "settingsSaved": "Ticket-Einstellungen gespeichert."
   },
   "shop": {
+    "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",
     "soldOut": "ausverkauft",
@@ -2181,6 +2274,8 @@
     "representativesPlaceholder": "z. B. Vorstand: Erika Muster, Max Muster",
     "register": "Register (optional)",
     "taxSection": "Steuer",
+    "ticketVat": "MwSt. auf Tickets",
+    "ticketVatHint": "Im Ticketpreis enthaltene Umsatzsteuer, z. B. 7 % für Konzerte, 19 % für Partys. Wird im Ticketshop angezeigt; bei Kleinunternehmer gilt 0.",
     "taxStatus": "Umsatzsteuer",
     "taxModes": {
       "standard": "Regelbesteuerung (19 % / 7 %)",
@@ -2531,7 +2626,12 @@
       "lastVisit": "Zuletzt da: {date}",
       "admit": "Einchecken",
       "admitting": "Checkt ein …",
-      "noneFound": "Kein Mitglied gefunden."
+      "noneFound": "Kein Mitglied gefunden.",
+      "limit": "Besuchslimit erreicht",
+      "limitHint": "Alle Besuche dieser Mitgliedsart sind aufgebraucht.",
+      "override": "Trotzdem einlassen",
+      "visitsOf": "{count} von {limit} Besuchen genutzt",
+      "notCounting": "Zählt nicht als Besuch"
     },
     "sale": {
       "cashEntry": "Abendkasse: {event}",
@@ -2810,9 +2910,10 @@
     "saved": "Ort gespeichert.",
     "deleted": "Ort gelöscht.",
     "title": "Ort",
-    "intro": "Orte deiner Organisation – eigener Club, Café, externe Locations. Events und Schichten können einem Ort zugeordnet werden.",
+    "intro": "Orte deiner Organisation – eigener Club, Café, externe Locations. Events und Schichten können einem Ort zugeordnet werden; ein neues Event übernimmt Adresse und Kapazität.",
     "name": "Name",
     "namePlaceholder": "z. B. Club, Café, Halle 3",
+    "capacity": "Kapazität",
     "address": "Adresse",
     "add": "Ort hinzufügen",
     "delete": "Ort löschen",
@@ -2976,6 +3077,19 @@
     "interval": "Rhythmus",
     "entryFee": "Aufnahme (€)",
     "noticeMonths": "Frist (Monate)",
+    "visitLimit": "Besuchslimit",
+    "visitLimitHint": "Leer = unbegrenzt. Danach sperrt die Tür, außer man lässt bewusst trotzdem ein.",
+    "visitLimitShort": "max. {n} Besuche",
+    "prorateHint": "Wer mitten im Zeitraum eintritt, zahlt im ersten Zeitraum nur den Teil ab Eintritt. Drittel und Tage werden auf ganze Euro abgerundet.",
+    "prorateBy": {
+      "none": "Nein, voller Zeitraum",
+      "months": "Ganze Monate",
+      "thirds": "Monatsdrittel (1.–10. voll, 11.–20. ⅔, ab 21. ⅓)",
+      "days": "Taggenau"
+    },
+    "countRule": "Zählt als Besuch",
+    "countRuleHint": "Nichts angehakt = jedes Event zählt. Sonst zählen nur Events dieser Typen (Typen: Events → Einstellungen).",
+    "countRuleShort": "zählt: {types}",
     "typeActive": "aktiv",
     "addType": "Hinzufügen",
     "deleteType": "Mitgliedsart löschen",
@@ -3041,7 +3155,7 @@
     "numberStart": "Startnummer",
     "numberFormatHelp": "{N} = Nummer (NNNN = mit Nullen auf 4 Stellen), {YYYY} = Eintrittsjahr. Gilt für neue Mitglieder.",
     "numberFormatInvalid": "Das Format braucht {N}, z. B. M-{NNNN}.",
-    "prorate": "anteilig",
+    "prorate": "Anteilig beim Eintritt",
     "remind": "Erinnern",
     "remindAll": "Erinnerung an alle Überfälligen",
     "reminded": {
@@ -3205,6 +3319,25 @@
     "createType": "Mitgliedsart anlegen"
   },
   "forms": {
+    "offered": "Angeboten in diesem Formular",
+    "offeredHint": "Abgewählte Möglichkeiten erscheinen hier nicht und werden abgelehnt. Alle angehakt = alle, auch künftige.",
+    "stepTitle": "Titel des Schritts",
+    "stepHint": "Alles ab hier erscheint als eigener Schritt; die Seite zeigt einen Schritt nach dem anderen (Weiter / Zurück).",
+    "paymentHint": "Zeigt am Ende den ersten Betrag (anteilig nach der Mitgliedsart) zum direkten Bezahlen über euren Zahlungsanbieter. Mit Zahlung werden neue Mitglieder sofort aufgenommen.",
+    "paymentCash": "Barzahlung erlauben",
+    "next": "Weiter",
+    "back": "Zurück",
+    "stepOf": "Schritt {n} von {total}",
+    "firstAmount": "Erste Zahlung",
+    "firstAmountHint": "Für die Zeit bis {until}. Danach wird der Beitrag regulär eingezogen.",
+    "firstAmountNone": "Jetzt ist nichts zu zahlen.",
+    "payOnline": "Jetzt online bezahlen",
+    "payCash": "Bar bezahlen (vor Ort)",
+    "submitPay": "Absenden und bezahlen",
+    "autoAccept": "Direkt aufnehmen (ohne Bestätigung)",
+    "autoAcceptHint": "Einsendungen werden sofort Mitglied, ohne dass jemand sie unter Einsendungen annimmt. Mit einem Zahlungs-Schritt immer an.",
+    "cashNote": "Den ersten Betrag ({amount}) zahlst du bar vor Ort.",
+    "payCancelled": "Die Zahlung wurde nicht abgeschlossen. Deine Mitgliedschaft ist angelegt; der erste Betrag ist noch offen.",
     "closeForm": "Schließen",
     "reopenForm": "Wieder öffnen",
     "formClosed": "Formular geschlossen.",
@@ -3257,6 +3390,8 @@
     "elementsHint": "Reihenfolge wie im Formular. Felder kommen aus deinen Kontaktfeldern (inkl. eigener Felder).",
     "elementsHintMembership": "Reihenfolge wie im Formular. Mitgliedsart, Lastschriftmandat und Einwilligungen gehören zum Antrag.",
     "kinds": {
+      "step": "Schritt",
+      "payment": "Zahlung",
       "field": "Feld",
       "text": "Text",
       "consent": "Einwilligung",
@@ -3331,7 +3466,42 @@
       "one": "{count} neu",
       "other": "{count} neu"
     },
-    "createForm": "Formular anlegen"
+    "createForm": "Formular anlegen",
+    "access": "Zugang",
+    "accessOptions": {
+      "public": "Öffentlich",
+      "link": "Nur mit persönlichem Link"
+    },
+    "accessHint": "Öffentlich: alle mit der Adresse. Nur mit persönlichem Link: ihr erstellt Links für einzelne Personen (oben „Persönlicher Link“, API oder Automation, z. B. nach einem Kauf).",
+    "personalLink": "Persönlicher Link",
+    "personalLinkHint": "Ein Link für eine Person: Name und E-Mail sind schon ausgefüllt, er gilt 30 Tage und für eine Einsendung.",
+    "linkFirstName": "Vorname",
+    "linkLastName": "Nachname",
+    "linkEmail": "E-Mail",
+    "linkSendNow": "Link gleich per E-Mail senden",
+    "linkDraftHint": "Das Formular ist noch nicht veröffentlicht: der Link funktioniert erst danach.",
+    "linkCreate": "Link erstellen",
+    "linksTitle": "Erstellte Links",
+    "linkNoName": "Ohne Namen",
+    "linkUsed": "Eingesendet am {date}",
+    "linkExpired": "Abgelaufen",
+    "linkOpenUntil": "Offen bis {date}",
+    "linkSubmission": "Einsendung",
+    "linkDelete": "Link löschen",
+    "confirmLinkDelete": "Link löschen? Er funktioniert danach nicht mehr.",
+    "linkCreated": "Link erstellt.",
+    "linkSent": "Link an {email} gesendet.",
+    "linkSendFailed": "Link erstellt, aber die E-Mail konnte nicht gesendet werden. Kopiere den Link und schicke ihn selbst.",
+    "linkDeleted": "Link gelöscht.",
+    "linkOnly": "Dieses Formular ist nur über einen persönlichen Link erreichbar.",
+    "linkInvalid": "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte frag nach einem neuen.",
+    "linkMail": {
+      "subject": "{form} – {org}",
+      "greeting": "Hallo {name},",
+      "body": "hier ist dein persönlicher Link zum Formular „{form}“:",
+      "button": "Formular öffnen",
+      "note": "Der Link gilt bis {until} und für eine Einsendung."
+    }
   },
   "export": {
     "button": "Exportieren",
@@ -3543,7 +3713,8 @@
       "other": "Sonstige",
       "shop": "Shop",
       "form": {
-        "confirmation": "Formular-Bestätigung"
+        "confirmation": "Formular-Bestätigung",
+        "link": "Formular-Link"
       },
       "member": {
         "reminder": "Beitragserinnerung"
@@ -3678,6 +3849,11 @@
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
+      "forMembers": "Für Mitglieder",
+      "quantity": "Anzahl",
+      "buy": "Kaufen",
+      "get": "Anmelden",
+      "membersOnly": "Diese Tickets gibt es nur mit aktiver Mitgliedschaft.",
       "none": "Noch keine Tickets.",
       "count": {
         "one": "{count} Ticket",
@@ -4181,7 +4357,16 @@
   "search": {
     "askSprout": "Sprout fragen: „{q}“",
     "quick": "Schnellaktionen",
-    "actions": {"newContact": "Neuer Kontakt", "newEvent": "Neues Event", "scan": "Einlass öffnen", "newMembership": "Neue Mitgliedschaft", "newInvoice": "Neue Rechnung", "newOrder": "Neue Bestellung", "newProject": "Neues Projekt", "newCampaign": "Neue Kampagne"},
+    "actions": {
+      "newContact": "Neuer Kontakt",
+      "newEvent": "Neues Event",
+      "scan": "Einlass öffnen",
+      "newMembership": "Neue Mitgliedschaft",
+      "newInvoice": "Neue Rechnung",
+      "newOrder": "Neue Bestellung",
+      "newProject": "Neues Projekt",
+      "newCampaign": "Neue Kampagne"
+    },
     "goTo": "Gehe zu",
     "keysMove": "auswählen",
     "keysOpen": "öffnen",
@@ -4526,14 +4711,23 @@
     "createdWithDate": "Kurs mit dem ersten Termin angelegt.",
     "dateCancelledOk": "Der Termin fällt aus.",
     "dateResumedOk": "Der Termin findet statt.",
-    "earlierCount": {"one": "{count} früherer Termin", "other": "{count} frühere Termine"},
+    "earlierCount": {
+      "one": "{count} früherer Termin",
+      "other": "{count} frühere Termine"
+    },
     "emptyText": "Lege einen Kurs an, trag die Termine ein und melde Leute an – voll? Dann kommt die Warteliste, und wer abspringt, macht den Platz frei.",
     "emptyTrash": "Der Papierkorb ist leer.",
-    "everyN": {"one": "jede Woche", "other": "alle {count} Wochen"},
+    "everyN": {
+      "one": "jede Woche",
+      "other": "alle {count} Wochen"
+    },
     "firstDate": "Erster Termin (optional)",
     "firstDateHint": "Weitere und regelmäßige Termine legst du danach im Kurs an.",
     "fullHint": "Der Kurs ist voll – die Person kommt auf die Warteliste.",
-    "heldCount": {"one": "über {count} Termin", "other": "über {count} Termine"},
+    "heldCount": {
+      "one": "über {count} Termin",
+      "other": "über {count} Termine"
+    },
     "linked": "Verknüpft",
     "noteOptional": "Notiz (optional)",
     "noUpcoming": "Keine kommenden Termine.",
@@ -4705,7 +4899,10 @@
     "offHint": "Pausiert: Es starten keine neuen Durchläufe. Einschalten speichert zuerst, was du siehst.",
     "savedShort": "Gespeichert",
     "issuesTitle": "Was noch fehlt",
-    "issuesCount": { "one": "{count} offen", "other": "{count} offen" },
+    "issuesCount": {
+      "one": "{count} offen",
+      "other": "{count} offen"
+    },
     "issues": {
       "noTrigger": "Es fehlt ein Auslöser.",
       "oneTrigger": "Nur ein Auslöser pro Automation.",
@@ -4780,7 +4977,8 @@
       "find_record": "Datensatz suchen",
       "aggregate": "Zählen & berechnen",
       "delete_record": "Datensatz löschen",
-      "for_each": "Für jeden"
+      "for_each": "Für jeden",
+      "send_form_link": "Formular-Link senden"
     },
     "help": {
       "trigger": "Womit startet die Automation? Für jedes Ereignis gibt es einen eigenen Durchlauf.",
@@ -4797,7 +4995,8 @@
       "create_record": "Legt einen neuen Datensatz an (Person, Event als Entwurf, Schicht, Mitgliedschaft, Notiz …). Verknüpfungen zur Person o. Ä. dieses Ablaufs werden automatisch gesetzt.",
       "find_record": "Sucht einen Datensatz (z. B. die neueste Mitgliedschaft dieser Person, das nächste Event). Das Ergebnis können alle folgenden Schritte nutzen.",
       "aggregate": "Zählt Datensätze oder rechnet über ein Zahlenfeld (Summe, Durchschnitt, kleinster/größter Wert) – z. B. Check-ins dieser Person in den letzten 90 Tagen.",
-      "delete_record": "Löscht einen Datensatz dieses Ablaufs (oder einen gefundenen)."
+      "delete_record": "Löscht einen Datensatz dieses Ablaufs (oder einen gefundenen).",
+      "send_form_link": "Schickt der Person einen persönlichen Link zu einem Formular (vorausgefüllt, gilt einmal, 30 Tage) – z. B. nach einem Kauf oder einer Anmeldung."
     },
     "ops": {
       "eq": "ist",
@@ -4863,6 +5062,7 @@
       "note": "Notiz",
       "membership": "Mitgliedschaft",
       "membership_type": "Mitgliedsart",
+      "event_type": "Event-Typ",
       "due": "Beitrag",
       "event": "Event",
       "slot": "Timetable-Slot",
@@ -4925,10 +5125,16 @@
         "ends_on": "Ende",
         "note": "Notiz"
       },
+      "event_type": {
+        "name": "Name",
+        "slug": "Kurzname",
+        "capacity": "Kapazität"
+      },
       "membership_type": {
         "name": "Name",
         "fee_cents": "Beitrag (Cent)",
-        "interval": "Intervall"
+        "interval": "Intervall",
+        "visit_limit": "Besuchslimit"
       },
       "due": {
         "kind": "Art",
@@ -5398,7 +5604,9 @@
       "failed": "Fehler",
       "done": "Erledigt",
       "cancelled": "Abgebrochen"
-    }
+    },
+    "form": "Formular",
+    "pickForm": "Formular wählen…"
   },
   "numbers": {
     "next": "Nächste Nummer",
@@ -5961,7 +6169,10 @@
     "nowStat": "Jetzt",
     "nextStat": "Nächste Vergabe",
     "rentStat": "Miete",
-    "outCount": {"one": "{count} ausgegeben", "other": "{count} ausgegeben"},
+    "outCount": {
+      "one": "{count} ausgegeben",
+      "other": "{count} ausgegeben"
+    },
     "addChildrenLink": "Hinzufügen",
     "addChildrenTitle": "Zum Objekt hinzufügen",
     "addOneFull": "Einzeln mit allen Angaben anlegen",
@@ -6638,7 +6849,10 @@
     "stockTitle": "Bestand",
     "suggestedPriceHint": "Steht im Shop schon im Preisfeld. Leer = der Mindestpreis.",
     "noVat": "Keine",
-    "soldShort": {"one": "1 verkauft", "other": "{count} verkauft"},
+    "soldShort": {
+      "one": "1 verkauft",
+      "other": "{count} verkauft"
+    },
     "trackingShort": "Sendungsnummer",
     "nav": "Shop",
     "products": "Produkte",

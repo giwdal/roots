@@ -78,6 +78,7 @@ const Offer = z.object({
   price: z.number().int().describe("Base price in cents"),
   final_price: z.number().int().describe("Price to pay in cents (tier + code applied)"),
   tier_name: z.string().nullable(),
+  vat_rate: z.number().int().describe("VAT in % contained in the price (the org's ticket rate; 0 for Kleinunternehmer)"),
   code_applies: z.boolean(),
   remaining: z.number().int().nullable().describe("Left (null = unlimited)"),
   sales_start: ts.nullable(),
@@ -301,6 +302,7 @@ export const publicEndpoints: PublicEndpoint[] = [
         price: o.price,
         final_price: o.final_price,
         tier_name: o.tier_name,
+        vat_rate: o.vat_rate,
         code_applies: o.code_applies,
         remaining: o.remaining,
         sales_start: o.sales_start,
@@ -621,8 +623,8 @@ export const publicEndpoints: PublicEndpoint[] = [
     path: "/{org}/forms/{slug}/submissions",
     tag: "Forms",
     summary: "Submit a form",
-    description: "Validated exactly like the hosted form. Contact forms create/update the contact at once; membership applications wait for the board. The submitter gets a confirmation email (`confirmation_sent` false = it couldn't be sent). Error `invalid` with `details.field`.",
-    body: z.object({ values: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.number()])) }).strict(),
+    description: "Validated exactly like the hosted form. Contact forms create/update the contact at once; membership applications wait for the board. The submitter gets a confirmation email (`confirmation_sent` false = it couldn't be sent). Error `invalid` with `details.field`. Forms open only through personal links need that link's token (`l` in the link) as `link` (error `link_only` otherwise); it is used up by the submission.",
+    body: z.object({ values: z.record(z.string().max(100), z.union([z.string().max(2000), z.boolean(), z.number()])), link: z.string().max(64).optional() }).strict(),
     response: z.object({ id: uuid, success_text: z.string(), confirmation_sent: z.boolean() }),
     status: 201,
     async handler({ org, params, body, t }) {
@@ -631,8 +633,9 @@ export const publicEndpoints: PublicEndpoint[] = [
         const v = body.values[k]
         return v === undefined || v === false ? "" : v === true ? "1" : String(v)
       }
-      const r = await submitPublicForm(org, f, value, t)
+      const r = await submitPublicForm(org, f, value, t, undefined, body.link)
       if ("error" in r) {
+        if (r.error === "forms.linkOnly") throw new ApiError(403, "link_only", t("forms.linkOnly"))
         if (r.error === "errors.generic") throw new ApiError(500, "internal", t("errors.generic"))
         throw new ApiError(422, "invalid", t.has(r.error) ? t.dynamic(r.error) : t("errors.invalid_input"), r.field ? { field: r.field } : undefined)
       }

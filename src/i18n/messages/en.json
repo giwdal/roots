@@ -298,8 +298,10 @@
     "connectAi": "Connect AI",
     "connectAiHint": "Connect Claude or other AI apps to roots – they can then read and work with your rights.",
     "openClaude": "Connect in Claude",
+    "openChatgpt": "Connect in ChatGPT",
     "installIn": "Install in {app}",
     "claudeSteps": "Claude (claude.ai and Desktop): Settings → Connectors → “Add custom connector” → paste the address above → sign in, pick organisation and access.",
+    "chatgptSteps": "ChatGPT (Plus, Pro, Business): Settings → Apps & Connectors → Advanced → turn on developer mode → “Create” → paste the address above, authentication OAuth → sign in, pick organisation and access.",
     "claudeCodeHint": "Claude Code in the terminal: copy and run the command, you sign in on first use.",
     "allowAi": "AI apps",
     "allowAiHint": "When off, existing connections stop working at once too. API keys are not affected.",
@@ -697,8 +699,14 @@
     "confirmDisconnectPayHint": "Online payments and card terminals stop working until you connect again."
   },
   "activity": {
-    "createdEntity": {"projects": "Project created", "tasks": "Task created"},
-    "trashedEntity": {"projects": "Project moved to the trash", "tasks": "Task moved to the trash"},
+    "createdEntity": {
+      "projects": "Project created",
+      "tasks": "Task created"
+    },
+    "trashedEntity": {
+      "projects": "Project moved to the trash",
+      "tasks": "Task moved to the trash"
+    },
     "filter": "Filter by area",
     "all": "All",
     "empty": "Nothing here yet.",
@@ -744,6 +752,7 @@
       "shift_assignments": "Shift assignments",
       "files": "Files",
       "membership_types": "Membership types",
+      "event_types": "Event types",
       "memberships": "Memberships",
       "member_dues": "Member dues",
       "sepa_runs": "Direct debit files",
@@ -787,7 +796,8 @@
       "shop_orders": "Shop orders",
       "shop_settings": "Shop settings",
       "product_tracks": "Music tracks",
-      "stock_moves": "Stock movements"
+      "stock_moves": "Stock movements",
+      "form_links": "Form links"
     },
     "title": "Activity",
     "comment": "Comment",
@@ -1413,7 +1423,85 @@
     "none": "There are no notifications for your roles yet.",
     "openInbox": "Go to notifications"
   },
+  "eventTypes": {
+    "title": "Event types",
+    "hint": "Types organise events (e.g. session, workshop, club night): colour in the calendar, list filter, and membership types can count only certain types as visits.",
+    "new": "New type",
+    "empty": "No event types yet.",
+    "name": "Name",
+    "color": "Colour",
+    "colors": {
+      "gray": "Gray",
+      "blue": "Blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "purple": "Purple",
+      "pink": "Pink"
+    },
+    "events": "Events",
+    "status": "Status",
+    "active": "active",
+    "inactive": "inactive",
+    "activeLabel": "active (can be picked for new events)",
+    "delete": "Delete type",
+    "confirmDelete": "Really delete this type?",
+    "inUse": "This type is still used by events (also in the trash) or counted as a visit by a membership type. Set it to inactive instead.",
+    "saved": "Type saved.",
+    "deleted": "Type deleted."
+  },
   "eventsPage": {
+    "confirmCancelMany": {
+      "one": "Cancel this event? It stays public, marked cancelled; refund sold tickets one by one.",
+      "other": "Cancel these {count} events? They stay public, marked cancelled; refund sold tickets one by one."
+    },
+    "countsAsVisit": "Counts as a visit for",
+    "countsAsVisitNone": "no membership type (the event type decides)",
+    "series": {
+      "repeat": "Duplicate / repeat",
+      "repeatHint": "Creates new events with all settings, ticket types and guest lists (without guests). Line-up, shifts and discount codes are not copied; each event can be edited on its own afterwards.",
+      "first": "First new date",
+      "every": "Repeat",
+      "once": "No, just one copy",
+      "everyOptions": {
+        "week": "Every week",
+        "2weeks": "Every 2 weeks",
+        "month": "Every month (same weekday)"
+      },
+      "count": "Number of new dates",
+      "countHint": "Only when repeating, at most 52.",
+      "publish": "Publish right away",
+      "create": "Create",
+      "copied": "Copy created – check date and details.",
+      "created": {
+        "one": "1 date created.",
+        "other": "{count} dates created."
+      },
+      "title": {
+        "one": "Series · 1 date",
+        "other": "Series · {count} dates"
+      },
+      "more": "More dates",
+      "changeTime": "Change time",
+      "cancel": "Cancel",
+      "scope": "Which dates?",
+      "thisOne": "Only this one",
+      "following": "This and all following",
+      "startTime": "Start",
+      "endTime": "End (optional)",
+      "timeHint": "The date stays. Without an end the length stays the same; an end before the start is on the next day.",
+      "retimed": {
+        "one": "Time changed.",
+        "other": "Time changed for {count} dates."
+      },
+      "cancelHint": "Cancelled events stay public, marked as cancelled; nobody is let in at the door any more. Refund tickets already sold one by one.",
+      "confirmCancel": "Really cancel?",
+      "cancelled": {
+        "one": "Date cancelled.",
+        "other": "{count} dates cancelled."
+      }
+    },
     "venueNameShort": "Venue",
     "venueAddressShort": "Address",
     "nav": "Events",
@@ -1434,6 +1522,7 @@
     "venueAddress": "Venue address",
     "description": "Description",
     "capacity": "Capacity (optional)",
+    "type": "Type",
     "capacityHelp": "Maximum number of people.",
     "image": "Image",
     "imageHint": "PNG, JPG, WebP or GIF, max. 2 MB.",
@@ -1828,6 +1917,9 @@
     "hiddenBadge": "hidden",
     "hiddenLabel": "Hidden",
     "hiddenHint": "Only available with a code that unlocks this type (e.g. a crew link).",
+    "membersOnlyLabel": "Members only",
+    "membersOnlyBadge": "members only",
+    "membersOnlyHint": "Not offered in the public shop, only in the member area – for everyone with an active membership.",
     "tiers": "Price tiers",
     "tiersHint": "The first tier that isn't sold out or expired applies (e.g. early bird → regular → door). Without tiers the price above applies.",
     "tierName": "Tier name",
@@ -1936,6 +2028,7 @@
     "settingsSaved": "Ticket settings saved."
   },
   "shop": {
+    "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
     "soldOut": "sold out",
@@ -2181,6 +2274,8 @@
     "representativesPlaceholder": "e.g. Board: Erika Muster, Max Muster",
     "register": "Register (optional)",
     "taxSection": "Tax",
+    "ticketVat": "VAT on tickets",
+    "ticketVatHint": "VAT contained in ticket prices, e.g. 7 % for concerts, 19 % for parties. Shown in the ticket shop; small businesses use 0.",
     "taxStatus": "VAT",
     "taxModes": {
       "standard": "Standard (19 % / 7 %)",
@@ -2531,7 +2626,12 @@
       "lastVisit": "Last visit: {date}",
       "admit": "Check in",
       "admitting": "Checking in …",
-      "noneFound": "No member found."
+      "noneFound": "No member found.",
+      "limit": "Visit limit reached",
+      "limitHint": "All visits of this membership type are used up.",
+      "override": "Let in anyway",
+      "visitsOf": "{count} of {limit} visits used",
+      "notCounting": "Doesn't count as a visit"
     },
     "sale": {
       "cashEntry": "Door sales: {event}",
@@ -2810,9 +2910,10 @@
     "saved": "Place saved.",
     "deleted": "Place deleted.",
     "title": "Location",
-    "intro": "Your organisation's locations – own club, café, external venues. Events and shifts can be assigned to a location.",
+    "intro": "Your organisation's locations – own club, café, external venues. Events and shifts can be assigned to a location; a new event takes over its address and capacity.",
     "name": "Name",
     "namePlaceholder": "e.g. Club, Café, Hall 3",
+    "capacity": "Capacity",
     "address": "Address",
     "add": "Add location",
     "delete": "Delete place",
@@ -2976,6 +3077,19 @@
     "interval": "Interval",
     "entryFee": "Entry fee (€)",
     "noticeMonths": "Notice (months)",
+    "visitLimit": "Visit limit",
+    "visitLimitHint": "Empty = unlimited. After that the door blocks, unless someone deliberately lets them in anyway.",
+    "visitLimitShort": "max. {n} visits",
+    "prorateHint": "Joining mid-period pays only the part from joining on in the first period. Thirds and days round down to whole euros.",
+    "prorateBy": {
+      "none": "No, full period",
+      "months": "Whole months",
+      "thirds": "Thirds of a month (1st–10th full, 11th–20th ⅔, from 21st ⅓)",
+      "days": "Per day"
+    },
+    "countRule": "Counts as a visit",
+    "countRuleHint": "Nothing ticked = every event counts. Otherwise only events of these types count (types: Events → Settings).",
+    "countRuleShort": "counts: {types}",
     "typeActive": "active",
     "addType": "Add",
     "deleteType": "Delete membership type",
@@ -3041,7 +3155,7 @@
     "numberStart": "Start number",
     "numberFormatHelp": "{N} = number (NNNN = zero-padded to 4 digits), {YYYY} = year joined. Applies to new members.",
     "numberFormatInvalid": "The format needs {N}, e.g. M-{NNNN}.",
-    "prorate": "pro rata",
+    "prorate": "Pro rata on joining",
     "remind": "Remind",
     "remindAll": "Remind everyone overdue",
     "reminded": {
@@ -3205,6 +3319,25 @@
     "createType": "Create membership type"
   },
   "forms": {
+    "offered": "Offered in this form",
+    "offeredHint": "Unticked choices don't appear here and are refused. All ticked = all, future ones too.",
+    "stepTitle": "Step title",
+    "stepHint": "Everything from here on is its own step; the page shows one step at a time (Next / Back).",
+    "paymentHint": "Shows the first amount at the end (pro rata by the membership type) to pay right away through your payment provider. With payment, new members are accepted immediately.",
+    "paymentCash": "Allow cash",
+    "next": "Next",
+    "back": "Back",
+    "stepOf": "Step {n} of {total}",
+    "firstAmount": "First payment",
+    "firstAmountHint": "For the time until {until}. After that the fee is collected as usual.",
+    "firstAmountNone": "Nothing to pay now.",
+    "payOnline": "Pay online now",
+    "payCash": "Pay cash (on site)",
+    "submitPay": "Submit and pay",
+    "autoAccept": "Accept directly (no confirmation)",
+    "autoAcceptHint": "Submissions become members right away, without someone accepting them under Submissions. Always on with a payment step.",
+    "cashNote": "You pay the first amount ({amount}) in cash on site.",
+    "payCancelled": "The payment wasn't completed. Your membership is set up; the first amount is still open.",
     "closeForm": "Close",
     "reopenForm": "Reopen",
     "formClosed": "Form closed.",
@@ -3257,6 +3390,8 @@
     "elementsHint": "Same order as in the form. Fields come from your contact fields (incl. custom fields).",
     "elementsHintMembership": "Same order as in the form. Membership type, direct debit mandate and consents belong to the application.",
     "kinds": {
+      "step": "Step",
+      "payment": "Payment",
       "field": "Field",
       "text": "Text",
       "consent": "Consent",
@@ -3331,7 +3466,42 @@
       "one": "{count} new",
       "other": "{count} new"
     },
-    "createForm": "Create form"
+    "createForm": "Create form",
+    "access": "Access",
+    "accessOptions": {
+      "public": "Public",
+      "link": "Personal link only"
+    },
+    "accessHint": "Public: anyone with the address. Personal link only: you create links for individual people (“Personal link” above, the API or an automation, e.g. after a purchase).",
+    "personalLink": "Personal link",
+    "personalLinkHint": "A link for one person: name and email are filled in, it works for 30 days and one submission.",
+    "linkFirstName": "First name",
+    "linkLastName": "Last name",
+    "linkEmail": "Email",
+    "linkSendNow": "Email the link now",
+    "linkDraftHint": "The form isn't published yet: the link only works after that.",
+    "linkCreate": "Create link",
+    "linksTitle": "Created links",
+    "linkNoName": "No name",
+    "linkUsed": "Submitted on {date}",
+    "linkExpired": "Expired",
+    "linkOpenUntil": "Open until {date}",
+    "linkSubmission": "Submission",
+    "linkDelete": "Delete link",
+    "confirmLinkDelete": "Delete link? It stops working.",
+    "linkCreated": "Link created.",
+    "linkSent": "Link sent to {email}.",
+    "linkSendFailed": "Link created, but the email couldn't be sent. Copy the link and send it yourself.",
+    "linkDeleted": "Link deleted.",
+    "linkOnly": "This form is only available through a personal link.",
+    "linkInvalid": "This link has expired or was already used. Please ask for a new one.",
+    "linkMail": {
+      "subject": "{form} – {org}",
+      "greeting": "Hi {name},",
+      "body": "here is your personal link to the form “{form}”:",
+      "button": "Open form",
+      "note": "The link works until {until} and for one submission."
+    }
   },
   "export": {
     "button": "Export",
@@ -3543,7 +3713,8 @@
       "other": "Other",
       "shop": "Shop",
       "form": {
-        "confirmation": "Form confirmation"
+        "confirmation": "Form confirmation",
+        "link": "Form link"
       },
       "member": {
         "reminder": "Dues reminder"
@@ -3678,6 +3849,11 @@
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
+      "forMembers": "For members",
+      "quantity": "Quantity",
+      "buy": "Buy",
+      "get": "Sign up",
+      "membersOnly": "These tickets are only for people with an active membership.",
       "none": "No tickets yet.",
       "count": {
         "one": "{count} ticket",
@@ -4181,7 +4357,16 @@
   "search": {
     "askSprout": "Ask Sprout: “{q}”",
     "quick": "Quick actions",
-    "actions": {"newContact": "New contact", "newEvent": "New event", "scan": "Open the door", "newMembership": "New membership", "newInvoice": "New invoice", "newOrder": "New order", "newProject": "New project", "newCampaign": "New campaign"},
+    "actions": {
+      "newContact": "New contact",
+      "newEvent": "New event",
+      "scan": "Open the door",
+      "newMembership": "New membership",
+      "newInvoice": "New invoice",
+      "newOrder": "New order",
+      "newProject": "New project",
+      "newCampaign": "New campaign"
+    },
     "goTo": "Go to",
     "keysMove": "select",
     "keysOpen": "open",
@@ -4526,14 +4711,23 @@
     "createdWithDate": "Course created with its first date.",
     "dateCancelledOk": "The date is cancelled.",
     "dateResumedOk": "The date takes place.",
-    "earlierCount": {"one": "{count} earlier date", "other": "{count} earlier dates"},
+    "earlierCount": {
+      "one": "{count} earlier date",
+      "other": "{count} earlier dates"
+    },
     "emptyText": "Create a course, add its dates and sign people up – full? Then the waiting list takes over, and whoever drops out frees the place.",
     "emptyTrash": "The trash is empty.",
-    "everyN": {"one": "every week", "other": "every {count} weeks"},
+    "everyN": {
+      "one": "every week",
+      "other": "every {count} weeks"
+    },
     "firstDate": "First date (optional)",
     "firstDateHint": "Add more and recurring dates on the course afterwards.",
     "fullHint": "The course is full – the person goes on the waiting list.",
-    "heldCount": {"one": "over {count} date", "other": "over {count} dates"},
+    "heldCount": {
+      "one": "over {count} date",
+      "other": "over {count} dates"
+    },
     "linked": "Linked",
     "noteOptional": "Note (optional)",
     "noUpcoming": "No upcoming dates.",
@@ -4705,7 +4899,10 @@
     "offHint": "Paused: no new runs start. Switching on saves what you see first.",
     "savedShort": "Saved",
     "issuesTitle": "What's still missing",
-    "issuesCount": { "one": "{count} open", "other": "{count} open" },
+    "issuesCount": {
+      "one": "{count} open",
+      "other": "{count} open"
+    },
     "issues": {
       "noTrigger": "A trigger is missing.",
       "oneTrigger": "Only one trigger per automation.",
@@ -4780,7 +4977,8 @@
       "find_record": "Find record",
       "aggregate": "Count & calculate",
       "delete_record": "Delete record",
-      "for_each": "For each"
+      "for_each": "For each",
+      "send_form_link": "Send form link"
     },
     "help": {
       "trigger": "What starts the automation? Every event gets its own run.",
@@ -4797,7 +4995,8 @@
       "create_record": "Creates a new record (person, event as draft, shift, membership, note …). Links to this run's person etc. are set automatically.",
       "find_record": "Finds a record (e.g. this person's newest membership, the next event). All later steps can use the result.",
       "aggregate": "Counts records or calculates over a number field (sum, average, smallest/largest) – e.g. this person's check-ins in the last 90 days.",
-      "delete_record": "Deletes a record of this run (or a found one)."
+      "delete_record": "Deletes a record of this run (or a found one).",
+      "send_form_link": "Sends the person a personal link to a form (prefilled, works once, 30 days), e.g. after a purchase or a sign-up."
     },
     "ops": {
       "eq": "is",
@@ -4863,6 +5062,7 @@
       "note": "Note",
       "membership": "Membership",
       "membership_type": "Membership type",
+      "event_type": "Event type",
       "due": "Due",
       "event": "Event",
       "slot": "Timetable slot",
@@ -4925,10 +5125,16 @@
         "ends_on": "End",
         "note": "Note"
       },
+      "event_type": {
+        "name": "Name",
+        "slug": "Short name",
+        "capacity": "Capacity"
+      },
       "membership_type": {
         "name": "Name",
         "fee_cents": "Fee (cents)",
-        "interval": "Interval"
+        "interval": "Interval",
+        "visit_limit": "Visit limit"
       },
       "due": {
         "kind": "Kind",
@@ -5398,7 +5604,9 @@
       "failed": "Failed",
       "done": "Done",
       "cancelled": "Cancelled"
-    }
+    },
+    "form": "Form",
+    "pickForm": "Pick a form…"
   },
   "numbers": {
     "next": "Next number",
@@ -5961,7 +6169,10 @@
     "nowStat": "Now",
     "nextStat": "Next rental",
     "rentStat": "Rent",
-    "outCount": {"one": "{count} handed out", "other": "{count} handed out"},
+    "outCount": {
+      "one": "{count} handed out",
+      "other": "{count} handed out"
+    },
     "addChildrenLink": "Add",
     "addChildrenTitle": "Add to this object",
     "addOneFull": "Create one with all details",
@@ -6638,7 +6849,10 @@
     "stockTitle": "Stock",
     "suggestedPriceHint": "Already filled into the price field in the shop. Empty = the minimum price.",
     "noVat": "None",
-    "soldShort": {"one": "1 sold", "other": "{count} sold"},
+    "soldShort": {
+      "one": "1 sold",
+      "other": "{count} sold"
+    },
     "trackingShort": "Tracking number",
     "nav": "Shop",
     "products": "Products",

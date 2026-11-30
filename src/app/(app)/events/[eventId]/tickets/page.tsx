@@ -129,6 +129,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
                         {ty.name}
                         {!ty.active && <Badge variant="secondary">{t("tickets.inactive")}</Badge>}
                         {ty.hidden && <Badge variant="outline">{t("tickets.hiddenBadge")}</Badge>}
+                        {ty.members_only && <Badge variant="outline">{t("tickets.membersOnlyBadge")}</Badge>}
                       </span>
                       {typeTiers(ty.id).length > 0 && <span className="text-xs text-muted-foreground">{typeTiers(ty.id).map((r) => r.name).join(" → ")}</span>}
                     </span>
@@ -419,7 +420,7 @@ function TypeForm({ t, eventId, ty, tiers }: { t: T; eventId: string; ty?: Ticke
         </div>
       )}
       {/* Rarely needed: sale window, description, hidden, price tiers (progressive disclosure). */}
-      <MoreDetails label={t("common.moreDetails")} open={!!(ty?.sales_start || ty?.sales_end || ty?.description || ty?.hidden || tiers.length)}>
+      <MoreDetails label={t("common.moreDetails")} open={!!(ty?.sales_start || ty?.sales_end || ty?.description || ty?.hidden || ty?.members_only || tiers.length)}>
         <div className="grid gap-4">
           <div className="flex flex-wrap gap-x-8 gap-y-4">
             <div className="grid gap-2">
@@ -441,6 +442,13 @@ function TypeForm({ t, eventId, ty, tiers }: { t: T; eventId: string; ty?: Ticke
               {t("tickets.hiddenLabel")}
             </label>
             <InfoTip label={t("tickets.hiddenLabel")}>{t("tickets.hiddenHint")}</InfoTip>
+          </div>
+          <div className="flex items-center gap-1">
+            <label className="flex min-h-8 items-center gap-2 text-sm">
+              <input type="checkbox" name="members_only" value="1" defaultChecked={ty?.members_only} className="size-4 accent-primary" />
+              {t("tickets.membersOnlyLabel")}
+            </label>
+            <InfoTip label={t("tickets.membersOnlyLabel")}>{t("tickets.membersOnlyHint")}</InfoTip>
           </div>
           <div className="grid gap-2">
             <h3 className="text-sm font-medium">

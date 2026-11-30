@@ -4,6 +4,7 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, PURPOSES, readElements, type Purpose } from "@/forms/elements"
+import { createFormLink, sendFormLink } from "@/forms/links"
 import { acceptSubmission as accept, insertForm } from "@/forms/server"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
@@ -59,7 +60,7 @@ export async function saveForm(fd: FormData) {
       status,
       intro: str(fd, "intro", 5000),
       success_text: str(fd, "success_text", 2000),
-      settings: { tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20) },
+      settings: { tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20), auto_accept: fd.get("auto_accept") === "on", access: fd.get("access") === "link" ? "link" : "public" },
       elements: elements as never,
     })
     .eq("id", id)
@@ -120,4 +121,28 @@ export async function rejectSubmission(fd: FormData) {
   const here = back_.startsWith("/forms/") ? back_ : PATH
   const { error } = await ctx.supabase.from("form_submissions").update({ status: "rejected" }).eq("id", str(fd, "id", 36) ?? "").eq("org_id", ctx.org.id).eq("status", "new")
   back(here, error ? { error: dbError(t, error) } : { ok: t("forms.rejected") })
+}
+
+/** "Persönlicher Link": one person's link to this form (email + name prefill it), optionally mailed to them. */
+export async function createLink(fd: FormData) {
+  const { ctx, t } = await manager()
+  const id = str(fd, "id", 36) ?? ""
+  const here = `${PATH}/${id}?new=link`
+  const email = str(fd, "email", 320)
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back(here, { error: t("errors.invalid_email") })
+  let link: Awaited<ReturnType<typeof createFormLink>>
+  try {
+    link = await createFormLink(ctx.supabase, ctx.org.id, id, { email, first_name: str(fd, "first_name", 100), last_name: str(fd, "last_name", 100) })
+  } catch {
+    back(here, { error: t("errors.not_allowed") })
+  }
+  if (fd.get("send") === "on" && email) back(here, (await sendFormLink(ctx.org.id, link.id)) ? { ok: t("forms.linkSent", { email }) } : { error: t("forms.linkSendFailed") })
+  back(here, { ok: t("forms.linkCreated") })
+}
+
+export async function deleteLink(fd: FormData) {
+  const { ctx, t } = await manager()
+  const form = str(fd, "form", 36) ?? ""
+  const { error } = await ctx.supabase.from("form_links").delete().eq("id", str(fd, "id", 36) ?? "").eq("org_id", ctx.org.id)
+  back(`${PATH}/${form}?new=link`, error ? { error: dbError(t, error) } : { ok: t("forms.linkDeleted") })
 }

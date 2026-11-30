@@ -761,6 +761,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_types": {
+                  Row: {
+                    "active": boolean,"color": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"org_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"color"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "active"?: boolean,"color"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_types_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_waitlist": {
                   Row: {
                     "created_at": string,"created_by": string | null,"email": string,"event_id": string,"id": string,"name": string,"offered_until": string | null,"org_id": string,"quantity": number,"status": string,"token": string | null,"updated_at": string,"updated_by": string | null
@@ -789,14 +809,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "capacity": number | null,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"description": string | null,"door": NonNullable<Json>,"email_template_id": string | null,"ends_at": string | null,"id": string,"image_path": string | null,"links": NonNullable<Json>,"location_id": string | null,"max_tickets_per_order": number,"org_id": string,"published_at": string | null,"show_code_field": boolean,"slug": string,"starts_at": string,"status": string,"ticket_names": string,"title": string,"updated_at": string,"updated_by": string | null,"venue_address": string | null,"venue_name": string | null,"waitlist": boolean
+                    "capacity": number | null,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"description": string | null,"door": NonNullable<Json>,"email_template_id": string | null,"ends_at": string | null,"event_type_id": string | null,"id": string,"image_path": string | null,"links": NonNullable<Json>,"location_id": string | null,"max_tickets_per_order": number,"org_id": string,"published_at": string | null,"series_id": string | null,"show_code_field": boolean,"slug": string,"starts_at": string,"status": string,"ticket_names": string,"title": string,"updated_at": string,"updated_by": string | null,"venue_address": string | null,"venue_name": string | null,"waitlist": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"door"?: NonNullable<Json>,"email_template_id"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"links"?: NonNullable<Json>,"location_id"?: string | null,"max_tickets_per_order"?: number,"org_id": string,"published_at"?: string | null,"show_code_field"?: boolean,"slug": string,"starts_at": string,"status"?: string,"ticket_names"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"venue_address"?: string | null,"venue_name"?: string | null,"waitlist"?: boolean
+                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"door"?: NonNullable<Json>,"email_template_id"?: string | null,"ends_at"?: string | null,"event_type_id"?: string | null,"id"?: string,"image_path"?: string | null,"links"?: NonNullable<Json>,"location_id"?: string | null,"max_tickets_per_order"?: number,"org_id": string,"published_at"?: string | null,"series_id"?: string | null,"show_code_field"?: boolean,"slug": string,"starts_at": string,"status"?: string,"ticket_names"?: string,"title": string,"updated_at"?: string,"updated_by"?: string | null,"venue_address"?: string | null,"venue_name"?: string | null,"waitlist"?: boolean
                   }
                   Update: {
-                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"door"?: NonNullable<Json>,"email_template_id"?: string | null,"ends_at"?: string | null,"id"?: string,"image_path"?: string | null,"links"?: NonNullable<Json>,"location_id"?: string | null,"max_tickets_per_order"?: number,"org_id"?: string,"published_at"?: string | null,"show_code_field"?: boolean,"slug"?: string,"starts_at"?: string,"status"?: string,"ticket_names"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"venue_address"?: string | null,"venue_name"?: string | null,"waitlist"?: boolean
+                    "capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"door"?: NonNullable<Json>,"email_template_id"?: string | null,"ends_at"?: string | null,"event_type_id"?: string | null,"id"?: string,"image_path"?: string | null,"links"?: NonNullable<Json>,"location_id"?: string | null,"max_tickets_per_order"?: number,"org_id"?: string,"published_at"?: string | null,"series_id"?: string | null,"show_code_field"?: boolean,"slug"?: string,"starts_at"?: string,"status"?: string,"ticket_names"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null,"venue_address"?: string | null,"venue_name"?: string | null,"waitlist"?: boolean
                   }
                   Relationships: [
                     {
@@ -804,6 +824,12 @@ isOneToOne: false
       columns: ["email_template_id","org_id"]
 isOneToOne: false
       referencedRelation: "email_templates"
+      referencedColumns: ["id","org_id"]
+    },{
+      foreignKeyName: "events_event_type"
+      columns: ["event_type_id","org_id"]
+isOneToOne: false
+      referencedRelation: "event_types"
       referencedColumns: ["id","org_id"]
     },{
       foreignKeyName: "events_location_id_fkey"
@@ -836,6 +862,44 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"form_links": {
+                  Row: {
+                    "contact_id": string | null,"created_at": string,"created_by": string | null,"email": string | null,"expires_at": string,"first_name": string | null,"form_id": string,"id": string,"last_name": string | null,"org_id": string,"submission_id": string | null,"token": string,"updated_at": string,"updated_by": string | null,"used_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"expires_at"?: string,"first_name"?: string | null,"form_id": string,"id"?: string,"last_name"?: string | null,"org_id": string,"submission_id"?: string | null,"token"?: string,"updated_at"?: string,"updated_by"?: string | null,"used_at"?: string | null
+                  }
+                  Update: {
+                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"expires_at"?: string,"first_name"?: string | null,"form_id"?: string,"id"?: string,"last_name"?: string | null,"org_id"?: string,"submission_id"?: string | null,"token"?: string,"updated_at"?: string,"updated_by"?: string | null,"used_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "form_invites_form_id_fkey"
+      columns: ["form_id"]
+isOneToOne: false
+      referencedRelation: "forms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_invites_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_invites_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "form_submissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "form_links_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
       referencedColumns: ["id"]
     }
                   ]
@@ -1087,14 +1151,14 @@ isOneToOne: false
                   ]
                 },"locations": {
                   Row: {
-                    "address": string | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"notes": string | null,"org_id": string,"updated_at": string,"updated_by": string | null
+                    "address": string | null,"capacity": number | null,"created_at": string,"created_by": string | null,"id": string,"name": string,"notes": string | null,"org_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "address"?: string | null,"capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "address"?: string | null,"capacity"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1179,14 +1243,14 @@ isOneToOne: true
                   ]
                 },"membership_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Relationships: [
                     {
@@ -1291,14 +1355,14 @@ isOneToOne: false
                   ]
                 },"org_billing": {
                   Row: {
-                    "bank_name": string | null,"bic": string | null,"city": string | null,"country": string,"created_at": string,"created_by": string | null,"email": string | null,"iban": string | null,"id": string,"invoice_intro": string | null,"invoice_outro": string | null,"legal_name": string | null,"org_id": string,"payment_days": number,"phone": string | null,"postal_code": string | null,"quote_days": number,"quote_intro": string | null,"quote_outro": string | null,"register": string | null,"representatives": string | null,"short_invoices": boolean,"street": string | null,"tax_mode": string,"tax_number": string | null,"template": string,"updated_at": string,"updated_by": string | null,"vat_id": string | null,"website": string | null
+                    "bank_name": string | null,"bic": string | null,"city": string | null,"country": string,"created_at": string,"created_by": string | null,"email": string | null,"iban": string | null,"id": string,"invoice_intro": string | null,"invoice_outro": string | null,"legal_name": string | null,"org_id": string,"payment_days": number,"phone": string | null,"postal_code": string | null,"quote_days": number,"quote_intro": string | null,"quote_outro": string | null,"register": string | null,"representatives": string | null,"short_invoices": boolean,"street": string | null,"tax_mode": string,"tax_number": string | null,"template": string,"ticket_vat_rate": number,"updated_at": string,"updated_by": string | null,"vat_id": string | null,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bank_name"?: string | null,"bic"?: string | null,"city"?: string | null,"country"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"iban"?: string | null,"id"?: string,"invoice_intro"?: string | null,"invoice_outro"?: string | null,"legal_name"?: string | null,"org_id": string,"payment_days"?: number,"phone"?: string | null,"postal_code"?: string | null,"quote_days"?: number,"quote_intro"?: string | null,"quote_outro"?: string | null,"register"?: string | null,"representatives"?: string | null,"short_invoices"?: boolean,"street"?: string | null,"tax_mode"?: string,"tax_number"?: string | null,"template"?: string,"updated_at"?: string,"updated_by"?: string | null,"vat_id"?: string | null,"website"?: string | null
+                    "bank_name"?: string | null,"bic"?: string | null,"city"?: string | null,"country"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"iban"?: string | null,"id"?: string,"invoice_intro"?: string | null,"invoice_outro"?: string | null,"legal_name"?: string | null,"org_id": string,"payment_days"?: number,"phone"?: string | null,"postal_code"?: string | null,"quote_days"?: number,"quote_intro"?: string | null,"quote_outro"?: string | null,"register"?: string | null,"representatives"?: string | null,"short_invoices"?: boolean,"street"?: string | null,"tax_mode"?: string,"tax_number"?: string | null,"template"?: string,"ticket_vat_rate"?: number,"updated_at"?: string,"updated_by"?: string | null,"vat_id"?: string | null,"website"?: string | null
                   }
                   Update: {
-                    "bank_name"?: string | null,"bic"?: string | null,"city"?: string | null,"country"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"iban"?: string | null,"id"?: string,"invoice_intro"?: string | null,"invoice_outro"?: string | null,"legal_name"?: string | null,"org_id"?: string,"payment_days"?: number,"phone"?: string | null,"postal_code"?: string | null,"quote_days"?: number,"quote_intro"?: string | null,"quote_outro"?: string | null,"register"?: string | null,"representatives"?: string | null,"short_invoices"?: boolean,"street"?: string | null,"tax_mode"?: string,"tax_number"?: string | null,"template"?: string,"updated_at"?: string,"updated_by"?: string | null,"vat_id"?: string | null,"website"?: string | null
+                    "bank_name"?: string | null,"bic"?: string | null,"city"?: string | null,"country"?: string,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"iban"?: string | null,"id"?: string,"invoice_intro"?: string | null,"invoice_outro"?: string | null,"legal_name"?: string | null,"org_id"?: string,"payment_days"?: number,"phone"?: string | null,"postal_code"?: string | null,"quote_days"?: number,"quote_intro"?: string | null,"quote_outro"?: string | null,"register"?: string | null,"representatives"?: string | null,"short_invoices"?: boolean,"street"?: string | null,"tax_mode"?: string,"tax_number"?: string | null,"template"?: string,"ticket_vat_rate"?: number,"updated_at"?: string,"updated_by"?: string | null,"vat_id"?: string | null,"website"?: string | null
                   }
                   Relationships: [
                     {
@@ -2289,14 +2353,14 @@ isOneToOne: false
                   ]
                 },"ticket_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -2716,6 +2780,9 @@ isOneToOne: false
 "contact_tags":
 { Args: { "p_org": string }; Returns: string[]
                            },
+"copy_event":
+{ Args: { "p_event": string,"p_series"?: string,"p_starts": (string)[],"p_status"?: string }; Returns: (string)[]
+                           },
 "course_fill":
 { Args: { "p_course": string }; Returns: undefined
                            },
@@ -2842,7 +2909,7 @@ isOneToOne: false
 { Args: { "p_org": string,"p_user": string }; Returns: undefined
                            },
 "member_door":
-{ Args: { "p_admit"?: boolean,"p_code": string,"p_contact"?: string,"p_event": string }; Returns: Json
+{ Args: { "p_admit"?: boolean,"p_code": string,"p_contact"?: string,"p_event": string,"p_override"?: boolean }; Returns: Json
                            },
 "member_door_list":
 { Args: { "p_event": string }; Returns: Json
@@ -2949,7 +3016,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "reserve_tickets":
-{ Args: { "p_code"?: string,"p_event": string,"p_items": Json,"p_minutes": number,"p_order": string,"p_waitlist"?: string }; Returns: {
+{ Args: { "p_code"?: string,"p_event": string,"p_items": Json,"p_member"?: boolean,"p_minutes": number,"p_order": string,"p_waitlist"?: string }; Returns: {
               "checked_in_at": string | null,
 "checked_in_by": string | null,
 "code": string,
@@ -3055,7 +3122,12 @@ isOneToOne: false
                            },
 "ticket_offer":
 { Args: { "p_code"?: string,"p_event": string,"p_waitlist"?: string }; Returns: {
-              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string
+              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"members_only": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string,"vat_rate": number
+            }[]
+                           },
+"ticket_offer_for":
+{ Args: { "p_code": string,"p_event": string,"p_member": boolean,"p_waitlist": string }; Returns: {
+              "code_applies": boolean,"code_id": string,"currency": string,"description": string,"final_price": number,"hidden": boolean,"members_only": boolean,"name": string,"price": number,"remaining": number,"sales_end": string,"sales_start": string,"tier_id": string,"tier_name": string,"type_id": string,"vat_rate": number
             }[]
                            },
 "tickets_public":

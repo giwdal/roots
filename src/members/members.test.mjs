@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { billable, coversPeriod, earliestEnd, isPaused, paidUntil, periodEnd, periodFee, periods, reminderScope } from "./dues.ts"
+import { billable, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, reminderScope } from "./dues.ts"
+import { localAdmit, queuedMember, visitLimitReached } from "./door.ts"
 import { pain008, sepaText } from "./sepa.ts"
 
 test("periods are calendar-aligned and start inside the range", () => {
@@ -99,4 +100,48 @@ test("paid until: end of the last paid period without gaps", () => {
   assert.equal(paidUntil([fee("2026-04-01", "paid"), fee("2026-01-01", "open")], "quarter"), null) // gap at the start
   assert.equal(paidUntil([fee("2026-01-01", "paid"), fee("2026-04-01", "cancelled"), fee("2026-07-01", "paid")], "quarter"), "2026-09-30")
   assert.equal(paidUntil([{ kind: "entry", period_start: null, status: "paid" }], "quarter"), null)
+})
+
+test("door offline: same rules as member_door", () => {
+  const now = "2026-11-20T21:00:00Z"
+  const m = { result: "member", contact_id: "c1", visits: 1, visit_limit: 2, event_counts: true }
+  assert.equal(visitLimitReached({ visits: 9, visit_limit: null }), false)
+  let r = localAdmit(m, false, now)
+  assert.equal(r.member.result, "ok"); assert.equal(r.member.visits, 2); assert.equal(r.queue, "member:c1")
+  r = localAdmit({ ...m, visits: 2 }, false, now)
+  assert.equal(r.member.result, "limit"); assert.equal(r.queue, undefined)
+  r = localAdmit({ ...m, visits: 2 }, true, now)
+  assert.equal(r.member.result, "ok"); assert.equal(r.queue, "member:c1:override")
+  r = localAdmit({ ...m, event_counts: false }, false, now)
+  assert.equal(r.member.visits, 1) // non-counting event: let in, not counted
+  r = localAdmit({ ...m, visits: 2, event_counts: false }, false, now)
+  assert.equal(r.member.result, "ok") // limit reached but this event doesn't count: stays open
+  r = localAdmit({ ...m, visits: 2, checked_in_at: now }, false, now)
+  assert.equal(r.member.result, "already") // already beats limit
+  r = localAdmit({ ...m, visit_limit: null, visits: 50 }, false, now)
+  assert.equal(r.member.result, "ok") // no limit, no block
+  assert.deepEqual(queuedMember("member:c1:override"), { contactId: "c1", override: true })
+  assert.deepEqual(queuedMember("member:c1"), { contactId: "c1", override: false })
+  assert.equal(queuedMember("ABCDEFGHJK"), null)
+})
+
+test("joining month by thirds or days, rounded down to whole euros; months stays as before", () => {
+  const q4 = periodOf("quarter", "2026-11-14")
+  assert.deepEqual(q4, { start: "2026-10-01", end: "2026-12-31" })
+  const m = { starts_on: "2026-11-14", ends_on: null }
+  assert.equal(periodFee(3000, "quarter", q4, m, true, "thirds"), 1600) // Nov 2/3 + Dec = 5/3 of 10 € = 16.67 → 16 €
+  assert.equal(periodFee(3000, "quarter", q4, m, true, "months"), 2000) // Nov + Dec
+  assert.equal(periodFee(3000, "quarter", q4, m, true, "days"), 1500) // Nov 17/30 + Dec = 15.67 → 15 €
+  assert.equal(periodFee(3000, "quarter", q4, m, false, "thirds"), 3000) // no pro-rata: full period
+  assert.equal(joiningShare("2026-11-10", "thirds"), 1)
+  assert.equal(joiningShare("2026-11-21", "thirds"), 1 / 3)
+  assert.equal(periodFee(1500, "month", periodOf("month", "2026-11-25"), { starts_on: "2026-11-25", ends_on: null }, true, "thirds"), 500)
+})
+
+test("first payment at sign-up: pro-rata period fee plus entry fee", async () => {
+  const { firstPayment } = await import("./dues.ts")
+  const full = { fee_cents: 3000, interval: "quarter", prorate: true, prorate_by: "thirds", entry_fee_cents: 0 }
+  assert.deepEqual(firstPayment(full, "2026-11-14"), { period: { start: "2026-10-01", end: "2026-12-31" }, fee: 1600, entry: 0, total: 1600 })
+  assert.equal(firstPayment({ ...full, entry_fee_cents: 500 }, "2026-10-05").total, 3500) // day 1–10 = full quarter + entry
+  assert.equal(firstPayment({ ...full, interval: "none" }, "2026-11-14").total, 0) // no period fee
 })

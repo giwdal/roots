@@ -19,7 +19,7 @@ import { requirePerm } from "@/lib/context"
 import { formatMoney } from "@/lib/inputs"
 import type { Tables } from "@/lib/supabase/types"
 import { param, siteUrl, withParams } from "@/lib/url"
-import { INTERVALS, type Interval } from "@/members/dues"
+import { INTERVALS, PRORATE_BY, type Interval } from "@/members/dues"
 import { deleteType, saveSettings, saveType } from "../actions"
 import { Field } from "../membership-parts"
 
@@ -33,11 +33,12 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
   const t = await getT()
   const sp = await searchParams
   const now = today()
-  const [{ data: settings }, { data: range }, { data: types }, { data: active }] = await Promise.all([
+  const [{ data: settings }, { data: range }, { data: types }, { data: active }, { data: eventTypes }] = await Promise.all([
     ctx.supabase.from("member_settings").select("*").eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("number_ranges").select("format, next_number, yearly_reset").eq("org_id", ctx.org.id).eq("kind", "member").maybeSingle(),
     ctx.supabase.from("membership_types").select("*").eq("org_id", ctx.org.id).order("name"),
     ctx.supabase.from("memberships").select("type_id").eq("org_id", ctx.org.id).is("deleted_at", null).lte("starts_on", now).or(`ends_on.is.null,ends_on.gte.${now}`),
+    ctx.supabase.from("event_types").select("id, name, active").eq("org_id", ctx.org.id).order("name"),
   ])
   const counts = new Map<string, number>()
   for (const m of active ?? []) counts.set(m.type_id, (counts.get(m.type_id) ?? 0) + 1)
@@ -61,7 +62,11 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
                   feeText(x),
                   x.entry_fee_cents ? t("membership.entryFeeShort", { fee: t.money(x.entry_fee_cents) }) : null,
                   x.notice_months ? t("membership.noticeShortValue", { n: x.notice_months }) : null,
-                  x.prorate && t("membership.prorate"),
+                  x.prorate && t.dynamic(`membership.prorateBy.${x.prorate_by}`),
+                  x.visit_limit ? t("membership.visitLimitShort", { n: x.visit_limit }) : null,
+                  x.visit_limit && x.visit_event_types
+                    ? t("membership.countRuleShort", { types: t.list(x.visit_event_types.map((id) => eventTypes?.find((e) => e.id === id)?.name ?? "?")) })
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -131,14 +136,17 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
               <input type="hidden" name="id" value={edit.id} />
             </form>
           )}
-          <TypeForm t={t} type={edit} />
+          <TypeForm t={t} type={edit} eventTypes={eventTypes ?? []} />
         </UrlSheet>
       )}
     </Page>
   )
 }
 
-function TypeForm({ t, type }: { t: T; type?: Tables<"membership_types"> }) {
+function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_types">; eventTypes: { id: string; name: string; active: boolean }[] }) {
+  const counted = type?.visit_event_types ?? []
+  // Inactive types only show while this membership type still counts them.
+  const offered = eventTypes.filter((e) => e.active || counted.includes(e.id))
   const id = type?.id ?? "new"
   return (
     <form action={saveType} className="grid gap-4">
@@ -162,11 +170,29 @@ function TypeForm({ t, type }: { t: T; type?: Tables<"membership_types"> }) {
         <Label htmlFor={`t-notice-${id}`}>{t("membership.noticeMonths")}</Label>
         <TypedInput kind="number" id={`t-notice-${id}`} name="notice_months" min={0} max={24} defaultValue={type?.notice_months ?? 3} />
       </div>
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
+        <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} />
+        <p className="text-xs text-muted-foreground">{t("membership.visitLimitHint")}</p>
+      </div>
+      {offered.length > 0 && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">{t("membership.countRule")}</legend>
+          {offered.map((e) => (
+            <label key={e.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-primary" name="visit_event_types" value={e.id} defaultChecked={counted.includes(e.id)} />
+              {e.name}
+            </label>
+          ))}
+          <p className="text-xs text-muted-foreground">{t("membership.countRuleHint")}</p>
+        </fieldset>
+      )}
+      <div className="grid gap-2">
+        <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
+        <Choice id={`t-prorate-${id}`} name="prorate" label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
+        <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
+      </div>
       <div className="grid gap-2.5">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-primary" name="prorate" value="on" defaultChecked={type?.prorate ?? false} />
-          {t("membership.prorate")}
-        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} />
           {t("membership.feeIsMinimum")}

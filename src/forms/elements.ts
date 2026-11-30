@@ -8,10 +8,12 @@ export type Purpose = "contact" | "membership"
 export const PURPOSES: Purpose[] = ["contact", "membership"]
 
 export type Element =
-  | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string }
+  | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string; options?: string[] } // options: the choices this form offers (choice fields; none = all)
   | { id: string; kind: "text"; body: string }
   | { id: string; kind: "consent"; label: string; required: boolean }
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
+  | { id: string; kind: "step"; title: string } // starts a new step: the public form shows one step at a time (Weiter / Zurück)
+  | { id: string; kind: "payment"; cash: boolean } // membership forms: pay the first amount right away (online, or cash if allowed)
 
 // Platform fields. Labels are message keys; custom contact fields come as "custom.<key>" from the org's definitions.
 export const CONTACT_INPUTS: Record<string, { label: string; type: "text" | "email" | "tel" | "date" | "country" }> = {
@@ -62,6 +64,7 @@ export type Submission = {
   custom: ContactRow["custom"]
   membership?: { type_id: string; starts_on: string | null; account_holder: string | null; iban: string | null; bic: string | null }
   consents: { label: string; accepted: boolean }[]
+  payment?: "online" | "cash" // the form has a payment step: how the first amount is paid
 }
 
 /**
@@ -78,7 +81,11 @@ export function readSubmission(
 ): { error: string; field?: string } | { data: Submission } {
   const fields = els.filter((e): e is Extract<Element, { kind: "field" }> => e.kind === "field")
   const has = (f: string) => fields.some((e) => e.field === f)
-  for (const e of fields) if (e.required && !get(e.field).trim()) return { error: "errors.field_required", field: e.label || e.field }
+  for (const e of fields) {
+    if (e.required && !get(e.field).trim()) return { error: "errors.field_required", field: e.label || e.field }
+    // A form that offers only some choices accepts only those.
+    if (e.options?.length && get(e.field).trim() && !e.options.includes(get(e.field).trim())) return { error: "errors.invalid_option", field: e.label || e.field }
+  }
   // Contact part: only the included built-ins and custom fields count.
   const defs = ctx.customDefs.filter((d) => has(`custom.${d.key}`)).map((d) => ({ ...d, required: fields.find((e) => e.field === `custom.${d.key}`)!.required }))
   const r = readContact((k) => (has(k) ? get(k) : ""), defs)
@@ -102,6 +109,11 @@ export function readSubmission(
       Object.assign(membership, { iban, bic: bic || null, account_holder: get("account_holder").trim().slice(0, 70) || null })
     }
   }
+  let payment: Submission["payment"]
+  const pay = els.find((e): e is Extract<Element, { kind: "payment" }> => e.kind === "payment")
+  if (pay && ctx.purpose === "membership") {
+    payment = get("payment") === "cash" && pay.cash ? "cash" : "online"
+  }
   const consents: Submission["consents"] = []
   for (const e of els)
     if (e.kind === "consent") {
@@ -109,7 +121,7 @@ export function readSubmission(
       if (e.required && !accepted) return { error: "errors.consent_required", field: e.label }
       consents.push({ label: e.label, accepted })
     }
-  return { data: { contact, custom, membership, consents } }
+  return { data: { contact, custom, membership, consents, ...(payment && { payment }) } }
 }
 
 /**
@@ -121,6 +133,7 @@ export function checkElements(els: Element[], purpose: Purpose, customKeys: stri
   const ids = new Set<string>()
   const fields = new Set<string>()
   let mandates = 0
+  let payments = 0
   for (const e of els) {
     if (!e.id || ids.has(e.id)) return "errors.invalid_input"
     ids.add(e.id)
@@ -130,6 +143,7 @@ export function checkElements(els: Element[], purpose: Purpose, customKeys: stri
     }
     if (e.kind === "consent" && !e.label.trim()) return "errors.invalid_input"
     if (e.kind === "mandate" && (purpose !== "membership" || ++mandates > 1)) return "errors.invalid_input"
+    if (e.kind === "payment" && (purpose !== "membership" || ++payments > 1)) return "errors.invalid_input"
   }
   return els.length > 100 ? "errors.invalid_input" : null
 }
@@ -152,10 +166,15 @@ export function readElements(raw: string): Element[] | null {
     if (!x || typeof x !== "object") return []
     const e = x as Record<string, unknown>
     const eid = typeof e.id === "string" && /^[A-Za-z0-9_-]{1,20}$/.test(e.id) ? e.id : id()
-    if (e.kind === "field") return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true }]
+    if (e.kind === "field") {
+      const options = Array.isArray(e.options) ? e.options.slice(0, 100).map((o) => s(o, 200)).filter(Boolean) : []
+      return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true, ...(options.length && { options }) }]
+    }
     if (e.kind === "text") return [{ id: eid, kind: "text", body: s(e.body, 5000) }]
     if (e.kind === "consent") return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]
+    if (e.kind === "step") return [{ id: eid, kind: "step", title: s(e.title, 200) }]
+    if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true }]
     return []
   })
 }

@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { fromLocalInput } from "@/lib/time"
 import type { Json } from "@/lib/supabase/types"
 import { syncTickets } from "@/guestlists/server"
+import { createFormLink, sendFormLink } from "@/forms/links"
 import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
@@ -404,6 +405,15 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
       })
       if (error) throw new Error(error.message)
       return
+    }
+    case "send_form_link": {
+      // A personal link (prefilled with the person, works once) to one of the org's forms, mailed to them; a transactional
+      // mail like a ticket, so it goes out to unsubscribed people too.
+      const c = needContact()
+      if (!c.email) return "skipped: no email"
+      const link = await createFormLink(db, run.org_id, String(d.form_id), { contact_id: c.id })
+      if (!(await sendFormLink(run.org_id, link.id))) throw new Error("no email provider connected")
+      return `link sent → ${c.email}`
     }
     case "telegram": {
       const secret = await getSecret(run.org_id, "telegram")

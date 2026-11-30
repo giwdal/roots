@@ -1514,6 +1514,33 @@ begin
     end;
     reset role;
     assert not has_function_privilege('anon', 'public.copy_event(uuid, timestamptz[], uuid, text)', 'execute'), 'anon must not copy events';
+    -- Type templates: template event + repeat rhythm on the type; a template stays a draft and starts no workflows
+    declare v_tpl uuid; v_wft uuid; v_xe uuid;
+    begin
+      insert into public.events (org_id, title, slug, starts_at, event_type_id, is_template) values (org_a, 'Vorlage', 'tpl-a', now(), v_ta, true) returning id into v_tpl;
+      update public.event_types set template_event_id = v_tpl, repeat_every = 'week', repeat_count = 8 where id = v_ta;
+      begin update public.event_types set repeat_every = 'daily' where id = v_ta; assert false, 'unknown rhythm';
+      exception when check_violation then null; end;
+      begin update public.event_types set repeat_count = 1 where id = v_ta; assert false, 'count below 2';
+      exception when check_violation then null; end;
+      begin update public.event_types set repeat_count = 53 where id = v_ta; assert false, 'count above 52';
+      exception when check_violation then null; end;
+      insert into public.events (org_id, title, slug, starts_at) values (v_x, 'Fremd-Vorlage', 'tpl-x', now()) returning id into v_xe;
+      begin update public.event_types set template_event_id = v_xe where id = v_ta; assert false, 'foreign template';
+      exception when foreign_key_violation then null; end;
+      begin update public.events set status = 'published' where id = v_tpl; assert false, 'a template was published';
+      exception when check_violation then null; end;
+      v_xe := (public.copy_event(v_tpl, array[now() + interval '1 day']))[1];
+      select count(*) into n from public.events where id = v_xe and not is_template and status = 'draft'; assert n = 1, 'a copy of a template is a normal event';
+      insert into public.workflows (org_id, name, active, trigger_type, graph) values (org_a, 'Neues Event', true, 'record:events:insert', '{"nodes": [], "edges": []}') returning id into v_wft;
+      insert into public.events (org_id, title, slug, starts_at, is_template) values (org_a, 'Vorlage 2', 'tpl-a2', now(), true);
+      select count(*) into n from public.workflow_runs where workflow_id = v_wft; assert n = 0, 'a template started a workflow';
+      insert into public.events (org_id, title, slug, starts_at) values (org_a, 'Normal', 'tpl-normal', now());
+      select count(*) into n from public.workflow_runs where workflow_id = v_wft; assert n = 1, 'a normal event starts the workflow';
+      delete from public.workflows where id = v_wft;
+      delete from public.events where id = v_tpl; -- hard delete (purge) clears only the link
+      select count(*) into n from public.event_types where id = v_ta and template_event_id is null and org_id = org_a; assert n = 1, 'template purge sets null';
+    end;
     -- members-only ticket types: never in the public offer, only via ticket_offer_for (service role)
     declare v_pe uuid;
     begin

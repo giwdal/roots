@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { cancelEvents, repeatEvent, retimeEvents } from "@/app/(app)/events/series-server"
+import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "@/app/(app)/events/series-server"
 import { EVERY, MAX_DATES } from "@/app/(app)/events/series"
 import { checkEvent, EVENT_SLUG, EVENT_STATUSES, insertEvent, TICKET_NAMES } from "@/app/(app)/events/fields"
 import { deliverSoon } from "@/events/worker"
@@ -8,6 +8,7 @@ import { createT } from "@/i18n/translate"
 import { loadFields, readCustomObject } from "@/lib/custom-fields"
 import { imageUrl, removeImage } from "@/lib/images"
 import { refreshPublicFromApi } from "@/lib/public-cache"
+import { toLocalInput } from "@/lib/time"
 import type { TablesUpdate } from "@/lib/supabase/types"
 import { DOOR_METHODS, readDoor } from "@/tickets/door-fields"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
@@ -290,12 +291,21 @@ export const endpoints: Endpoint[] = [
     permission: "events.manage",
     tag: "Events",
     summary: "Create an event",
-    description: "Starts as a draft unless `status` is given. Without `slug` the address comes from the title (409 `slug_taken` if a given slug is in use).",
-    body: EventFields.partial().required({ title: true, starts_at: true }).strict(),
+    description:
+      "Starts as a draft unless `status` is given. Without `slug` the address comes from the title (409 `slug_taken` if a given slug is in use). With `repeat` more dates are created right away as one series (`count` dates in total, this one included; copies are drafts unless `status` is `published`), same as POST /events/{id}/copy.",
+    body: EventFields.partial()
+      .required({ title: true, starts_at: true })
+      .extend({
+        repeat: z
+          .object({ every: z.enum(EVERY), count: z.number().int().min(2).max(MAX_DATES).describe("Dates in total, this one included") })
+          .optional()
+          .describe("Repeat the new event: `week`, `2weeks` or `month` (same weekday in the same week of the month)"),
+      })
+      .strict(),
     response: Event,
     status: 201,
     async handler({ db, orgId, body }) {
-      const { slug, custom, event_type_id, ...rest } = body
+      const { slug, custom, event_type_id, repeat, ...rest } = body
       const [type, place] = await Promise.all([typeOf(db, orgId, event_type_id, true), locationOf(db, orgId, rest.location_id), templateOf(db, orgId, rest.email_template_id), cashAccountOf(db, orgId, body.door?.cash_account_id)])
       // What the request leaves out comes from the location (App parity: picking a place fills the same three fields).
       const fromPlace = place ? { ...(rest.venue_name === undefined && { venue_name: place.name }), ...(rest.venue_address === undefined && { venue_address: place.address }), ...(rest.capacity === undefined && { capacity: place.capacity }) } : {}
@@ -304,8 +314,10 @@ export const endpoints: Endpoint[] = [
       if (err) throw invalid(err)
       const res = await insertEvent(db, { ...row, title: row.title!, starts_at: row.starts_at!, org_id: orgId }, slug ?? null)
       if (res.error) throw res.error.code === "23505" ? slugTaken() : dbError(res.error)
+      const rep = repeat ? await repeatNew(db, orgId, res.data.id, toLocalInput(res.data.starts_at), repeat.every, repeat.count, res.data.status === "published") : null
       deliverSoon()
       refreshPublicFromApi(orgId)
+      if (rep && "error" in rep) throw rep.db ? dbError(rep.db) : invalid(rep.error)
       return getEvent(db, orgId, res.data.id)
     },
   }),

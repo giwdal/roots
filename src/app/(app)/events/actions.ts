@@ -15,7 +15,7 @@ import { back } from "@/lib/url"
 import { checkEvent, EVENT_STATUSES, insertEvent } from "./fields"
 import { readEventType } from "./type-fields"
 import { readEventLinks } from "@/site/blocks"
-import { cancelEvents, repeatEvent, retimeEvents } from "./series-server"
+import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
 
 const PATH = "/events"
 const SETTINGS = "/events/settings"
@@ -78,8 +78,12 @@ export async function createEvent(fd: FormData) {
   const row = r.row!
   const res = await insertEvent(ctx.supabase, { ...row, custom: c.custom, org_id: ctx.org.id }, r.slug ?? null)
   if (res.error) back(`${PATH}/new`, { error: res.error.code === "23505" ? t("errors.slug_taken") : dbError(t, res.error) })
+  const id = res.data!.id
+  // "Wiederholen" on the new form: more dates as one series (the event itself is already stored).
+  const rep = await repeatNew(ctx.supabase, ctx.org.id, id, String(fd.get("starts_at")), String(fd.get("every") ?? ""), Number(fd.get("total")))
   refreshPublic(ctx.org.id) // public pages show this
-  back(`${PATH}/${res.data!.id}`, { ok: t("eventsPage.created") })
+  if ("error" in rep) back(`${PATH}/${id}`, { error: rep.db ? dbError(t, rep.db) : t.dynamic(rep.error) })
+  back(`${PATH}/${id}`, { ok: rep.ids.length ? t("eventsPage.series.created", { count: rep.ids.length + 1 }) : t("eventsPage.created") })
 }
 
 export async function updateEvent(fd: FormData) {

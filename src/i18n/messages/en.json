@@ -1470,6 +1470,9 @@
         "month": "Every month (same weekday)"
       },
       "count": "Number of new dates",
+      "never": "No, just this date",
+      "total": "Number of dates",
+      "totalHint": "Including this one, only when repeating, at most 52.",
       "countHint": "Only when repeating, at most 52.",
       "publish": "Publish right away",
       "create": "Create",

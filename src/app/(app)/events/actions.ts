@@ -12,7 +12,7 @@ import { loadFields, patchCustom, readCustom } from "@/lib/custom-fields"
 import type { TablesUpdate } from "@/lib/supabase/types"
 import { refreshPublic } from "@/lib/public-cache"
 import { back } from "@/lib/url"
-import { checkEvent, EVENT_STATUSES, insertEvent } from "./fields"
+import { checkEvent, createEventOfType, EVENT_STATUSES } from "./fields"
 import { readEventType } from "./type-fields"
 import { readEventLinks } from "@/site/blocks"
 import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
@@ -71,13 +71,16 @@ export async function createEvent(fd: FormData) {
   if ("error" in r) back(`${PATH}/new`, { error: t.dynamic(r.error!) })
   const c = await readEventCustom(ctx, fd)
   if ("error" in c) back(`${PATH}/new`, { error: `${c.field}: ${t.dynamic(c.error)}` })
-  // A type that is gone or inactive is refused.
+  // A type that is gone or inactive is refused; its template (if any) is copied into the new event.
+  let template: string | null = null
   if (r.row!.event_type_id) {
-    const { data: type } = await ctx.supabase.from("event_types").select("active").eq("id", r.row!.event_type_id).eq("org_id", ctx.org.id).maybeSingle()
+    const { data: type } = await ctx.supabase.from("event_types").select("active, template_event_id").eq("id", r.row!.event_type_id).eq("org_id", ctx.org.id).maybeSingle()
     if (!type?.active) back(`${PATH}/new`, { error: t("errors.invalid_input") })
+    template = type!.template_event_id
   }
-  const row = r.row!
-  const res = await insertEvent(ctx.supabase, { ...row, custom: c.custom, org_id: ctx.org.id }, r.slug ?? null)
+  // With a template an empty end keeps the template's length (copy_event moves its end along); everything else posted wins.
+  const row = { ...r.row!, ...(template && !r.row!.ends_at ? { ends_at: undefined } : {}) }
+  const res = await createEventOfType(ctx.supabase, { ...row, custom: c.custom, org_id: ctx.org.id }, r.slug ?? null, template)
   if (res.error) back(`${PATH}/new`, { error: res.error.code === "23505" ? t("errors.slug_taken") : dbError(t, res.error) })
   const id = res.data!.id
   // "Wiederholen" on the new form: more dates as one series (the event itself is already stored).

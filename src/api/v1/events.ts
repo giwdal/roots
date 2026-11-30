@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "@/app/(app)/events/series-server"
 import { EVERY, MAX_DATES } from "@/app/(app)/events/series"
-import { checkEvent, EVENT_SLUG, EVENT_STATUSES, insertEvent, TICKET_NAMES } from "@/app/(app)/events/fields"
+import { checkEvent, createEventOfType, EVENT_SLUG, EVENT_STATUSES, TICKET_NAMES } from "@/app/(app)/events/fields"
 import { deliverSoon } from "@/events/worker"
 import { messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
@@ -129,13 +129,14 @@ async function templateOf(db: Db, orgId: string, id: string | null | undefined) 
 }
 
 // The type in a request: undefined = the request doesn't touch it, null = clear it. Inactive types can't be newly chosen.
-async function typeOf(db: Db, orgId: string, id: string | null | undefined, forNew: boolean): Promise<{ id: string | null } | undefined> {
+type TypeOf = { id: string | null; template_event_id: string | null; repeat_every: string | null; repeat_count: number | null }
+async function typeOf(db: Db, orgId: string, id: string | null | undefined, forNew: boolean): Promise<TypeOf | undefined> {
   if (id === undefined) return undefined
-  if (id === null) return { id: null }
-  const { data } = await db.from("event_types").select("id, active").eq("org_id", orgId).eq("id", id).maybeSingle()
+  if (id === null) return { id: null, template_event_id: null, repeat_every: null, repeat_count: null }
+  const { data } = await db.from("event_types").select("id, active, template_event_id, repeat_every, repeat_count").eq("org_id", orgId).eq("id", id).maybeSingle()
   if (!data) throw new ApiError(422, "invalid_reference", "event_type_id does not belong to this organisation.")
   if (forNew && !data.active) throw new ApiError(422, "type_inactive", "This event type is inactive; it can't be chosen for new events.")
-  return { id: data.id }
+  return data
 }
 
 // Lineup
@@ -293,14 +294,15 @@ export const endpoints: Endpoint[] = [
     tag: "Events",
     summary: "Create an event",
     description:
-      "Starts as a draft unless `status` is given. Without `slug` the address comes from the title (409 `slug_taken` if a given slug is in use). With `repeat` more dates are created right away as one series (`count` dates in total, this one included; copies are drafts unless `status` is `published`), same as POST /events/{id}/copy.",
+      "Starts as a draft unless `status` is given. Without `slug` the address comes from the title (409 `slug_taken` if a given slug is in use). With `repeat` more dates are created right away as one series (`count` dates in total, this one included; copies are drafts unless `status` is `published`), same as POST /events/{id}/copy. With an `event_type_id` whose type has a template (`template_event_id`), the new event starts as a copy of that template: settings, ticket types (sales windows moved with the date), guest lists without guests, image, door. Every field the body sets (also `null`) overwrites the copy; an end left out keeps the template's length. `repeat` left out = the type's `repeat_every` / `repeat_count`; `repeat: null` = no repeat. Later changes to the type or template never change this event.",
     body: EventFields.partial()
       .required({ title: true, starts_at: true })
       .extend({
         repeat: z
           .object({ every: z.enum(EVERY), count: z.number().int().min(2).max(MAX_DATES).describe("Dates in total, this one included") })
+          .nullable()
           .optional()
-          .describe("Repeat the new event: `week`, `2weeks` or `month` (same weekday in the same week of the month)"),
+          .describe("Repeat the new event: `week`, `2weeks` or `month` (same weekday in the same week of the month). Left out = the type's rhythm; null = no repeat"),
       })
       .strict(),
     response: Event,
@@ -310,12 +312,16 @@ export const endpoints: Endpoint[] = [
       const [type, place] = await Promise.all([typeOf(db, orgId, event_type_id, true), locationOf(db, orgId, rest.location_id), templateOf(db, orgId, rest.email_template_id), cashAccountOf(db, orgId, body.door?.cash_account_id)])
       // What the request leaves out comes from the location (App parity: picking a place fills the same three fields).
       const fromPlace = place ? { ...(rest.venue_name === undefined && { venue_name: place.name }), ...(rest.venue_address === undefined && { venue_address: place.address }), ...(rest.capacity === undefined && { capacity: place.capacity }) } : {}
-      const row = { ...fromPlace, ...clean(rest), custom: await eventCustom(db, orgId, custom), ...(type && { event_type_id: type.id }) }
+      const template = type?.template_event_id ?? null
+      // With a template, custom values left out stay the template's; without one they are checked as usual (required fields).
+      const row = { ...fromPlace, ...clean(rest), ...(custom !== undefined || !template ? { custom: await eventCustom(db, orgId, custom) } : {}), ...(type && { event_type_id: type.id }) }
       const err = checkEvent({ ends_at: null, capacity: null, ...row, title: row.title ?? null, starts_at: row.starts_at! }, slug)
       if (err) throw invalid(err)
-      const res = await insertEvent(db, { ...row, title: row.title!, starts_at: row.starts_at!, org_id: orgId }, slug ?? null)
-      if (res.error) throw res.error.code === "23505" ? slugTaken() : dbError(res.error)
-      const rep = repeat ? await repeatNew(db, orgId, res.data.id, toLocalInput(res.data.starts_at), repeat.every, repeat.count, res.data.status === "published") : null
+      const res = await createEventOfType(db, { ...row, title: row.title!, starts_at: row.starts_at!, org_id: orgId }, slug ?? null, template)
+      if (res.error || !res.data) throw res.error?.code === "23505" ? slugTaken() : dbError(res.error ?? { message: "copy_failed" })
+      // repeat left out = the type's rhythm; null = none
+      const plan = repeat === undefined ? (type?.repeat_every ? { every: type.repeat_every, count: type.repeat_count ?? 4 } : null) : repeat
+      const rep = plan ? await repeatNew(db, orgId, res.data.id, toLocalInput(res.data.starts_at), plan.every, plan.count, res.data.status === "published") : null
       deliverSoon()
       refreshPublicFromApi(orgId)
       if (rep && "error" in rep) throw rep.db ? dbError(rep.db) : invalid(rep.error)

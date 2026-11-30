@@ -39,7 +39,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const on = (m: string, p: string) => ctx.modules.has(m) && ctx.can(p)
   const mails = on("email", "email.view")
   const [{ data: ev }, { data: sold }, { data: types }, { count: waiting }, { data: slots }, defs, { count: orders }, { count: shifts }, { count: lists }, { data: projects }, { count: campaigns }, { data: locations }, { data: templates }, { data: limitTypes }] = await Promise.all([
-    ctx.supabase.from("events").select("*, locations(name, address), email_templates(name)").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
+    ctx.supabase.from("events").select("*, locations(name, address), email_templates(name), event_types(repeat_every, repeat_count)").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     tickets ? ctx.supabase.from("tickets").select("type_id, status, price").eq("event_id", eventId).in("status", ["valid", "used"]) : none,
     tickets ? ctx.supabase.from("ticket_types").select("id, guest_list_id, for_members").eq("event_id", eventId) : none,
     tickets

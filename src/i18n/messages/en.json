@@ -1624,7 +1624,8 @@
       "cashbook": "Cash book (door)",
       "campaigns": "Email campaigns",
       "campaignToBuyers": "Campaign to buyers"
-    }
+    },
+    "fromTemplate": "From the type's template: the fields below, plus ticket types, guest lists, image and door. You enter date and time yourself."
   },
   "contacts": {
     "editAll": "Edit all details",

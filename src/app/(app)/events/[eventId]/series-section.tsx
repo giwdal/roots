@@ -16,7 +16,7 @@ import { param, type SearchParams } from "@/lib/url"
 import { cancelEventsAction, repeatEventAction, retimeEventAction } from "../actions"
 import { EVERY, MAX_DATES, nextStarts } from "../series"
 
-type Ev = { id: string; series_id: string | null; starts_at: string; ends_at: string | null; status: string }
+type Ev = { id: string; series_id: string | null; starts_at: string; ends_at: string | null; status: string; event_types?: { repeat_every: string | null; repeat_count: number | null } | null }
 type Ctx = Awaited<ReturnType<typeof getContext>>
 
 // Series: the dates created together (links), "Weitere Termine", and a new time / cancelling for this date or all
@@ -29,6 +29,10 @@ export async function SeriesSection({ ctx, t, ev, sp, canManage }: { ctx: Ctx; t
   const sheet = canManage ? (param(sp, "new") === "repeat" ? "repeat" : param(sp, "edit") === "time" ? "time" : param(sp, "edit") === "cancel" ? "cancel" : null) : null
   const base = `/events/${ev.id}`
   const local = toLocalInput(ev.starts_at)
+  // The type's rhythm; its count means dates in total, the sheet counts new ones: one less while this event has no series yet.
+  const rhythm = ev.event_types?.repeat_every ?? (ev.series_id ? "week" : null)
+  const typeCount = ev.event_types?.repeat_count ?? null
+  const newDates = typeCount ? Math.max(1, typeCount - (ev.series_id ? 0 : 1)) : 4
   const scope = dates && dates.length > 1 && (
     <div className="grid gap-2">
       <Label htmlFor="sr-scope">{t("eventsPage.series.scope")}</Label>
@@ -73,11 +77,11 @@ export async function SeriesSection({ ctx, t, ev, sp, canManage }: { ctx: Ctx; t
             </div>
             <div className="grid gap-2">
               <Label htmlFor="sr-every">{t("eventsPage.series.every")}</Label>
-              <Choice id="sr-every" name="every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.once")} defaultValue={ev.series_id ? "week" : null} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
+              <Choice id="sr-every" name="every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.once")} defaultValue={rhythm} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="sr-count">{t("eventsPage.series.count")}</Label>
-              <TypedInput kind="number" id="sr-count" name="count" min={1} max={MAX_DATES} defaultValue={4} />
+              <TypedInput kind="number" id="sr-count" name="count" min={1} max={MAX_DATES} defaultValue={newDates} />
               <p className="text-xs text-muted-foreground">{t("eventsPage.series.countHint")}</p>
             </div>
             <label className="flex items-center gap-2 text-sm">

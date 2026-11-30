@@ -1624,7 +1624,8 @@
       "cashbook": "Kassenbuch (Abendkasse)",
       "campaigns": "E-Mail-Kampagnen",
       "campaignToBuyers": "Kampagne an Käufer:innen"
-    }
+    },
+    "fromTemplate": "Aus der Vorlage des Typs: Felder unten, dazu Ticketarten, Gästelisten, Bild und Einlass. Datum und Zeit trägst du selbst ein."
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

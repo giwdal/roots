@@ -24,6 +24,14 @@ export async function repeatEvent(db: Db, orgId: string, id: string, input: { fi
   return error ? { error: "db", db: error } : { ids: data ?? [] }
 }
 
+/** Right after creating an event: `total` dates in all (the new event + `total - 1` copies) as one series. No `every` = nothing. */
+export async function repeatNew(db: Db, orgId: string, id: string, startsLocal: string, every: string | null | undefined, total: number, publish = false): Promise<Fail | { ids: string[] }> {
+  const e = EVERY.find((x) => x === every)
+  const n = Math.min(MAX_DATES, Math.floor(total) || 1)
+  if (!e || n < 2) return { ids: [] }
+  return repeatEvent(db, orgId, id, { first: nextStarts(startsLocal, e, 1)[0], every: e, count: n - 1, publish })
+}
+
 // This date, or this one and every later date of its series.
 async function scoped(db: Db, orgId: string, id: string, following: boolean) {
   const { data: ev } = await db.from("events").select("id, series_id, starts_at, ends_at").eq("id", id).eq("org_id", orgId).is("deleted_at", null).maybeSingle()

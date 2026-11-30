@@ -14,6 +14,7 @@ import type { Tables } from "@/lib/supabase/types"
 import { toLocalInput } from "@/lib/time"
 import { DateInput } from "@/components/date-input"
 import { PlaceFields } from "./place-fields"
+import { EVERY, MAX_DATES } from "./series"
 import { MoreDetails } from "@/components/section"
 
 type Ev = Tables<"events">
@@ -94,6 +95,20 @@ export async function EventForm({ t, action, ev, disabled, initialType, start }:
               <DateInput id="ev-ends" name="ends_at" type="datetime-local" defaultValue={ev?.ends_at ? toLocalInput(ev.ends_at) : undefined} />
             </div>
           </div>
+          {/* New events only: an existing event repeats via ⋯ → Duplizieren / Wiederholen. */}
+          {!ev && (
+            <div className="flex flex-wrap gap-x-8 gap-y-4">
+              <div className="grid gap-2">
+                <Label htmlFor="ev-every">{t("eventsPage.series.every")}</Label>
+                <Choice id="ev-every" name="every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.never")} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="ev-total">{t("eventsPage.series.total")}</Label>
+                <TypedInput kind="number" id="ev-total" name="total" min={2} max={MAX_DATES} defaultValue={4} />
+                <p className="text-xs text-muted-foreground">{t("eventsPage.series.totalHint")}</p>
+              </div>
+            </div>
+          )}
         </FormCard>
 
         <FormCard id="where" title={t("eventsPage.where")}>

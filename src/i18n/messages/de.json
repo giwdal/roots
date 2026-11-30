@@ -1470,6 +1470,9 @@
         "month": "Jeden Monat (gleicher Wochentag)"
       },
       "count": "Anzahl neuer Termine",
+      "never": "Nein, nur dieser Termin",
+      "total": "Anzahl Termine",
+      "totalHint": "Mit diesem Termin, nur beim Wiederholen, höchstens 52.",
       "countHint": "Nur beim Wiederholen, höchstens 52.",
       "publish": "Gleich veröffentlichen",
       "create": "Anlegen",

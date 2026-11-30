@@ -154,4 +154,5 @@ Every view a user can reach must be shareable/bookmarkable and survive reload + 
 - Prefer the simplest working thing: no abstractions, wrappers, or libraries until there's a second real use.
 - Server Components by default; `"use client"` only for interactivity.
 - `npm run lint` and `npm run build` must pass before committing.
+- **GitHub issues**: before you start, check the open issues for your topic (`gh issue list --search "<topic>"`, `gh issue view <nr>`); they hold requirements and decisions. When the change goes to `main`, update the issue: `Fixes #<nr>` in the commit message or PR closes it; partial progress = a short comment (`gh issue comment <nr>`). Claude Code sessions get the open issues at start (SessionStart hook in `.claude/settings.json`).
 - No AI attribution in commits or PRs (no `Co-Authored-By: Claude`, no "Generated with Claude Code").

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Open GitHub issues (check before work, update after: see AGENTS.md):'; gh issue list --state open --limit 30 2>/dev/null || echo '(gh not installed or not logged in: run gh auth login)'"
+          }
+        ]
+      }
+    ]
+  }
+}

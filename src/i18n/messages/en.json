@@ -3529,9 +3529,8 @@
       "button": "Open form",
       "note": "The link works until {until} and for one submission."
     },
-    "consentTag": "Tag when ticked (optional)",
+    "consentTag": "Set tag on contact (optional)",
     "consentTagPlaceholder": "e.g. Newsletter",
-    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter.",
     "linksHint": "Links: [Statutes](/wiki/…) for a page of your site, [Text](https://…) or just the address."
   },
   "export": {

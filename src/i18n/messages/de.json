@@ -3529,9 +3529,8 @@
       "button": "Formular öffnen",
       "note": "Der Link gilt bis {until} und für eine Einsendung."
     },
-    "consentTag": "Tag, wenn angehakt (optional)",
+    "consentTag": "Tag auf Kontakt setzen (optional)",
     "consentTagPlaceholder": "z. B. Newsletter",
-    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung.",
     "linksHint": "Links: [Satzung](/wiki/…) für eine Seite eurer Website, [Text](https://…) oder einfach die Adresse."
   },
   "export": {

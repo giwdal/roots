@@ -96,7 +96,8 @@ export async function payAtDoor(orgId: string, orderId: string, method: DoorMeth
   if (!offer?.methods.includes(method)) throw new Error("payments.notReady")
   const r = await collect(orderId, method, {
     readerId: offer.settings.reader_id ?? undefined,
-    successUrl: siteUrl(order.orgs!.slug, `/t/${orderId}?k=${meta.ticket_token}&paid=1`, order.orgs!.site_domain),
+    // Ticket sales land on their tickets; a membership activation (no tickets) on the member area.
+    successUrl: siteUrl(order.orgs!.slug, meta.ticket_token ? `/t/${orderId}?k=${meta.ticket_token}&paid=1` : "/portal", order.orgs!.site_domain),
   })
   if (r.status === "paid" && method === "cash" && order.amount_total > 0 && offer.settings.cash_account_id) {
     const t = await orgT(orgId)
@@ -132,7 +133,7 @@ export async function doorSummary(orgId: string, eventId: string) {
     .from("pay_orders")
     .select("amount_total, metadata, tickets(id)")
     .eq("org_id", orgId)
-    .eq("source_module", "tickets")
+    .in("source_module", ["tickets", "members"]) // members = door activations (member check-ins carry the membership id, not the event)
     .eq("source_id", eventId)
     .eq("metadata->>door", "true")
     .in("status", ["paid", "partially_refunded"])

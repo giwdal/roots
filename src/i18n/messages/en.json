@@ -2565,6 +2565,16 @@
     "linksHint": "Only full links (https://…) are kept, at most 10."
   },
   "door": {
+    "activate": {
+      "action": "Activate: {type} · {price}",
+      "free": "free",
+      "used": "{type} already used",
+      "notAllowed": "This person can't be activated here.",
+      "pick": "Membership type",
+      "pay": "Collect",
+      "done": "Activated and let in: {name}",
+      "failedUsed": "Paid, but no membership was created ({type} already used or already a member). Please give the money back."
+    },
     "tabs": "Door views",
     "tab": {
       "all": "All",
@@ -3125,7 +3135,7 @@
     "allMembers": "All active members",
     "addLevy": "Add levy",
     "levyInvalid": "Text, amount and due date are required.",
-    "sepaHint": "Bundles all open, due dues of members with a mandate into one file for your online banking.",
+    "sepaHint": "Bundles all open, due dues of members with a mandate into one file for your online banking. Paused, ended and deleted memberships stay out.",
     "collectionOn": "Collect on",
     "createRun": "Create direct debit file",
     "collectionDateInvalid": "The collection date must be in the future.",

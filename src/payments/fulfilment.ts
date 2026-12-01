@@ -10,6 +10,12 @@ async function duesPaid(o: PaidOrder) {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
   await createAdminClient().from("member_dues").update({ status: "paid", paid_on: today }).eq("org_id", o.org_id).eq("status", "open").in("id", ids)
 }
+// Door activation (src/members/door-activate.ts): the membership + its paid dues come into being now, once.
+const isActivation = (o: PaidOrder) => !!(o.metadata as { activate?: unknown } | null)?.activate
+async function activate(o: PaidOrder) {
+  const { error } = await createAdminClient().rpc("activate_membership", { p_order: o.id })
+  if (error) throw error
+}
 async function duesRefunded(o: PaidOrder) {
   const ids = dueIds(o)
   if (ids.length) await createAdminClient().from("member_dues").update({ status: "open", paid_on: null }).eq("org_id", o.org_id).eq("status", "paid").in("id", ids)
@@ -32,5 +38,5 @@ export const fulfilment: Record<string, Handlers> = {
   test: {}, // test payments from /payments: nothing to deliver
   tickets: { onPaid: (o) => issueTickets(o), onRefunded: (o) => voidTickets(o) },
   shop: { onPaid: (o) => shopPaid(o), onRefunded: (o) => shopRefunded(o) },
-  members: { onPaid: (o) => duesPaid(o), onRefunded: (o) => duesRefunded(o) },
+  members: { onPaid: (o) => (isActivation(o) ? activate(o) : duesPaid(o)), onRefunded: (o) => duesRefunded(o) },
 }

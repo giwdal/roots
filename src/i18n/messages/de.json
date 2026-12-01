@@ -5157,7 +5157,9 @@
       "event_type": {
         "name": "Name",
         "slug": "Kurzname",
-        "capacity": "Kapazität"
+        "capacity": "Kapazität",
+        "color": "Farbe",
+        "active": "Aktiv"
       },
       "membership_type": {
         "name": "Name",
@@ -5182,7 +5184,8 @@
         "starts_at": "Beginn",
         "ends_at": "Ende",
         "venue_name": "Ort",
-        "capacity": "Kapazität"
+        "capacity": "Kapazität",
+        "event_type_id": "Event-Typ"
       },
       "slot": {
         "title": "Titel",

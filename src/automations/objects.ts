@@ -7,7 +7,7 @@
 import type { OPS } from "./graph"
 
 export type Kind = "text" | "number" | "date" | "bool" | "tags" | "ref" | "enum" | "link" // link = relation to another object (value: its id, e.g. "{contact.id}")
-export type RefList = "events" | "membership_types" | "forms" | "courses" | "guest_lists" | "tags"
+export type RefList = "events" | "event_types" | "membership_types" | "forms" | "courses" | "guest_lists" | "tags"
 // write = "change record" may set it (validated by kind; refs must exist in the org).
 export type Field = { key: string; kind: Kind; ref?: RefList; refTable?: string; options?: string[]; write?: true; time?: true; target?: string } // target: object of a link // time: a timestamp (date + time)
 export type ObjectDef = {
@@ -70,13 +70,13 @@ export const OBJECTS = {
     // An open item on the run's membership (first payment, card fee …): amount in cents, may be calculated ("{x}*3").
     create: { fields: ["description", "amount_cents", "due_on", "kind"], parents: { membership_id: "membership" } },
   },
-  event_type: { table: "event_types", module: "events", fields: [text("name"), text("slug"), num("capacity")] },
+  event_type: { table: "event_types", module: "events", fields: [text("name"), text("color"), bool("active")] },
   event: {
     table: "events", remove: "soft",
     module: "events",
     idKey: "event_id",
     record: true,
-    fields: [{ key: "id", kind: "ref", ref: "events" }, text("title"), pick("status", ["draft", "published", "cancelled"]), at("starts_at"), at("ends_at"), text("venue_name"), num("capacity")],
+    fields: [{ key: "id", kind: "ref", ref: "events" }, text("title"), refTo("event_type_id", "event_types", "event_types"), pick("status", ["draft", "published", "cancelled"]), at("starts_at"), at("ends_at"), text("venue_name"), num("capacity")],
     create: { fields: ["title", "starts_at", "ends_at", "venue_name", "capacity"] }, // created as a draft
   },
   slot: {

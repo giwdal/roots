@@ -56,7 +56,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
   const on = (m: string) => ctx.modules.has(m)
   const none = Promise.resolve({ data: null })
   const org = ctx.org.id
-  const [{ data: wf }, defs, eventDefs, membershipDefs, { data: tagRows }, { data: events }, { data: types }, { data: forms }, { data: courses }, { data: lists }, { data: telegramRow }] = await Promise.all([
+  const [{ data: wf }, defs, eventDefs, membershipDefs, { data: tagRows }, { data: events }, { data: eventTypeRows }, { data: types }, { data: forms }, { data: courses }, { data: lists }, { data: telegramRow }] = await Promise.all([
     ctx.supabase.from("workflows").select("id, name, description, active, graph").eq("id", id).eq("org_id", org).is("deleted_at", null).maybeSingle(),
     loadFields(ctx.supabase, org, "contacts"),
     on("events") ? loadFields(ctx.supabase, org, "events") : [],
@@ -64,6 +64,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     ctx.supabase.rpc("contact_tags", { p_org: org }),
     // Records to pick as condition values (ponytail: newest 200 each; a search picker if orgs have more).
     on("events") ? ctx.supabase.from("events").select("id, title, starts_at").eq("org_id", org).is("deleted_at", null).order("starts_at", { ascending: false }).limit(200) : none,
+    on("events") ? ctx.supabase.from("event_types").select("id, name").eq("org_id", org).order("name") : none,
     on("members") ? ctx.supabase.from("membership_types").select("id, name").eq("org_id", org).order("name") : none,
     on("forms") ? ctx.supabase.from("forms").select("id, title, elements").eq("org_id", org).is("deleted_at", null).order("title").limit(200) : none,
     on("courses") ? ctx.supabase.from("courses").select("id, title").eq("org_id", org).is("deleted_at", null).order("title").limit(200) : none,
@@ -101,6 +102,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     answers: formAnswers(forms ?? [], defs, t),
     refs: {
       events: (events ?? []).map((e) => ({ value: e.id, label: `${e.title} · ${t.date(e.starts_at, { dateStyle: "short" })}` })),
+      event_types: (eventTypeRows ?? []).map((x) => ({ value: x.id, label: x.name })),
       membership_types: (types ?? []).map((x) => ({ value: x.id, label: x.name })),
       forms: (forms ?? []).map((x) => ({ value: x.id, label: x.title })),
       courses: (courses ?? []).map((x) => ({ value: x.id, label: x.title })),

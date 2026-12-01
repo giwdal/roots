@@ -30,6 +30,10 @@ type Pause = { paused_from?: string | null; paused_until?: string | null; fee_fr
 /** Paused on that day (open-ended pause = until resumed). */
 export const isPaused = (m: Pause, day: string) => !!m.paused_from && m.paused_from <= day && (!m.paused_until || m.paused_until >= day)
 
+/** May go into a SEPA run collected on that day: not deleted, not ended before it, not paused on it (#38). */
+export const collectible = (m: { ends_on: string | null; deleted_at?: string | null } & Pause, day: string) =>
+  !m.deleted_at && (!m.ends_on || m.ends_on >= day) && !isPaused(m, day)
+
 /** Billed for the period: overlaps it, isn't paused for all of it and isn't fee-free for all of it. */
 export const billable = (m: { starts_on: string; ends_on: string | null } & Pause, p: { start: string; end: string }) =>
   coversPeriod(m, p) &&
@@ -109,4 +113,13 @@ export function firstPayment(t: { fee_cents: number; interval: string; prorate: 
   const period = interval === "none" || t.fee_cents <= 0 ? null : periodOf(interval, startsOn)
   const fee = period ? periodFee(t.fee_cents, interval, period, { starts_on: startsOn, ends_on: null }, t.prorate, t.prorate_by as ProrateBy) : 0
   return { period, fee, entry: t.entry_fee_cents, total: fee + t.entry_fee_cents }
+}
+
+/** The dues entries a door activation books (paid): entry fee first, then the first period's fee; none when free. */
+export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: string) {
+  const p = firstPayment(t, startsOn)
+  return [
+    ...(p.entry > 0 ? [{ kind: "entry" as const, amount_cents: p.entry, period_start: null }] : []),
+    ...(p.period && p.fee > 0 ? [{ kind: "fee" as const, amount_cents: p.fee, period_start: p.period.start }] : []),
+  ]
 }

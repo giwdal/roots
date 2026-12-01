@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { billable, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, reminderScope } from "./dues.ts"
+import { billable, collectible, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, reminderScope } from "./dues.ts"
 import { localAdmit, queuedMember, visitLimitReached } from "./door.ts"
 import { pain008, sepaText } from "./sepa.ts"
 
@@ -144,4 +144,26 @@ test("first payment at sign-up: pro-rata period fee plus entry fee", async () =>
   assert.deepEqual(firstPayment(full, "2026-11-14"), { period: { start: "2026-10-01", end: "2026-12-31" }, fee: 1600, entry: 0, total: 1600 })
   assert.equal(firstPayment({ ...full, entry_fee_cents: 500 }, "2026-10-05").total, 3500) // day 1–10 = full quarter + entry
   assert.equal(firstPayment({ ...full, interval: "none" }, "2026-11-14").total, 0) // no period fee
+})
+
+test("SEPA run skips paused, ended and deleted memberships (#38)", () => {
+  const on = "2026-12-10"
+  assert.ok(collectible({ ends_on: null }, on))
+  assert.ok(collectible({ ends_on: "2026-12-31" }, on), "still in notice period")
+  assert.ok(!collectible({ ends_on: "2026-11-30" }, on), "ended before the collection")
+  assert.ok(!collectible({ ends_on: null, paused_from: "2026-11-01", paused_until: "2027-01-31" }, on))
+  assert.ok(!collectible({ ends_on: null, paused_from: "2026-11-01", paused_until: null }, on), "open pause")
+  assert.ok(collectible({ ends_on: null, paused_from: "2026-11-01", paused_until: "2026-11-30" }, on), "pause over")
+  assert.ok(!collectible({ ends_on: null, deleted_at: "2026-11-20T10:00:00Z" }, on))
+})
+
+test("activation dues: entry fee, first fee, nothing for free types", async () => {
+  const { activationDues, firstPayment } = await import("./dues.ts")
+  const one = { fee_cents: 0, interval: "none", prorate: false, prorate_by: "months", entry_fee_cents: 1000 }
+  assert.deepEqual(activationDues(one, "2026-12-15"), [{ kind: "entry", amount_cents: 1000, period_start: null }])
+  const q = { fee_cents: 3000, interval: "quarter", prorate: true, prorate_by: "thirds", entry_fee_cents: 0 }
+  const p = firstPayment(q, "2026-12-15")
+  assert.deepEqual(activationDues(q, "2026-12-15"), [{ kind: "fee", amount_cents: p.fee, period_start: p.period.start }])
+  assert.deepEqual(activationDues({ ...q, entry_fee_cents: 500 }, "2026-12-15").map((d) => d.kind), ["entry", "fee"])
+  assert.deepEqual(activationDues({ ...one, entry_fee_cents: 0 }, "2026-12-15"), [])
 })

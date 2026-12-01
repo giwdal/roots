@@ -68,7 +68,7 @@ Entscheidung Dominik, 01.12.2026: A, so wie in #15 geplant.
 - Zuerst entsteht eine Bestellung (`pay_orders`, Quelle `members`) mit Kontakt und Mitgliedsart in den Metadaten. Noch keine Mitgliedschaft.
 - Erst `onPaid` legt die Mitgliedschaft an (Start = Tag der Zahlung), bucht die Beiträge aus `firstPayment()` als bezahlt und entfernt den Tag vom Kontakt. `onPaid` ist idempotent: eine zweite Ausführung legt nichts doppelt an.
 - Abbruch (`cancelCollect`) oder abgelehnte Zahlung: keine Mitgliedschaft, der Tag bleibt.
-- Preis 0: die Mitgliedschaft entsteht sofort, ohne Bestellung.
+- Preis 0: eine Bestellung über 0 €, die `collect()` sofort als bezahlt markiert. So gibt es nur einen Weg zur Mitgliedschaft (`onPaid`).
 
 ### Rechte
 

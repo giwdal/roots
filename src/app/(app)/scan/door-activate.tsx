@@ -35,7 +35,10 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
     if (m.result === "ok" || m.result === "already") {
       setPhase({ kind: "done", name })
       doorChanged()
-      router.refresh()
+      // Reload with a toast (like the other door actions): the person now shows as a member on this page.
+      const sp = new URLSearchParams(window.location.search)
+      sp.set("ok", t("door.activate.done", { name }))
+      router.replace(`?${sp}`, { scroll: false })
     } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed", { type: type.name }) })
   }
   const handle = async (r: DoorPay) => {

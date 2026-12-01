@@ -10,7 +10,8 @@ type Db = SupabaseClient<Database>
  * The submitter as a contact: an existing live contact with the same email gets its empty fields filled and the
  * tags added (never overwritten); otherwise a new contact. Returns the contact id.
  */
-export async function upsertContact(db: Db, orgId: string, s: Submission, tags: string[]) {
+export async function upsertContact(db: Db, orgId: string, s: Submission, formTags: string[]) {
+  const tags = [...new Set([...formTags, ...s.consents.flatMap((c) => (c.tag ? [c.tag] : []))])] // + tags of ticked consents
   const email = s.contact.email
   const { data: existing } = email
     ? await db.from("contacts").select("*").eq("org_id", orgId).eq("email", email).is("deleted_at", null).maybeSingle()

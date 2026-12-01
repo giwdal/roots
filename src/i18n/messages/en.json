@@ -3501,7 +3501,10 @@
       "body": "here is your personal link to the form “{form}”:",
       "button": "Open form",
       "note": "The link works until {until} and for one submission."
-    }
+    },
+    "consentTag": "Tag when ticked (optional)",
+    "consentTagPlaceholder": "e.g. Newsletter",
+    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter. Empty = no tag."
   },
   "export": {
     "button": "Export",

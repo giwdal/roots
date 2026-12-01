@@ -27,7 +27,7 @@ const elementSchemas = (id: z.ZodType<string | undefined>) =>
   z.discriminatedUnion("kind", [
     z.object({ id, kind: z.literal("field"), field: z.string().max(80), label: z.string().max(200).optional(), help: z.string().max(500).optional(), required: z.boolean().default(false), options: z.array(z.string().max(200)).max(100).optional().describe("Choice fields (membership.type = type ids, the org's select fields = their options): only these are offered; omit for all") }).strict(),
     z.object({ id, kind: z.literal("text"), body: z.string().max(5000) }).strict(),
-    z.object({ id, kind: z.literal("consent"), label: z.string().min(1).max(1000), required: z.boolean().default(true) }).strict(),
+    z.object({ id, kind: z.literal("consent"), label: z.string().min(1).max(1000), required: z.boolean().default(true), tag: z.string().max(40).optional().describe("Tag the contact gets when this is ticked, e.g. Newsletter") }).strict(),
     z.object({ id, kind: z.literal("mandate").describe("SEPA direct debit mandate (membership forms only, once)") }).strict(),
     z.object({ id, kind: z.literal("step").describe("Starts a new step: the public form shows one step at a time"), title: z.string().max(200).default("") }).strict(),
     z.object({ id, kind: z.literal("payment").describe("Membership forms only, once: shows the first (pro-rata) amount and lets the person pay it right away online, or in cash when `cash` is true. Such forms accept new members immediately"), cash: z.boolean().default(false) }).strict(),

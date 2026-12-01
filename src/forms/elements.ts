@@ -10,7 +10,7 @@ export const PURPOSES: Purpose[] = ["contact", "membership"]
 export type Element =
   | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string; options?: string[] } // options: the choices this form offers (choice fields; none = all)
   | { id: string; kind: "text"; body: string }
-  | { id: string; kind: "consent"; label: string; required: boolean }
+  | { id: string; kind: "consent"; label: string; required: boolean; tag?: string } // tag: given to the contact when ticked (e.g. "Newsletter")
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
   | { id: string; kind: "step"; title: string } // starts a new step: the public form shows one step at a time (Weiter / Zurück)
   | { id: string; kind: "payment"; cash: boolean } // membership forms: pay the first amount right away (online, or cash if allowed)
@@ -63,7 +63,7 @@ export type Submission = {
   contact: Omit<ContactRow, "custom">
   custom: ContactRow["custom"]
   membership?: { type_id: string; starts_on: string | null; account_holder: string | null; iban: string | null; bic: string | null }
-  consents: { label: string; accepted: boolean }[]
+  consents: { label: string; accepted: boolean; tag?: string }[]
   payment?: "online" | "cash" // the form has a payment step: how the first amount is paid
 }
 
@@ -119,7 +119,7 @@ export function readSubmission(
     if (e.kind === "consent") {
       const accepted = checked(get(`consent.${e.id}`))
       if (e.required && !accepted) return { error: "errors.consent_required", field: e.label }
-      consents.push({ label: e.label, accepted })
+      consents.push({ label: e.label, accepted, ...(accepted && e.tag && { tag: e.tag }) })
     }
   return { data: { contact, custom, membership, consents, ...(payment && { payment }) } }
 }
@@ -171,7 +171,7 @@ export function readElements(raw: string): Element[] | null {
       return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true, ...(options.length && { options }) }]
     }
     if (e.kind === "text") return [{ id: eid, kind: "text", body: s(e.body, 5000) }]
-    if (e.kind === "consent") return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true }]
+    if (e.kind === "consent") return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true, ...(s(e.tag, 40) && { tag: s(e.tag, 40) }) }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]
     if (e.kind === "step") return [{ id: eid, kind: "step", title: s(e.title, 200) }]
     if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true }]

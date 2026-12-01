@@ -3501,7 +3501,10 @@
       "body": "hier ist dein persönlicher Link zum Formular „{form}“:",
       "button": "Formular öffnen",
       "note": "Der Link gilt bis {until} und für eine Einsendung."
-    }
+    },
+    "consentTag": "Tag bei Zustimmung (optional)",
+    "consentTagPlaceholder": "z. B. Newsletter",
+    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung. Leer = kein Tag."
   },
   "export": {
     "button": "Exportieren",

@@ -82,3 +82,12 @@ test("a choice field limited to some options accepts only those", () => {
   assert.ok(readSubmission(els, get("t1"), ctx).data)
   assert.equal(readSubmission(els, get("t2"), ctx).error, "errors.invalid_option")
 })
+
+test("a ticked consent carries its tag, an unticked one doesn't", () => {
+  const form = [...readElements(JSON.stringify([{ kind: "field", field: "email", required: true }, { kind: "consent", label: "Newsletter", required: false, tag: " Newsletter " }]))]
+  const c = form.find((e) => e.kind === "consent")
+  assert.equal(c.tag, "Newsletter")
+  const get = (on) => (k) => ({ email: "a@b.de", [`consent.${c.id}`]: on ? "on" : "" })[k] ?? ""
+  assert.deepEqual(readSubmission(form, get(true), { ...ctx, purpose: "contact" }).data.consents, [{ label: "Newsletter", accepted: true, tag: "Newsletter" }])
+  assert.deepEqual(readSubmission(form, get(false), { ...ctx, purpose: "contact" }).data.consents, [{ label: "Newsletter", accepted: false }])
+})

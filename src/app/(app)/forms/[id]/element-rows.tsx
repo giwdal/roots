@@ -106,6 +106,9 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
               <div className="grid gap-2">
                 <Label htmlFor={`c-${e.key}`}>{t("forms.consentText")}</Label>
                 <Textarea id={`c-${e.key}`} rows={2} value={e.label} onChange={(v) => patch(e.key, { label: v.target.value })} maxLength={1000} disabled={disabled} />
+                <Label htmlFor={`ct-${e.key}`}>{t("forms.consentTag")}</Label>
+                <Input id={`ct-${e.key}`} value={e.tag ?? ""} onChange={(v) => patch(e.key, { tag: v.target.value })} maxLength={40} placeholder={t("forms.consentTagPlaceholder")} disabled={disabled} className="max-w-xs" />
+                <p className="text-xs text-muted-foreground">{t("forms.consentTagHint")}</p>
               </div>
             )}
             {e.kind === "text" && (

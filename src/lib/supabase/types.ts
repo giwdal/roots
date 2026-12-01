@@ -1243,14 +1243,14 @@ isOneToOne: true
                   ]
                 },"membership_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"door_tag": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"door_tag"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"door_tag"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Relationships: [
                     {
@@ -2619,6 +2619,9 @@ isOneToOne: false
 "accept_my_invite":
 { Args: { "p_invite": string }; Returns: string
                            },
+"activate_membership":
+{ Args: { "p_order": string }; Returns: string
+                           },
 "actor":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2919,7 +2922,7 @@ isOneToOne: false
                            },
 "member_door_search":
 { Args: { "p_event": string,"p_q": string }; Returns: {
-              "contact_id": string,"member_no": string,"name": string
+              "contact_id": string,"door_types": (string)[],"door_used": (string)[],"member_no": string,"name": string
             }[]
                            },
 "members_with_perm":

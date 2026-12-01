@@ -72,6 +72,7 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.name !== undefined && { name: b.name }),
   ...(b.fee !== undefined && { fee_cents: b.fee }),
   ...(b.interval !== undefined && { interval: b.interval }),
+  ...(b.interval === "none" && { fee_cents: 0 }), // no recurring fee: only entry_fee is charged
   ...(b.entry_fee !== undefined && { entry_fee_cents: b.entry_fee }),
   ...(b.notice_months !== undefined && { notice_months: b.notice_months }),
   ...(b.visit_limit !== undefined && { visit_limit: b.visit_limit }),

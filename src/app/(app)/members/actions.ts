@@ -230,7 +230,7 @@ export async function saveType(fd: FormData) {
   const row = {
     visit_event_types: rule.types,
     name,
-    fee_cents: cents(fd, "fee"),
+    fee_cents: interval === "none" ? 0 : cents(fd, "fee"), // "kein Beitrag": only the entry fee is charged
     entry_fee_cents: cents(fd, "entry_fee"),
     interval,
     notice_months: Math.min(24, Math.max(0, Math.floor(Number(fd.get("notice_months")) || 0))),

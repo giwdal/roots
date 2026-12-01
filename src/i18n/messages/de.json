@@ -3532,7 +3532,7 @@
     "consentTag": "Tag, wenn angehakt (optional)",
     "consentTagPlaceholder": "z. B. Newsletter",
     "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung.",
-    "linksHint": "Links: [Satzung](https://…) oder einfach die Adresse."
+    "linksHint": "Links: [Satzung](/wiki/…) für eine Seite eurer Website, [Text](https://…) oder einfach die Adresse."
   },
   "export": {
     "button": "Exportieren",

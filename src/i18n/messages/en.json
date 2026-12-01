@@ -3532,7 +3532,7 @@
     "consentTag": "Tag when ticked (optional)",
     "consentTagPlaceholder": "e.g. Newsletter",
     "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter.",
-    "linksHint": "Links: [Statutes](https://…) or just the address."
+    "linksHint": "Links: [Statutes](/wiki/…) for a page of your site, [Text](https://…) or just the address."
   },
   "export": {
     "button": "Export",

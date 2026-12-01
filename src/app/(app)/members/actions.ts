@@ -238,6 +238,7 @@ export async function saveType(fd: FormData) {
     prorate: PRORATE_BY.includes(fd.get("prorate") as ProrateBy),
     prorate_by: PRORATE_BY.find((x) => x === fd.get("prorate")) ?? "months",
     fee_is_minimum: fd.get("fee_is_minimum") === "on",
+    door_tag: String(fd.get("door_tag") ?? "").trim().slice(0, 50) || null, // empty = no activation at the door
     visit_limit: (() => {
       const n = Math.floor(Number(fd.get("visit_limit")))
       return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit

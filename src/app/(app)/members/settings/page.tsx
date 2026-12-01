@@ -33,13 +33,15 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
   const t = await getT()
   const sp = await searchParams
   const now = today()
-  const [{ data: settings }, { data: range }, { data: types }, { data: active }, { data: eventTypes }] = await Promise.all([
+  const [{ data: settings }, { data: range }, { data: types }, { data: active }, { data: eventTypes }, { data: tagRows }] = await Promise.all([
     ctx.supabase.from("member_settings").select("*").eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("number_ranges").select("format, next_number, yearly_reset").eq("org_id", ctx.org.id).eq("kind", "member").maybeSingle(),
     ctx.supabase.from("membership_types").select("*").eq("org_id", ctx.org.id).order("name"),
     ctx.supabase.from("memberships").select("type_id").eq("org_id", ctx.org.id).is("deleted_at", null).lte("starts_on", now).or(`ends_on.is.null,ends_on.gte.${now}`),
     ctx.supabase.from("event_types").select("id, name, active").eq("org_id", ctx.org.id).order("name"),
+    ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
   ])
+  const tags = (tagRows ?? []) as unknown as string[]
   const counts = new Map<string, number>()
   for (const m of active ?? []) counts.set(m.type_id, (counts.get(m.type_id) ?? 0) + 1)
   const edit = (types ?? []).find((x) => x.id === param(sp, "edit"))
@@ -67,6 +69,7 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
                   x.visit_limit && x.visit_event_types
                     ? t("membership.countRuleShort", { types: t.list(x.visit_event_types.map((id) => eventTypes?.find((e) => e.id === id)?.name ?? "?")) })
                     : null,
+                  x.door_tag ? t("membership.doorTagShort", { tag: x.door_tag }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -136,14 +139,14 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
               <input type="hidden" name="id" value={edit.id} />
             </form>
           )}
-          <TypeForm t={t} type={edit} eventTypes={eventTypes ?? []} />
+          <TypeForm t={t} type={edit} eventTypes={eventTypes ?? []} tags={tags} />
         </UrlSheet>
       )}
     </Page>
   )
 }
 
-function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_types">; eventTypes: { id: string; name: string; active: boolean }[] }) {
+function TypeForm({ t, type, eventTypes, tags }: { t: T; type?: Tables<"membership_types">; eventTypes: { id: string; name: string; active: boolean }[]; tags: string[] }) {
   const counted = type?.visit_event_types ?? []
   // Inactive types only show while this membership type still counts them.
   const offered = eventTypes.filter((e) => e.active || counted.includes(e.id))
@@ -187,6 +190,13 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
           <p className="text-xs text-muted-foreground">{t("membership.countRuleHint")}</p>
         </fieldset>
       )}
+      <div className="grid content-start gap-2">
+        <Label htmlFor={`t-door-${id}`}>{t("membership.doorTag")}</Label>
+        {/* The current tag stays selectable even when no contact carries it right now. */}
+        <Choice id={`t-door-${id}`} name="door_tag" dropdown label={t("membership.doorTag")} emptyLabel={t("membership.doorTagNone")} defaultValue={type?.door_tag ?? ""}
+          options={[...new Set([...(type?.door_tag ? [type.door_tag] : []), ...tags])].sort((a, b) => a.localeCompare(b)).map((x) => ({ value: x, label: x }))} />
+        <p className="text-xs text-muted-foreground">{t("membership.doorTagHint")}</p>
+      </div>
       <div className="grid gap-2">
         <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
         <Choice id={`t-prorate-${id}`} name="prorate" label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />

@@ -2577,6 +2577,16 @@
     "linksHint": "Nur vollständige Links (https://…) werden gespeichert, höchstens 10."
   },
   "door": {
+    "activate": {
+      "action": "Aktivieren: {type} · {price}",
+      "free": "kostenlos",
+      "used": "{type} schon genutzt",
+      "notAllowed": "Diese Person kann hier nicht aktiviert werden.",
+      "pick": "Mitgliedsart",
+      "pay": "Kassieren",
+      "done": "Aktiviert und eingelassen: {name}",
+      "failedUsed": "Bezahlt, aber keine Mitgliedschaft angelegt ({type} schon genutzt oder schon Mitglied). Bitte Geld zurückgeben."
+    },
     "tabs": "Einlass-Ansichten",
     "tab": {
       "all": "Alle",
@@ -3137,7 +3147,7 @@
     "allMembers": "Alle aktiven Mitglieder",
     "addLevy": "Umlage anlegen",
     "levyInvalid": "Text, Betrag und Fälligkeit sind nötig.",
-    "sepaHint": "Bündelt alle offenen, fälligen Beiträge von Mitgliedern mit Mandat in eine Datei für dein Online-Banking.",
+    "sepaHint": "Bündelt alle offenen, fälligen Beiträge von Mitgliedern mit Mandat in eine Datei für dein Online-Banking. Pausierte, beendete und gelöschte Mitgliedschaften bleiben draußen.",
     "collectionOn": "Einzug am",
     "createRun": "Lastschriftdatei erstellen",
     "collectionDateInvalid": "Das Einzugsdatum muss in der Zukunft liegen.",

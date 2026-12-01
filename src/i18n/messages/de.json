@@ -3170,7 +3170,7 @@
     "numberStart": "Startnummer",
     "numberFormatHelp": "{N} = Nummer (NNNN = mit Nullen auf 4 Stellen), {YYYY} = Eintrittsjahr. Gilt für neue Mitglieder.",
     "numberFormatInvalid": "Das Format braucht {N}, z. B. M-{NNNN}.",
-    "prorate": "Anteilig beim Eintritt",
+    "prorate": "Anteiliger Beitrag",
     "remind": "Erinnern",
     "remindAll": "Erinnerung an alle Überfälligen",
     "reminded": {

@@ -189,7 +189,7 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
       )}
       <div className="grid gap-2">
         <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
-        <Choice id={`t-prorate-${id}`} name="prorate" label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
+        <Choice id={`t-prorate-${id}`} name="prorate" dropdown label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
         <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
       </div>
       <div className="grid gap-2.5">

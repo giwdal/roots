@@ -33,10 +33,17 @@ const TicketType = z.object({
   active: z.boolean().describe("false = sales paused (sold tickets stay valid)"),
   hidden: z.boolean().describe("Only offered with a code that unlocks it"),
   members_only: z.boolean().describe("Only sold in the member area, to people with an active membership; never in the public shop"),
+  member_types: z.array(uuid).nullable().describe("Members-only: limited to these membership types (null = every active member)"),
   remaining: z.number().int().nullable().describe("Left to sell (null = unlimited; 0 when paused)"),
   tiers: z.array(Tier).describe("Price tiers (Early Bird → Regular …)"),
 })
-const TYPE_COLS = `id, event_id, name, description, price, currency, quota, sales_start, sales_end, active, hidden, members_only, tiers:ticket_tiers(${TIER_COLS})`
+const TYPE_COLS = `id, event_id, name, description, price, currency, quota, sales_start, sales_end, active, hidden, members_only, member_types, tiers:ticket_tiers(${TIER_COLS})`
+// Membership types a members-only ticket type is limited to must be this org's.
+async function ownMemberTypes(db: Db, orgId: string, ids: string[] | null | undefined) {
+  if (!ids?.length) return
+  const { data } = await db.from("membership_types").select("id").eq("org_id", orgId).in("id", ids)
+  if ((data?.length ?? 0) !== new Set(ids).size) throw new ApiError(422, "invalid_reference", "member_types: unknown membership type.")
+}
 const TypeFields = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(1000).nullable(),
@@ -46,6 +53,7 @@ const TypeFields = z.object({
   sales_end: dt.nullable(),
   hidden: z.boolean(),
   members_only: z.boolean().describe("Only sold in the member area (active members)"),
+  member_types: z.array(uuid).min(1).max(50).nullable().describe("Members-only: only for these membership types (GET /membership-types); null = every active member"),
   active: z.boolean().describe("false pauses sales"),
 })
 const TierFields = z.object({
@@ -184,6 +192,7 @@ export const endpoints: Endpoint[] = [
     status: 201,
     async handler({ db, orgId, params, body }) {
       await eventOf(db, orgId, params.id)
+      await ownMemberTypes(db, orgId, body.member_types)
       const row = clean(body)
       const err = checkTicketType({ name: row.name ?? "", quota: row.quota ?? null, sales_start: row.sales_start ?? null, sales_end: row.sales_end ?? null })
       if (err) throw invalid(err)
@@ -208,6 +217,7 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { data: old } = await db.from("ticket_types").select("name, quota, sales_start, sales_end").eq("id", params.id).eq("org_id", orgId).maybeSingle()
       if (!old) throw notFound()
+      await ownMemberTypes(db, orgId, body.member_types)
       const row = clean(body)
       const err = checkTicketType({ ...old, ...row, name: row.name ?? (row.name === null ? "" : old.name) })
       if (err) throw invalid(err)

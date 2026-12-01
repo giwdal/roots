@@ -2353,14 +2353,14 @@ isOneToOne: false
                   ]
                 },"ticket_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": string | null,"event_id": string,"for_members": boolean,"guest_list_id": string | null,"hidden": boolean,"id": string,"member_types": (string)[] | null,"members_only": boolean,"name": string,"org_id": string,"position": number,"price": number,"quota": number | null,"sales_end": string | null,"sales_start": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id": string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"member_types"?: (string)[] | null,"members_only"?: boolean,"name": string,"org_id": string,"position"?: number,"price": number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: string | null,"event_id"?: string,"for_members"?: boolean,"guest_list_id"?: string | null,"hidden"?: boolean,"id"?: string,"member_types"?: (string)[] | null,"members_only"?: boolean,"name"?: string,"org_id"?: string,"position"?: number,"price"?: number,"quota"?: number | null,"sales_end"?: string | null,"sales_start"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

@@ -67,7 +67,10 @@ export async function saveTicketType(fd: FormData) {
   if (price === null) back(retry, { error: t("tickets.invalidPrice") })
   const tiers = fd.has("tiers_present") ? readTiers(fd) : null
   if (tiers && "error" in tiers) back(retry, { error: t.dynamic(tiers.error!) })
-  const row = { ...r.row!, price, ...(fd.has("active_field") && { active: fd.get("active") === "1" }) }
+  // Members-only: optionally only for some of the org's membership types (none ticked = every member).
+  const picked = r.row!.members_only ? fd.getAll("member_types").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)) : []
+  const { data: own } = picked.length ? await ctx.supabase.from("membership_types").select("id").eq("org_id", ctx.org.id).in("id", picked) : { data: [] }
+  const row = { ...r.row!, price, member_types: own?.length ? own.map((x) => x.id) : null, ...(fd.has("active_field") && { active: fd.get("active") === "1" }) }
   const res = id
     ? await ctx.supabase.from("ticket_types").update(row).eq("id", id).eq("event_id", eventId).select("id").single()
     : await ctx.supabase.from("ticket_types").insert({ ...row, org_id: ctx.org.id, event_id: eventId }).select("id").single()

@@ -6,39 +6,42 @@ import { Input } from "@/components/ui/input"
 import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sitePath } from "@/lib/url"
-import { ticketOffer } from "@/tickets/server"
+import { memberMayBuy, ticketOffer } from "@/tickets/server"
 import type { SectionProps } from "../sections"
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 
-/** An active membership today: who may buy members-only tickets here. */
-export async function isActiveMember(orgId: string, contactId: string) {
+/** The types of the person's memberships active today: who may buy members-only tickets here, and which. */
+export async function activeMemberTypes(orgId: string, contactId: string) {
   const d = today()
-  const { count } = await createAdminClient()
+  const { data } = await createAdminClient()
     .from("memberships")
-    .select("id", { count: "exact", head: true })
+    .select("type_id")
     .eq("org_id", orgId)
     .eq("contact_id", contactId)
     .is("deleted_at", null)
     .lte("starts_on", d)
     .or(`ends_on.is.null,ends_on.gte.${d}`)
-  return (count ?? 0) > 0
+  return [...new Set((data ?? []).map((m) => m.type_id))]
 }
+export const isActiveMember = async (orgId: string, contactId: string) => (await activeMemberTypes(orgId, contactId)).length > 0
 
-// Upcoming published events with members-only ticket types on sale, with today's offer for members.
-async function memberOffers(orgId: string) {
+// Upcoming published events with members-only ticket types this person may buy (their membership types), with today's offer.
+async function memberOffers(orgId: string, mine: string[]) {
   const { data } = await createAdminClient()
     .from("ticket_types")
-    .select("event_id, events!inner(id, title, starts_at, venue_name, max_tickets_per_order, status, deleted_at)")
+    .select("id, member_types, event_id, events!inner(id, title, starts_at, venue_name, max_tickets_per_order, status, deleted_at)")
     .eq("org_id", orgId)
     .eq("members_only", true)
     .eq("active", true)
     .eq("events.status", "published")
     .is("events.deleted_at", null)
     .gte("events.starts_at", new Date().toISOString())
-  const events = [...new Map((data ?? []).map((x) => [x.event_id, x.events])).values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 20)
+  const allowed = (data ?? []).filter((x) => memberMayBuy(x.member_types, mine))
+  const ids = new Set(allowed.map((x) => x.id))
+  const events = [...new Map(allowed.map((x) => [x.event_id, x.events])).values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 20)
   const offers = await Promise.all(events.map((e) => ticketOffer(e.id, null, null, true)))
-  return events.map((e, i) => ({ ...e, types: offers[i].filter((o) => o.members_only && o.remaining !== 0) })).filter((e) => e.types.length)
+  return events.map((e, i) => ({ ...e, types: offers[i].filter((o) => o.members_only && ids.has(o.type_id) && o.remaining !== 0) })).filter((e) => e.types.length)
 }
 
 const PAID = ["paid", "partially_refunded"]
@@ -67,7 +70,7 @@ export async function hasTickets(orgId: string, contactId: string) {
 export async function TicketsSection({ orgId, site, contact, tab }: SectionProps) {
   if (tab !== "tickets" || !contact.email) return null
   const t = await getT()
-  const [{ data }, forMembers] = await Promise.all([orders(orgId, contact.email), isActiveMember(orgId, contact.id).then((yes) => (yes ? memberOffers(orgId) : []))])
+  const [{ data }, forMembers] = await Promise.all([orders(orgId, contact.email), activeMemberTypes(orgId, contact.id).then((mine) => (mine.length ? memberOffers(orgId, mine) : []))])
   const now = new Date().getTime()
   const list = (data ?? [])
     .map((o) => {

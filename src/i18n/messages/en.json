@@ -2028,7 +2028,9 @@
     "typeDeleted": "Ticket type deleted.",
     "codeCreated": "Code created.",
     "codeDeleted": "Code deleted.",
-    "settingsSaved": "Ticket settings saved."
+    "settingsSaved": "Ticket settings saved.",
+    "memberTypes": "Only for these membership types",
+    "memberTypesHint": "Nothing ticked = everyone with an active membership."
   },
   "shop": {
     "inclVat": "incl. {rate} % VAT",

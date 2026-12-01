@@ -10,7 +10,7 @@ import { sendLoginLink } from "@/portal/login"
 import { getPortalContact, signIn, signOut } from "@/portal/session"
 import { getSite } from "../data"
 import { ibanValid } from "@/lib/inputs"
-import { isActiveMember } from "@/portal/sections/tickets"
+import { activeMemberTypes } from "@/portal/sections/tickets"
 import { buyTickets } from "@/tickets/server"
 
 const str = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null
@@ -125,7 +125,8 @@ export async function buyAsMember(fd: FormData) {
   const s = await site(fd)
   const me = await getPortalContact(s.org.id)
   if (!me) back(s.here, { error: t("portal.signInFirst") })
-  if (!me.contact.email || !(await isActiveMember(s.org.id, me.contact.id))) back(s.here, { error: t("portal.tickets.membersOnly") })
+  const memberTypes = me.contact.email ? await activeMemberTypes(s.org.id, me.contact.id) : []
+  if (!me.contact.email || !memberTypes.length) back(s.here, { error: t("portal.tickets.membersOnly") })
   const eventId = String(fd.get("event") ?? "")
   const typeId = String(fd.get("type") ?? "")
   const { data: ev } = await createAdminClient().from("events").select("id, max_tickets_per_order").eq("id", eventId).eq("org_id", s.org.id).eq("status", "published").is("deleted_at", null).maybeSingle()
@@ -141,7 +142,7 @@ export async function buyAsMember(fd: FormData) {
       email: me.contact.email,
       name,
       code: null,
-      member: true,
+      memberTypes,
       items: Array.from({ length: n }, (_, i) => ({ typeId, holderName: i === 0 ? name : null })),
       successUrl: (order, token) => siteUrl(s.slug, `/t/${order}?k=${token}&paid=1`, s.org.site_domain),
       cancelUrl: siteUrl(s.slug, "/portal?tab=tickets", s.org.site_domain),

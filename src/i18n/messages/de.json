@@ -2028,7 +2028,9 @@
     "typeDeleted": "Ticketart gelöscht.",
     "codeCreated": "Code angelegt.",
     "codeDeleted": "Code gelöscht.",
-    "settingsSaved": "Ticket-Einstellungen gespeichert."
+    "settingsSaved": "Ticket-Einstellungen gespeichert.",
+    "memberTypes": "Nur für diese Mitgliedsarten",
+    "memberTypesHint": "Nichts angehakt = alle mit aktiver Mitgliedschaft."
   },
   "shop": {
     "inclVat": "inkl. {rate} % MwSt.",

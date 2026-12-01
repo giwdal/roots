@@ -62,7 +62,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
     .range(...pageRange(page))
   list = status ? list.eq("status", status) : list.neq("status", "reserved")
   if (q) list = list.or(`code.ilike.%${q}%,holder_name.ilike.%${q}%`)
-  const [{ data: ev }, { data: types }, { data: tickets }, { data: avail }, { data: counts }, { data: tiers }, { data: codes }] = await Promise.all([
+  const [{ data: ev }, { data: types }, { data: tickets }, { data: avail }, { data: counts }, { data: tiers }, { data: codes }, { data: memberTypes }] = await Promise.all([
     ctx.supabase.from("events").select("id, title, slug, status, starts_at, ticket_names, max_tickets_per_order, show_code_field, waitlist").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("ticket_types").select("*").eq("event_id", eventId).order("position").order("price"),
     list,
@@ -70,6 +70,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
     ctx.supabase.from("tickets").select("type_id, tier_id, code_id, status").eq("event_id", eventId).in("status", ["valid", "used"]),
     ctx.supabase.from("ticket_tiers").select("*, ticket_types!inner(event_id)").eq("ticket_types.event_id", eventId).order("position").order("created_at"),
     ctx.supabase.from("ticket_codes").select("*").eq("event_id", eventId).order("created_at"),
+    ctx.modules.has("members") ? ctx.supabase.from("membership_types").select("id, name, active").eq("org_id", ctx.org.id).order("name") : Promise.resolve({ data: [] }),
   ])
   if (!ev) notFound()
   // Shop types vs. the automatic ones (guest lists, members): counted apart; guest lists sit on top of the capacity.
@@ -129,7 +130,11 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
                         {ty.name}
                         {!ty.active && <Badge variant="secondary">{t("tickets.inactive")}</Badge>}
                         {ty.hidden && <Badge variant="outline">{t("tickets.hiddenBadge")}</Badge>}
-                        {ty.members_only && <Badge variant="outline">{t("tickets.membersOnlyBadge")}</Badge>}
+                        {ty.members_only && (
+                          <Badge variant="outline">
+                            {ty.member_types?.length ? `${t("tickets.membersOnlyBadge")}: ${ty.member_types.map((id) => memberTypes?.find((x) => x.id === id)?.name ?? "?").join(", ")}` : t("tickets.membersOnlyBadge")}
+                          </Badge>
+                        )}
                       </span>
                       {typeTiers(ty.id).length > 0 && <span className="text-xs text-muted-foreground">{typeTiers(ty.id).map((r) => r.name).join(" → ")}</span>}
                     </span>
@@ -257,7 +262,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
           }
         >
           <Notice error={param(sp, "error")} />
-          <TypeForm t={t} eventId={ev.id} ty={editing} tiers={editing ? typeTiers(editing.id).map((r) => ({ id: r.id, name: r.name, price: priceInput(r.price), quota: r.quota ? String(r.quota) : "", sales_end: r.sales_end ? toLocalInput(r.sales_end) : "", sold: used("tier_id", r.id) })) : []} />
+          <TypeForm t={t} eventId={ev.id} memberTypes={memberTypes ?? []} ty={editing} tiers={editing ? typeTiers(editing.id).map((r) => ({ id: r.id, name: r.name, price: priceInput(r.price), quota: r.quota ? String(r.quota) : "", sales_end: r.sales_end ? toLocalInput(r.sales_end) : "", sold: used("tier_id", r.id) })) : []} />
           {editing && (
             <form id="delete-type" action={deleteTicketType} hidden>
               <input type="hidden" name="event" value={ev.id} />
@@ -386,7 +391,7 @@ function CodeForm({ t, eventId, c, types }: { t: T; eventId: string; c?: Code; t
   )
 }
 
-function TypeForm({ t, eventId, ty, tiers }: { t: T; eventId: string; ty?: TicketType; tiers: React.ComponentProps<typeof TierRows>["initial"] }) {
+function TypeForm({ t, eventId, ty, tiers, memberTypes }: { t: T; eventId: string; ty?: TicketType; tiers: React.ComponentProps<typeof TierRows>["initial"]; memberTypes: { id: string; name: string; active: boolean }[] }) {
   return (
     <form action={saveTicketType} className="grid gap-4">
       <input type="hidden" name="event" value={eventId} />
@@ -450,6 +455,20 @@ function TypeForm({ t, eventId, ty, tiers }: { t: T; eventId: string; ty?: Ticke
             </label>
             <InfoTip label={t("tickets.membersOnlyLabel")}>{t("tickets.membersOnlyHint")}</InfoTip>
           </div>
+          {memberTypes.length > 0 && (
+            <fieldset className="grid gap-1 pl-6">
+              <legend className="text-sm text-muted-foreground">{t("tickets.memberTypes")}</legend>
+              {memberTypes
+                .filter((x) => x.active || ty?.member_types?.includes(x.id))
+                .map((x) => (
+                  <label key={x.id} className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                    <input type="checkbox" name="member_types" value={x.id} defaultChecked={!!ty?.member_types?.includes(x.id)} className="size-4 accent-primary" />
+                    {x.name}
+                  </label>
+                ))}
+              <p className="text-xs text-muted-foreground">{t("tickets.memberTypesHint")}</p>
+            </fieldset>
+          )}
           <div className="grid gap-2">
             <h3 className="text-sm font-medium">
               <TitleTip tip={t("tickets.tiersHint")}>{t("tickets.tiers")}</TitleTip>

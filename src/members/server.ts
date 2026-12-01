@@ -11,7 +11,7 @@ import { sendOrgEmail } from "@/lib/org-email"
 import type { Database } from "@/lib/supabase/types"
 import { siteUrl } from "@/lib/url"
 import type { CustomValues } from "@/lib/custom-fields"
-import { billable, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
+import { billable, collectible, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
 import { IMPORT_FIELDS, readMember, type MemberRow } from "./fields"
 import { pain008 } from "./sepa"
 import { bicValid, ibanValid } from "@/lib/inputs"
@@ -269,9 +269,9 @@ export async function createSepaRun(db: Db, orgId: string, collectionOn: string 
   if (!collectionOn || collectionOn <= today()) return fail("membership.collectionDateInvalid")
   const { data: settings } = await db.from("member_settings").select("creditor_name, creditor_id, iban").eq("org_id", orgId).maybeSingle()
   if (!settings?.creditor_id || !settings.iban || !settings.creditor_name) return fail("membership.creditorMissing")
-  const { data: dues } = await db
+  const { data: found } = await db
     .from("member_dues")
-    .select("id, amount_cents, memberships!inner(iban, mandate_signed_on)")
+    .select("id, amount_cents, memberships!inner(iban, mandate_signed_on, ends_on, paused_from, paused_until, deleted_at)")
     .eq("org_id", orgId)
     .eq("status", "open")
     .is("run_id", null)
@@ -280,6 +280,7 @@ export async function createSepaRun(db: Db, orgId: string, collectionOn: string 
     .not("memberships.mandate_signed_on", "is", null)
     .or("payment_method.is.null,payment_method.eq.sepa", { referencedTable: "memberships" })
     .limit(5000)
+  const dues = found?.filter((d) => collectible(d.memberships, collectionOn))
   if (!dues?.length) return fail("membership.nothingToCollect")
   const { data: run, error } = await db
     .from("sepa_runs")

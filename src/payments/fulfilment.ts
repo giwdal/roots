@@ -16,6 +16,11 @@ async function activate(o: PaidOrder) {
   const { error } = await createAdminClient().rpc("activate_membership", { p_order: o.id })
   if (error) throw error
 }
+// Money back for an activation: the membership ends today, its dues are cancelled (not reopened: no reminders).
+async function refundActivation(o: PaidOrder) {
+  const { error } = await createAdminClient().rpc("refund_activation", { p_order: o.id })
+  if (error) throw error
+}
 async function duesRefunded(o: PaidOrder) {
   const ids = dueIds(o)
   if (ids.length) await createAdminClient().from("member_dues").update({ status: "open", paid_on: null }).eq("org_id", o.org_id).eq("status", "paid").in("id", ids)
@@ -38,5 +43,5 @@ export const fulfilment: Record<string, Handlers> = {
   test: {}, // test payments from /payments: nothing to deliver
   tickets: { onPaid: (o) => issueTickets(o), onRefunded: (o) => voidTickets(o) },
   shop: { onPaid: (o) => shopPaid(o), onRefunded: (o) => shopRefunded(o) },
-  members: { onPaid: (o) => (isActivation(o) ? activate(o) : duesPaid(o)), onRefunded: (o) => duesRefunded(o) },
+  members: { onPaid: (o) => (isActivation(o) ? activate(o) : duesPaid(o)), onRefunded: (o) => (isActivation(o) ? refundActivation(o) : duesRefunded(o)) },
 }

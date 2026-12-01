@@ -59,3 +59,9 @@ export async function memberDoorList(db: SupabaseClient<Database>, eventId: stri
   if (error) throw error
   return (data ?? []) as unknown as MemberAtDoor[]
 }
+
+/** A paid door activation order (metadata of pay_orders) that created no membership: why ("used", "overlap", "invalid"). */
+export function activationFailed(meta: unknown): string | null {
+  const m = meta as { activate?: unknown; activate_failed?: unknown } | null
+  return m?.activate && typeof m.activate_failed === "string" ? m.activate_failed : null
+}

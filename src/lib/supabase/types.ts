@@ -2981,6 +2981,9 @@ isOneToOne: false
               "action": string,"actor_id": string,"at": string,"new": Json,"old": Json,"via": string
             }[]
                            },
+"refund_activation":
+{ Args: { "p_order": string }; Returns: undefined
+                           },
 "renew_rentals":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

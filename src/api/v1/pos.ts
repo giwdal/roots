@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { cancelDoorSale, doorOffer, doorSaleStatus, doorSummary, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines } from "@/tickets/door-fields"
-import { startActivation } from "@/members/door-activate"
+import { activationResult, startActivation } from "@/members/door-activate"
 import { ApiError, endpoint, notFound, uuid, type Endpoint } from "../core"
 import { eventOf } from "./events"
 
@@ -88,7 +88,7 @@ export const endpoints: Endpoint[] = [
     tag: "POS",
     summary: "Activate a tagged contact into a membership type at the door",
     description:
-      "For a contact carrying the type's `door_tag` (see GET /membership-types) with no running or future membership: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the tag removed). Once per person and type: 409 `door.activate.used` if they had a membership of this type. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in. Money: moves real payments.",
+      "For a contact carrying the type's `door_tag` (see GET /membership-types) with no running or future membership: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the tag removed). Once per person and type: 409 `door.activate.used` if they had a membership of this type. A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
     body: z.object({ event_id: uuid, type_id: uuid, method: Method }).strict(),
     response: Pay,
     status: 201,
@@ -107,9 +107,11 @@ export const endpoints: Endpoint[] = [
       }
       try {
         const r = await payAtDoor(orgId, orderId, body.method)
+        if (r.status === "paid" && (await activationResult(orgId, orderId)))
+          throw new ApiError(409, "door.activate.used", `Paid, but no membership was created (already used or already a member). Refund order ${orderId}.`)
         return { order_id: orderId, status: r.status, pay_url: r.status === "pending" ? (r.url ?? null) : null }
       } catch (e) {
-        throw fail(e)
+        throw e instanceof ApiError ? e : fail(e)
       }
     },
   }),

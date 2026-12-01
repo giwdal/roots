@@ -15,7 +15,7 @@ type Phase = { kind: "choose" } | { kind: "waiting"; orderId: string; qr?: strin
 
 const ICONS = { cash: BanknoteIcon, qr: QrCodeIcon, terminal: CreditCardIcon }
 
-// Door → Mitglieder: a contact with a membership type's door tag pays (cash, QR, terminal) and is then let in as a
+// Door → Kontakte: a contact without a running membership picks a type, pays (cash, QR, terminal) and is then let in as a
 // member of that type. The membership is created by the payment (src/members/door-activate.ts), the check-in here.
 export function DoorActivate({ eventId, contactId, name, options, methods, provider }: { eventId: string; contactId: string; name: string; options: Option[]; methods: DoorMethod[]; provider: string | null }) {
   const t = useT()
@@ -32,7 +32,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   // Paid: the membership exists now → let in. If this payment created none (the person got it another way meanwhile),
   // say so: the money has to go back.
   const letIn = async (orderId: string) => {
-    if (await doorActivationFailed(orderId)) return setPhase({ kind: "failed", error: t("door.activate.failedUsed", { type: type.name }) })
+    if (await doorActivationFailed(orderId)) return setPhase({ kind: "failed", error: t("door.activate.failedUsed") })
     const m = await admitMember(eventId, contactId)
     if (m.result === "ok" || m.result === "already") {
       setPhase({ kind: "done", name })
@@ -41,7 +41,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       const sp = new URLSearchParams(window.location.search)
       sp.set("ok", t("door.activate.done", { name }))
       router.replace(`?${sp}`, { scroll: false })
-    } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed", { type: type.name }) })
+    } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed") })
   }
   const handle = async (r: DoorPay) => {
     if (r.error) return r.orderId ? setPhase({ kind: "failed", orderId: r.orderId, error: r.error }) : setError(r.error)

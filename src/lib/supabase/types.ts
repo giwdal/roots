@@ -2922,7 +2922,7 @@ isOneToOne: false
                            },
 "member_door_search":
 { Args: { "p_event": string,"p_q": string }; Returns: {
-              "contact_id": string,"door_types": (string)[],"door_used": (string)[],"member_no": string,"name": string
+              "active_type": string,"contact_id": string,"member_no": string,"name": string,"tags": (string)[]
             }[]
                            },
 "members_with_perm":

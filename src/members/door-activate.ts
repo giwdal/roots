@@ -1,5 +1,6 @@
-// Door activation (#54): a contact carrying a membership type's door_tag pays at the door and becomes a member of that
-// type. This only creates the door order; the membership is created once it is paid (fulfilment → activate_membership()).
+// Door activation (#54): any contact without a running membership pays at the door and becomes a member of any active
+// type (the card shows their history, the box office decides). This only creates the door order; the membership is
+// created once it is paid (fulfilment → activate_membership(), which also removes the type's door_tag).
 // Server side (service role; callers check tickets.scan + the members module). Shared by the door screen and the API.
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -11,18 +12,16 @@ import { createOrder } from "@/payments/server"
 
 const db = () => createAdminClient()
 
-/** Creates the door order for an activation; throws message keys (door.activate.notAllowed / door.activate.used). */
+/** Creates the door order for an activation; throws message keys (door.activate.notAllowed). */
 export async function startActivation(a: { orgId: string; eventId: string; contactId: string; typeId: string; soldBy: string | null }): Promise<string> {
   const day = today()
   const [{ data: contact }, { data: type }, { data: memberships }] = await Promise.all([
-    db().from("contacts").select("id, first_name, last_name, email, tags").eq("id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null).maybeSingle(),
-    db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents, active, door_tag").eq("id", a.typeId).eq("org_id", a.orgId).maybeSingle(),
+    db().from("contacts").select("id, first_name, last_name, email").eq("id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null).maybeSingle(),
+    db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents, active").eq("id", a.typeId).eq("org_id", a.orgId).maybeSingle(),
     db().from("memberships").select("type_id, ends_on").eq("contact_id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null),
   ])
-  // Same rules as door_types in member_door_search(): tagged, active type, no running or future membership.
-  if (!contact || !type?.active || !type.door_tag || !contact.tags.includes(type.door_tag)) throw new Error("door.activate.notAllowed")
-  if (memberships?.some((m) => m.type_id === type.id)) throw new Error("door.activate.used")
-  if (memberships?.some((m) => !m.ends_on || m.ends_on >= day)) throw new Error("door.activate.notAllowed")
+  // Same rule as activate_membership(): an active type, no running or future membership.
+  if (!contact || !type?.active || memberships?.some((m) => !m.ends_on || m.ends_on >= day)) throw new Error("door.activate.notAllowed")
 
   // An earlier try for this person (QR left open, page reloaded, second device, API retry) is stopped first, so they
   // can't pay twice for one membership.
@@ -49,7 +48,7 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
 
 /** The org's membership types the door can activate into, with what an activation costs today (entry + first fee). */
 export async function doorActivationTypes(orgId: string) {
-  const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).not("door_tag", "is", null)
+  const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).order("name")
   const day = today()
   return (data ?? []).map((x) => ({ id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0) }))
 }
@@ -58,4 +57,27 @@ export async function doorActivationTypes(orgId: string) {
 export async function activationResult(orgId: string, orderId: string) {
   const { data } = await db().from("pay_orders").select("metadata").eq("id", orderId).eq("org_id", orgId).maybeSingle()
   return activationFailed(data?.metadata)
+}
+
+export type DoorHistoryItem = { kind: "membership" | "ticket" | "order"; date: string; label: string; detail?: string | null }
+
+/**
+ * A short version of the contact for the door card: email, phone, tags and what happened with them (memberships,
+ * tickets, shop orders), newest first. Service role; callers check tickets.scan. Never bank details or notes.
+ */
+export async function doorHistory(orgId: string, contactId: string) {
+  // ponytail: newest 10 per kind; a "show more" when the box office needs it
+  const [{ data: c }, { data: ms }, { data: ts }, { data: os }] = await Promise.all([
+    db().from("contacts").select("email, phone, tags, created_at").eq("id", contactId).eq("org_id", orgId).is("deleted_at", null).maybeSingle(),
+    db().from("memberships").select("starts_on, ends_on, member_no, types:membership_types(name)").eq("contact_id", contactId).eq("org_id", orgId).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10),
+    db().from("tickets").select("status, checked_in_at, created_at, events(title, starts_at), ticket_types(name)").eq("contact_id", contactId).eq("org_id", orgId).order("created_at", { ascending: false }).limit(10),
+    db().from("shop_orders").select("number, status, placed_at, created_at, pay_orders(amount_total)").eq("contact_id", contactId).eq("org_id", orgId).not("placed_at", "is", null).order("created_at", { ascending: false }).limit(10),
+  ])
+  if (!c) return null
+  const items: DoorHistoryItem[] = [
+    ...(ms ?? []).map((m) => ({ kind: "membership" as const, date: m.starts_on, label: m.types?.name ?? "–", detail: m.ends_on })),
+    ...(ts ?? []).map((x) => ({ kind: "ticket" as const, date: x.events?.starts_at ?? x.created_at, label: x.events?.title ?? "–", detail: x.checked_in_at ? "in" : x.status })),
+    ...(os ?? []).map((o) => ({ kind: "order" as const, date: o.placed_at ?? o.created_at, label: `#${o.number}`, detail: o.status })),
+  ].sort((a, b) => b.date.localeCompare(a.date))
+  return { email: c.email, phone: c.phone, tags: c.tags, since: c.created_at, items: items.slice(0, 12) }
 }

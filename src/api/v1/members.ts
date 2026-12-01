@@ -28,7 +28,7 @@ function fail(f: Fail): never {
 }
 const Ok = z.object({ ok: z.literal(true) })
 
-const DOOR_TAG = "Contacts with this tag can be activated into this type at the door (POST /pos/members/{contact_id}/activate): once per person and type, after paying the entry fee + first fee. null = no activation at the door"
+const DOOR_TAG = "Tag removed from the contact once a membership of this type is paid at the door (POST /pos/members/{contact_id}/activate), e.g. Pre-Trial. null = none"
 const Interval = z.enum(["month", "quarter", "half_year", "year", "none"])
 const MembershipType = z.object({
   id: uuid,

@@ -26,7 +26,7 @@ import { Scanner } from "./scanner"
 import { CheckIcon, ScanLineIcon, ShoppingCartIcon, UndoIcon, UsersIcon, XCircleIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
-import { doorActivationTypes } from "@/members/door-activate"
+import { doorActivationTypes, doorHistory } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
@@ -448,7 +448,7 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
     ...(members ?? []).map((m) => ({
       name: m.name ?? "",
       node: (
-        <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={(m.door_types.length ? [t("door.kind.activatable")] : [t("door.kind.member"), m.member_no && t("membership.numberShort", { number: m.member_no })]).filter(Boolean).join(" · ")}>
+        <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={[m.active_type ?? t("door.kind.contact"), m.member_no && t("membership.numberShort", { number: m.member_no }), ...(m.tags ?? [])].filter(Boolean).join(" · ")}>
           <Button render={<Link href={`/scan?${new URLSearchParams({ event: eventId, tab: "members", look: "members", q: q ?? "", who: m.contact_id })}`} />} nativeButton={false} size="lg" variant="outline" className="h-11 px-6">
             {t("door.member.open")}
           </Button>
@@ -467,7 +467,9 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
   )
 }
 
-// Members by name (forgot the card): pick one → the same card as the scanner, with "Einlassen".
+// Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
+// "Einlassen", or without a running one "Mitgliedschaft hinzufügen" (any active type, paid here); below, a short version
+// of the contact and what happened with them, so the box office can decide (e.g. "had a trial already").
 async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; who?: string; sp: Record<string, string | string[] | undefined> }) {
   const ctx = await getContext()
   const t = await getT()
@@ -476,33 +478,67 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     q ? ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q }) : Promise.resolve({ data: [] }),
     valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
   ])
-  // A tagged contact the door may activate: pay + become a member here instead of the member card.
-  const row = valid ? found?.find((x) => x.contact_id === who) : undefined
-  const [types, offer] = row?.door_types.length ? await Promise.all([doorActivationTypes(ctx.org.id), doorOffer(ctx.org.id, eventId)]) : [[], null]
-  const options = types.filter((x) => row?.door_types.includes(x.id))
+  const person = member && member.result !== "invalid" ? member : null
+  const running = person?.state === "active" || person?.state === "upcoming"
+  const [history, types, offer] = person
+    ? await Promise.all([doorHistory(ctx.org.id, who!), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
+    : [null, [], null]
   return (
     <section className="grid gap-3">
       <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} />
-      {row && options.length > 0 && (
-        offer?.methods.length
-          ? <DoorActivate key={row.contact_id} eventId={eventId} contactId={row.contact_id} name={row.name ?? "–"} options={options} methods={offer.methods} provider={offer.provider} />
-          : <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
-      )}
-      {row && !options.length && row.door_used.length > 0 && (
-        <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.usedNote")}</p>
-      )}
-      {member && !options.length && (
-        <MemberCard t={t} m={member}>
-          <form action={memberDoorCheckIn}>
-            <input type="hidden" name="event" value={eventId} />
-            <input type="hidden" name="contact" value={who} />
-            <input type="hidden" name="q" value={q ?? ""} />
-            {member.result === "limit" && <input type="hidden" name="override" value="1" />}
-            <SubmitButton size="lg" variant={member.result === "limit" ? "destructive" : "default"}>
-              {member.result === "limit" ? t("door.member.override") : t("door.member.admit")}
-            </SubmitButton>
-          </form>
+      {person && (
+        <MemberCard t={t} m={person}>
+          {running && (
+            <form action={memberDoorCheckIn}>
+              <input type="hidden" name="event" value={eventId} />
+              <input type="hidden" name="contact" value={who} />
+              <input type="hidden" name="q" value={q ?? ""} />
+              {person.result === "limit" && <input type="hidden" name="override" value="1" />}
+              <SubmitButton size="lg" variant={person.result === "limit" ? "destructive" : "default"}>
+                {person.result === "limit" ? t("door.member.override") : t("door.member.admit")}
+              </SubmitButton>
+            </form>
+          )}
         </MemberCard>
+      )}
+      {person && !running && types.length > 0 &&
+        (offer?.methods.length ? (
+          <DoorActivate key={who} eventId={eventId} contactId={who!} name={person.name ?? "–"} options={types} methods={offer.methods} provider={offer.provider} />
+        ) : (
+          <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
+        ))}
+      {history && (
+        <div className="grid gap-2 rounded-xl border p-4 text-sm">
+          <p className="flex flex-wrap gap-x-3 gap-y-1">
+            {history.email && <a className="link" href={`mailto:${history.email}`}>{history.email}</a>}
+            {history.phone && <a className="link" href={`tel:${history.phone}`}>{history.phone}</a>}
+            <span className="text-muted-foreground">{t("door.history.since", { date: t.date(history.since, { dateStyle: "medium" }) })}</span>
+          </p>
+          {history.tags.length > 0 && (
+            <p className="flex flex-wrap gap-1">
+              {history.tags.map((x) => (
+                <Badge key={x} variant="secondary">{x}</Badge>
+              ))}
+            </p>
+          )}
+          <p className="font-medium">{t("door.history.title")}</p>
+          {history.items.length ? (
+            <ul className="grid gap-1">
+              {history.items.map((h, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="w-24 shrink-0 text-muted-foreground tabular-nums">{t.date(h.date, { dateStyle: "medium" })}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {t.dynamic(`door.history.${h.kind}`)}: {h.label}
+                    {h.kind === "membership" && <span className="text-muted-foreground"> · {h.detail ? t("door.history.until", { date: t.date(h.detail, { dateStyle: "medium" }) }) : t("door.history.running")}</span>}
+                    {h.kind === "ticket" && h.detail === "in" && <span className="text-muted-foreground"> · {t("door.history.checkedIn")}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">{t("door.history.none")}</p>
+          )}
+        </div>
       )}
       {q && (
         <ul className="grid gap-1">
@@ -513,12 +549,13 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
                 aria-current={m.contact_id === who ? "true" : undefined}
                 className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 hover:bg-muted aria-[current=true]:bg-muted"
               >
-                <span className="font-medium">{m.name}</span>
-                {m.door_types.length > 0 ? (
-                  <span className="text-muted-foreground">{t("door.kind.activatable")}</span>
-                ) : (
-                  m.member_no && <span className="text-muted-foreground">{t("membership.numberShort", { number: m.member_no })}</span>
-                )}
+                <span className="grid">
+                  <span className="font-medium">{m.name}</span>
+                  {!!m.tags?.length && <span className="text-xs text-muted-foreground">{m.tags.join(" · ")}</span>}
+                </span>
+                <span className="text-muted-foreground">
+                  {[m.active_type ?? t("door.member.noMembership"), m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ")}
+                </span>
               </Link>
             </li>
           ))}

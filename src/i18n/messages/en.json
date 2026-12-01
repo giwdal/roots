@@ -2568,14 +2568,12 @@
     "activate": {
       "action": "Activate: {type} · {price}",
       "free": "free",
-      "used": "This person already had this membership type.",
-      "notAllowed": "This person can't be activated here.",
+      "notAllowed": "This person already has a running membership.",
       "pick": "Membership type",
       "pay": "Collect",
       "done": "Activated and let in: {name}",
       "noMethods": "No payment method is set up at the door for this event (Tickets → Door sales).",
-      "usedNote": "This person already had this membership type. A second activation is not possible.",
-      "failedUsed": "Paid, but no membership was created ({type} already used or already a member). Please give the money back."
+      "failedUsed": "Paid, but no membership was created (already a running membership). Please give the money back."
     },
     "tabs": "Door views",
     "tab": {
@@ -2584,12 +2582,12 @@
       "scan": "Scan",
       "guests": "Guests",
       "tickets": "Tickets",
-      "members": "Members",
+      "members": "Contacts",
       "sale": "Sell"
     },
     "kind": {
-      "activatable": "Can be activated",
-      "member": "Member"
+      "member": "Member",
+      "contact": "Contact"
     },
     "searchAllMembers": "Search name, code or member…",
     "noOne": "No one found",
@@ -2616,7 +2614,7 @@
     "refundNo": "Don't refund",
     "cancelNote": "Refund note (optional)",
     "confirmCancel": "Cancel this ticket? It can't be used afterwards.",
-    "searchMembers": "Find member (name, no., email)",
+    "searchMembers": "Search contacts (name, no., email)",
     "inside": "Inside: {count}",
     "member": {
       "open": "Open",
@@ -2647,7 +2645,8 @@
       "limitHint": "All visits of this membership type are used up.",
       "override": "Let in anyway",
       "visitsOf": "{count} of {limit} visits used",
-      "notCounting": "Doesn't count as a visit"
+      "notCounting": "Doesn't count as a visit",
+      "noMembership": "No membership"
     },
     "sale": {
       "cashEntry": "Door sales: {event}",
@@ -2736,7 +2735,18 @@
       "leftOnline": "left online"
     },
     "settingsLink": "Door settings of this event",
-    "lookup": "Look up"
+    "lookup": "Look up",
+    "history": {
+      "title": "History",
+      "since": "Contact since {date}",
+      "membership": "Membership",
+      "ticket": "Ticket",
+      "order": "Order",
+      "until": "until {date}",
+      "running": "running",
+      "checkedIn": "checked in",
+      "none": "Nothing yet."
+    }
   },
   "shifts": {
     "nav": "Shifts",
@@ -3084,10 +3094,10 @@
     "ibanInvalid": "The IBAN is invalid.",
     "bicInvalid": "The BIC is invalid.",
     "creditorIdInvalid": "The creditor ID is invalid (e.g. DE98ZZZ09999999999).",
-    "doorTag": "Tag for activation at the door",
-    "doorTagHint": "The door team can activate contacts with this tag into this type against payment (entry fee + first fee). Once per person.",
-    "doorTagNone": "No activation at the door",
-    "doorTagShort": "Door: tag {tag}",
+    "doorTag": "Remove this tag once the membership exists",
+    "doorTagHint": "E.g. “Pre-Trial”: people who signed up beforehand lose the tag once the membership is paid at the door.",
+    "doorTagNone": "No tag",
+    "doorTagShort": "removes tag {tag}",
     "entryFeeText": "Entry fee {type}",
     "types": "Membership types",
     "typesHint": "Fee, billing interval, entry fee and notice period per type.",

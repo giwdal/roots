@@ -1457,8 +1457,8 @@ begin
     reset role;
   end;
 
-  -- Door activation (#54): a contact with a membership type's door_tag is offered at the door, becomes a member of that
-  -- type once its door order is paid (idempotent), only once per person and type; trashed memberships don't count
+  -- Door (#54): the search finds every contact (members first, with tags), a contact becomes a member of a type once its
+  -- door order is paid (idempotent), the type's door_tag comes off; a running membership blocks a second one
   declare v_ty uuid; v_ty2 uuid; v_c uuid; v_c2 uuid; v_e uuid; v_eb uuid; v_o uuid; v_o2 uuid; v_o3 uuid; v_m uuid; v_r record; v_meta jsonb;
     v_today date := (now() at time zone 'Europe/Berlin')::date;
   begin
@@ -1468,6 +1468,7 @@ begin
     exception when check_violation then null; end;
     insert into public.contacts (org_id, first_name, last_name, email, tags) values (org_a, 'Doris', 'Doortest', 'doris@x.de', array['door', 'x']) returning id into v_c;
     insert into public.contacts (org_id, first_name, last_name, email, tags) values (org_a, 'Dora', 'Doortest', 'dora@x.de', array['door']) returning id into v_c2;
+    insert into public.contacts (org_id, first_name, last_name) values (org_a, 'Dieter', 'Doortest');
     insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c2, v_ty2, v_today - 10); -- Dora is a member of another type
     insert into public.events (org_id, title, slug, starts_at) values (org_a, 'Door', 'da-e', now()) returning id into v_e;
     insert into public.orgs (name, slug) values ('Org Door', 'iso-org-door') returning id into v_eb; -- org B is deleted by now: a fresh org A is no member of
@@ -1475,10 +1476,11 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     set local role authenticated;
     select * into v_r from public.member_door_search(v_e, 'Doris');
-    assert v_r.contact_id = v_c and v_r.door_types = array[v_ty] and v_r.door_used = '{}' and v_r.member_no is null, 'a tagged contact without membership is offered';
+    assert v_r.contact_id = v_c and v_r.active_type is null and v_r.member_no is null and 'door' = any (v_r.tags), 'a contact without membership, with its tags';
     select * into v_r from public.member_door_search(v_e, 'Dora');
-    assert v_r.contact_id = v_c2 and v_r.door_types = '{}', 'a running member of another type is not offered';
-    select count(*) into n from public.member_door_search(v_e, 'Doortest'); assert n = 2, 'tagged contacts and members are both found';
+    assert v_r.contact_id = v_c2 and v_r.active_type = 'Voll', 'a running member shows the type';
+    select count(*) into n from public.member_door_search(v_e, 'Doortest'); assert n = 3, 'every contact is found, members or not';
+    select * into v_r from public.member_door_search(v_e, 'Doortest'); assert v_r.contact_id = v_c2, 'members first';
     begin perform public.member_door_search(v_eb, 'Doris'); assert false, 'door search on another org''s event';
     exception when raise_exception then assert sqlerrm = 'not_allowed', 'door search B: ' || sqlerrm; end;
     reset role;
@@ -1505,24 +1507,15 @@ begin
     perform public.refund_activation(v_o);
     assert (select ends_on = v_today from public.memberships where id = v_m), 'a refund ends the membership today';
     select count(*) into n from public.member_dues where membership_id = v_m and status = 'cancelled'; assert n = 1, 'a refund cancels its dues';
-    -- once: tag again after the membership ended → used, not offered; a second paid order creates nothing
-    update public.memberships set ends_on = v_today where id = v_m; -- starts_on is fixed once dues exist
-    update public.contacts set tags = array['door'] where id = v_c;
-    set local role authenticated;
-    select * into v_r from public.member_door_search(v_e, 'Doris');
-    assert v_r.door_types = '{}' and v_r.door_used = array[v_ty], 'only once per person and type';
-    reset role;
+    -- a membership running today blocks a second one; the paid order says why (the door shows: give the money back)
     insert into public.pay_orders (org_id, amount_total, source_module, source_id, status, metadata) values (org_a, 1000, 'members', v_e, 'paid', v_meta) returning id into v_o3;
-    assert public.activate_membership(v_o3) is null, 'a second activation creates nothing';
-    assert (select metadata->>'activate_failed' = 'used' from public.pay_orders where id = v_o3), 'the paid order says why';
-    -- a membership in the trash does not count (only memberships without dues can go there: a wrong entry by hand)
-    update public.contacts set tags = array['door'] where id = v_c2;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_c2, v_ty, v_today - 60, v_today - 30) returning id into v_m;
-    update public.memberships set ends_on = v_today - 10 where contact_id = v_c2 and type_id = v_ty2; -- Dora's other membership has ended
-    update public.memberships set deleted_at = now() where id = v_m;
+    assert public.activate_membership(v_o3) is null, 'a running membership blocks a second one';
+    assert (select metadata->>'activate_failed' = 'overlap' from public.pay_orders where id = v_o3), 'the paid order says why';
+    -- an ended membership is history: not active any more
+    update public.memberships set ends_on = v_today - 1 where contact_id = v_c2 and type_id = v_ty2;
     set local role authenticated;
     select * into v_r from public.member_door_search(v_e, 'Dora');
-    assert v_r.door_types = array[v_ty] and v_r.door_used = '{}', 'a trashed membership does not count';
+    assert v_r.active_type is null and v_r.member_no is not null, 'an ended membership keeps the number, not active';
     reset role;
   end;
 

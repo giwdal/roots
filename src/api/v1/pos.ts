@@ -88,7 +88,7 @@ export const endpoints: Endpoint[] = [
     tag: "POS",
     summary: "Activate a tagged contact into a membership type at the door",
     description:
-      "For a contact carrying the type's `door_tag` (see GET /membership-types) with no running or future membership: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the tag removed). Once per person and type: 409 `door.activate.used` if they had a membership of this type. A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
+      "For any contact with no running or future membership, into any active type: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the type's `door_tag` removed from the contact). Earlier memberships don't block (look at GET /contacts/{id} to decide). A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
     body: z.object({ event_id: uuid, type_id: uuid, method: Method }).strict(),
     response: Pay,
     status: 201,
@@ -101,14 +101,13 @@ export const endpoints: Endpoint[] = [
         orderId = await startActivation({ orgId, eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id, soldBy: null })
       } catch (e) {
         const key = (e as Error).message
-        if (key === "door.activate.used") throw new ApiError(409, key, "This person already had a membership of this type.")
-        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't be activated into this type (no door tag, inactive type, or a running membership).")
+        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't get this type here (inactive type, or a running or future membership).")
         throw fail(e)
       }
       try {
         const r = await payAtDoor(orgId, orderId, body.method)
         if (r.status === "paid" && (await activationResult(orgId, orderId)))
-          throw new ApiError(409, "door.activate.used", `Paid, but no membership was created (already used or already a member). Refund order ${orderId}.`)
+          throw new ApiError(409, "door.activate.overlap", `Paid, but no membership was created (a running membership meanwhile). Refund order ${orderId}.`)
         return { order_id: orderId, status: r.status, pay_url: r.status === "pending" ? (r.url ?? null) : null }
       } catch (e) {
         throw e instanceof ApiError ? e : fail(e)

@@ -20,7 +20,8 @@ Pre-Trial bedeutet „registriert, aber noch kein Mitglied“. Darum wird Pre-Tr
 2. An der Tür findet das Team Kontakte mit diesem Tag.
 3. Ein Schritt an der Tür: Trial-Preis kassieren (bar, QR, Terminal), Trial-Mitgliedschaft ab heute anlegen, Tag entfernen, Person einlassen.
 4. Der Einlass bei der Aktivierung zählt als Besuch 1, wenn der Event-Typ für die Mitgliedsart zählt.
-5. Alles ist generisch: Kein „Coppi“, „Trial“ oder „Probe“ im Code.
+5. Eine Person kann nur einmal in eine Mitgliedsart aktiviert werden (Entscheidung Dominik, 01.12.2026: „nur einmal Trial“).
+6. Alles ist generisch: Kein „Coppi“, „Trial“ oder „Probe“ im Code.
 
 ## Nicht-Ziele
 
@@ -57,6 +58,8 @@ Entscheidung Dominik, 01.12.2026: A, so wie in #15 geplant.
 
 - Die Suche im Tab „Mitglieder“ (`member_door_search`) findet zusätzlich Kontakte, die einen `door_tag` einer aktiven Mitgliedsart haben und keine aktive Mitgliedschaft haben. Nur diese Kontakte, keine anderen.
 - Der Treffer zeigt „Aktivieren: <Mitgliedsart> · <Preis>“.
+- **Nur einmal:** Hatte der Kontakt schon eine Mitgliedschaft dieser Art (auch eine beendete), zeigt die Tür „<Mitgliedsart> schon genutzt“ und bietet keine Aktivierung an. Die Datenbankfunktion prüft das noch einmal, nicht nur die Oberfläche. Mitgliedschaften im Papierkorb zählen nicht (Fehleinträge).
+- Ausnahme: Eine Person mit `members.manage` kann im Backoffice wie heute eine Mitgliedschaft dieser Art von Hand anlegen. Die Regeln aus N7 für eine „Ausnahme-Trial“ (Grund, eigener Preis) sind nicht Teil dieses Designs.
 - Aktivieren führt durch die vorhandene Zahlung an der Tür (`collect()` in `src/payments/pos.ts`: bar, QR, Terminal), mit den Zahlarten aus den Tür-Einstellungen des Events. Bar geht in das Kassenbuch des Events, wie beim Verkauf an der Tür.
 - Nach der Zahlung: Einlass in das Event (Check-in wie heute im Tab „Mitglieder“).
 
@@ -91,6 +94,7 @@ Entscheidung Dominik, 01.12.2026: A, so wie in #15 geplant.
 - Preis über `firstPayment()` statt eines neuen Preisfelds: Formular und Tür rechnen dann gleich.
 - Mitgliedschaft erst nach der Zahlung (`onPaid`): verhindert das Anti-Ziel „Mitglied ohne Zahlung“.
 - Recht `tickets.scan` statt eines neuen Rechts `members.door`: Das Tür-Team hat es schon. Ein eigenes Recht kann mit #30 (Boxoffice-Rechte) kommen.
+- „Nur einmal“ gilt pro Mitgliedsart mit `door_tag` und immer (kein eigener Schalter): Eine Aktivierung an der Tür ist ein Einstieg, kein Verlängern. Mitgliedschaften im Papierkorb zählen nicht.
 
 ## Offen für den Builder
 

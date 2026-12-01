@@ -38,3 +38,10 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
     items: dues.length ? dues.map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents })) : [{ description: type.name, quantity: 1, unitAmount: 0 }],
   })
 }
+
+/** The org's membership types the door can activate into, with what an activation costs today (entry + first fee). */
+export async function doorActivationTypes(orgId: string) {
+  const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).not("door_tag", "is", null)
+  const day = today()
+  return (data ?? []).map((x) => ({ id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0) }))
+}

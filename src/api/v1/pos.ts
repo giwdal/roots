@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { cancelDoorSale, doorOffer, doorSaleStatus, doorSummary, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines } from "@/tickets/door-fields"
+import { startActivation } from "@/members/door-activate"
 import { ApiError, endpoint, notFound, uuid, type Endpoint } from "../core"
 import { eventOf } from "./events"
 
@@ -73,6 +74,38 @@ export const endpoints: Endpoint[] = [
       if (!lines) throw new ApiError(422, "invalid_input", "Each line needs type_id or label; at most 200 tickets.")
       try {
         const { orderId } = await sellAtDoor({ orgId, eventId: body.event_id, lines, name: body.name, email: body.email, soldBy: null })
+        const r = await payAtDoor(orgId, orderId, body.method)
+        return { order_id: orderId, status: r.status, pay_url: r.status === "pending" ? (r.url ?? null) : null }
+      } catch (e) {
+        throw fail(e)
+      }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/pos/members/{contact_id}/activate",
+    permission: "tickets.scan",
+    tag: "POS",
+    summary: "Activate a tagged contact into a membership type at the door",
+    description:
+      "For a contact carrying the type's `door_tag` (see GET /membership-types) with no running or future membership: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the tag removed). Once per person and type: 409 `door.activate.used` if they had a membership of this type. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in. Money: moves real payments.",
+    body: z.object({ event_id: uuid, type_id: uuid, method: Method }).strict(),
+    response: Pay,
+    status: 201,
+    async handler({ db, orgId, params, body }) {
+      await eventOf(db, orgId, body.event_id)
+      const { data: on } = await db.from("org_modules").select("module_key").eq("org_id", orgId).eq("module_key", "members").maybeSingle()
+      if (!on) throw new ApiError(403, "module_disabled", "The members module is off for this organisation.")
+      let orderId: string
+      try {
+        orderId = await startActivation({ orgId, eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id, soldBy: null })
+      } catch (e) {
+        const key = (e as Error).message
+        if (key === "door.activate.used") throw new ApiError(409, key, "This person already had a membership of this type.")
+        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't be activated into this type (no door tag, inactive type, or a running membership).")
+        throw fail(e)
+      }
+      try {
         const r = await payAtDoor(orgId, orderId, body.method)
         return { order_id: orderId, status: r.status, pay_url: r.status === "pending" ? (r.url ?? null) : null }
       } catch (e) {

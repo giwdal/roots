@@ -2580,11 +2580,13 @@
     "activate": {
       "action": "Aktivieren: {type} · {price}",
       "free": "kostenlos",
-      "used": "{type} schon genutzt",
+      "used": "Diese Person hatte diese Mitgliedsart schon.",
       "notAllowed": "Diese Person kann hier nicht aktiviert werden.",
       "pick": "Mitgliedsart",
       "pay": "Kassieren",
       "done": "Aktiviert und eingelassen: {name}",
+      "noMethods": "Für dieses Event ist keine Zahlart an der Tür eingerichtet (Tickets → Abendkasse).",
+      "usedNote": "Diese Person hatte diese Mitgliedsart schon. Eine zweite Aktivierung ist nicht möglich.",
       "failedUsed": "Bezahlt, aber keine Mitgliedschaft angelegt ({type} schon genutzt oder schon Mitglied). Bitte Geld zurückgeben."
     },
     "tabs": "Einlass-Ansichten",
@@ -2598,6 +2600,7 @@
       "sale": "Verkauf"
     },
     "kind": {
+      "activatable": "Kann aktiviert werden",
       "member": "Mitglied"
     },
     "searchAllMembers": "Name, Code oder Mitglied suchen…",

@@ -2029,8 +2029,8 @@
     "codeCreated": "Code created.",
     "codeDeleted": "Code deleted.",
     "settingsSaved": "Ticket settings saved.",
-    "memberTypes": "Only for these membership types",
-    "memberTypesHint": "Nothing ticked = everyone with an active membership."
+    "memberTypes": "For which membership types",
+    "memberTypesAll": "All membership types"
   },
   "shop": {
     "inclVat": "incl. {rate} % VAT",
@@ -3116,7 +3116,6 @@
       "days": "Per day"
     },
     "countRule": "Counts as a visit",
-    "countRuleHint": "Nothing ticked = every event counts. Otherwise only events of these types count (types: Events → Settings).",
     "countRuleShort": "counts: {types}",
     "typeActive": "active",
     "addType": "Add",
@@ -3344,7 +3343,8 @@
     },
     "confirmDeleteType": "Delete this membership type?",
     "confirmDeleteTypeHint": "Only possible while no membership uses it; otherwise set it inactive.",
-    "createType": "Create membership type"
+    "createType": "Create membership type",
+    "countAll": "All event types"
   },
   "forms": {
     "offered": "Offered in this form",

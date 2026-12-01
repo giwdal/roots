@@ -2,6 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronRightIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuSubmit } from "@/components/actions-menu"
+import { AllOrSome } from "@/components/all-or-some"
 import { Choice } from "@/components/choice"
 import { CopyButton } from "@/components/copy-button"
 import { Notice } from "@/components/notice"
@@ -178,13 +179,7 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
       {offered.length > 0 && (
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-medium">{t("membership.countRule")}</legend>
-          {offered.map((e) => (
-            <label key={e.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-primary" name="visit_event_types" value={e.id} defaultChecked={counted.includes(e.id)} />
-              {e.name}
-            </label>
-          ))}
-          <p className="text-xs text-muted-foreground">{t("membership.countRuleHint")}</p>
+          <AllOrSome name="visit_event_types" allLabel={t("membership.countAll")} options={offered.map((e) => ({ value: e.id, label: e.name }))} defaultValue={counted} />
         </fieldset>
       )}
       <div className="grid gap-2">

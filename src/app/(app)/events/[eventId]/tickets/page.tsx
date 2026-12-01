@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { AllOrSome } from "@/components/all-or-some"
 import { notFound, redirect } from "next/navigation"
 import { ExternalLinkIcon, PlusIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuSubmit } from "@/components/actions-menu"
@@ -458,15 +459,12 @@ function TypeForm({ t, eventId, ty, tiers, memberTypes }: { t: T; eventId: strin
           {memberTypes.length > 0 && (
             <fieldset className="grid gap-1 pl-6">
               <legend className="text-sm text-muted-foreground">{t("tickets.memberTypes")}</legend>
-              {memberTypes
-                .filter((x) => x.active || ty?.member_types?.includes(x.id))
-                .map((x) => (
-                  <label key={x.id} className="flex min-h-8 w-fit items-center gap-2 text-sm">
-                    <input type="checkbox" name="member_types" value={x.id} defaultChecked={!!ty?.member_types?.includes(x.id)} className="size-4 accent-primary" />
-                    {x.name}
-                  </label>
-                ))}
-              <p className="text-xs text-muted-foreground">{t("tickets.memberTypesHint")}</p>
+              <AllOrSome
+                name="member_types"
+                allLabel={t("tickets.memberTypesAll")}
+                options={memberTypes.filter((x) => x.active || ty?.member_types?.includes(x.id)).map((x) => ({ value: x.id, label: x.name }))}
+                defaultValue={ty?.member_types ?? []}
+              />
             </fieldset>
           )}
           <div className="grid gap-2">

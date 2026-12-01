@@ -2029,8 +2029,8 @@
     "codeCreated": "Code angelegt.",
     "codeDeleted": "Code gelöscht.",
     "settingsSaved": "Ticket-Einstellungen gespeichert.",
-    "memberTypes": "Nur für diese Mitgliedsarten",
-    "memberTypesHint": "Nichts angehakt = alle mit aktiver Mitgliedschaft."
+    "memberTypes": "Für welche Mitgliedsarten",
+    "memberTypesAll": "Alle Mitgliedsarten"
   },
   "shop": {
     "inclVat": "inkl. {rate} % MwSt.",
@@ -3116,7 +3116,6 @@
       "days": "Taggenau"
     },
     "countRule": "Zählt als Besuch",
-    "countRuleHint": "Nichts angehakt = jedes Event zählt. Sonst zählen nur Events dieser Typen (Typen: Events → Einstellungen).",
     "countRuleShort": "zählt: {types}",
     "typeActive": "aktiv",
     "addType": "Hinzufügen",
@@ -3344,7 +3343,8 @@
     },
     "confirmDeleteType": "Mitgliedsart löschen?",
     "confirmDeleteTypeHint": "Geht nur, solange keine Mitgliedschaft sie nutzt; sonst auf inaktiv setzen.",
-    "createType": "Mitgliedsart anlegen"
+    "createType": "Mitgliedsart anlegen",
+    "countAll": "Alle Event-Typen"
   },
   "forms": {
     "offered": "Angeboten in diesem Formular",

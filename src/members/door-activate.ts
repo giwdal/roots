@@ -3,8 +3,10 @@
 // Server side (service role; callers check tickets.scan + the members module). Shared by the door screen and the API.
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { activationFailed } from "@/members/door"
 import { activationDues, type Interval } from "@/members/dues"
 import { periodLabel, today } from "@/members/server"
+import { cancelCollect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
 
 const db = () => createAdminClient()
@@ -21,6 +23,12 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
   if (!contact || !type?.active || !type.door_tag || !contact.tags.includes(type.door_tag)) throw new Error("door.activate.notAllowed")
   if (memberships?.some((m) => m.type_id === type.id)) throw new Error("door.activate.used")
   if (memberships?.some((m) => !m.ends_on || m.ends_on >= day)) throw new Error("door.activate.notAllowed")
+
+  // An earlier try for this person (QR left open, page reloaded, second device, API retry) is stopped first, so they
+  // can't pay twice for one membership.
+  const { data: earlier } = await db().from("pay_orders").select("id").eq("org_id", a.orgId).eq("source_module", "members")
+    .in("status", ["open", "failed", "expired"]).eq("metadata->activate->>contact_id", contact.id)
+  for (const o of earlier ?? []) await cancelCollect(o.id)
 
   const t = await orgT(a.orgId)
   const dues = activationDues(type, day).map((d) => ({
@@ -44,4 +52,10 @@ export async function doorActivationTypes(orgId: string) {
   const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).not("door_tag", "is", null)
   const day = today()
   return (data ?? []).map((x) => ({ id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0) }))
+}
+
+/** After payment: why a door activation order created no membership (null = it did, or not an activation). */
+export async function activationResult(orgId: string, orderId: string) {
+  const { data } = await db().from("pay_orders").select("metadata").eq("id", orderId).eq("org_id", orgId).maybeSingle()
+  return activationFailed(data?.metadata)
 }

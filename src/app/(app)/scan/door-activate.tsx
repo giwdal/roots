@@ -7,7 +7,7 @@ import { Segment, SegmentGroup } from "@/components/choice"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import type { DoorMethod } from "@/tickets/door-fields"
-import { admitMember, doorActivate, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
+import { admitMember, doorActivate, doorActivationFailed, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
 import { doorChanged } from "./door-stats"
 
 type Option = { id: string; name: string; total: number }
@@ -29,8 +29,10 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
 
-  // Paid: the membership exists now (or the payment found the person already used this type) → let in.
-  const letIn = async () => {
+  // Paid: the membership exists now → let in. If this payment created none (the person got it another way meanwhile),
+  // say so: the money has to go back.
+  const letIn = async (orderId: string) => {
+    if (await doorActivationFailed(orderId)) return setPhase({ kind: "failed", error: t("door.activate.failedUsed", { type: type.name }) })
     const m = await admitMember(eventId, contactId)
     if (m.result === "ok" || m.result === "already") {
       setPhase({ kind: "done", name })
@@ -43,7 +45,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   }
   const handle = async (r: DoorPay) => {
     if (r.error) return r.orderId ? setPhase({ kind: "failed", orderId: r.orderId, error: r.error }) : setError(r.error)
-    if (r.status === "paid") return letIn()
+    if (r.status === "paid") return letIn(r.orderId!)
     setPhase({ kind: "waiting", orderId: r.orderId!, qr: r.qr })
   }
   const pay = (method: DoorMethod) => {
@@ -67,7 +69,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       if (waitingFor.current !== phase.orderId) return
       if (s === "paid") {
         waitingFor.current = null
-        start(letIn)
+        start(() => letIn(phase.orderId))
       } else if (s && s !== "open") setPhase({ kind: "failed", orderId: phase.orderId, error: t("door.sale.notPaid") })
     }, 2000)
     return () => {

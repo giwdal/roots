@@ -167,3 +167,11 @@ test("activation dues: entry fee, first fee, nothing for free types", async () =
   assert.deepEqual(activationDues({ ...q, entry_fee_cents: 500 }, "2026-12-15").map((d) => d.kind), ["entry", "fee"])
   assert.deepEqual(activationDues({ ...one, entry_fee_cents: 0 }, "2026-12-15"), [])
 })
+
+test("activation outcome: a paid order that created no membership says why", async () => {
+  const { activationFailed } = await import("./door.ts")
+  assert.equal(activationFailed({ door: true, activate: {}, membership_id: "x" }), null)
+  assert.equal(activationFailed({ door: true, activate: {}, activate_failed: "used" }), "used")
+  assert.equal(activationFailed({ door: true }), null) // not an activation
+  assert.equal(activationFailed(null), null)
+})

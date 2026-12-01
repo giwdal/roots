@@ -1496,6 +1496,15 @@ begin
     select count(*) into n from public.member_dues where membership_id = v_m and status = 'paid' and paid_on is not null and kind = 'entry'; assert n = 1, 'its dues are paid';
     assert (select not ('door' = any (tags)) and 'x' = any (tags) from public.contacts where id = v_c), 'only the door tag is removed';
     assert (select jsonb_array_length(metadata->'due_ids') = 1 from public.pay_orders where id = v_o), 'the order knows its dues (refunds reopen them)';
+    -- a full refund ends the membership today and cancels its dues (nobody is reminded of money they got back)
+    assert not has_function_privilege('authenticated', 'public.refund_activation(uuid)', 'execute'), 'refund_activation: service role only';
+    perform public.refund_activation(v_o);
+    assert (select ends_on is null from public.memberships where id = v_m), 'not refunded: nothing changes';
+    update public.pay_orders set status = 'refunded' where id = v_o;
+    perform public.refund_activation(v_o);
+    perform public.refund_activation(v_o);
+    assert (select ends_on = v_today from public.memberships where id = v_m), 'a refund ends the membership today';
+    select count(*) into n from public.member_dues where membership_id = v_m and status = 'cancelled'; assert n = 1, 'a refund cancels its dues';
     -- once: tag again after the membership ended → used, not offered; a second paid order creates nothing
     update public.memberships set ends_on = v_today where id = v_m; -- starts_on is fixed once dues exist
     update public.contacts set tags = array['door'] where id = v_c;

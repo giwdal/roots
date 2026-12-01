@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { back } from "@/lib/url"
-import { startActivation } from "@/members/door-activate"
+import { activationResult, startActivation } from "@/members/door-activate"
 import { isMemberCode, memberDoor, memberDoorList, queuedMember, type MemberAtDoor } from "@/members/door"
 import { cancelDoorSale, doorSaleStatus, doorStats, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines, type DoorMethod } from "@/tickets/door-fields"
@@ -246,6 +246,12 @@ export async function doorActivate(eventId: string, contactId: string, typeId: s
   } catch (e) {
     return doorError(e)
   }
+}
+
+/** A paid activation that created no membership (already used, already a member): why, else null. */
+export async function doorActivationFailed(orderId: string) {
+  const ctx = await requirePerm("tickets.scan")
+  return /^[0-9a-f-]{36}$/.test(orderId) ? activationResult(ctx.org.id, orderId) : null
 }
 
 export async function doorStatus(orderId: string) {

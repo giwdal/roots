@@ -3106,7 +3106,6 @@
     "entryFee": "Aufnahme (€)",
     "noticeMonths": "Frist (Monate)",
     "visitLimit": "Besuchslimit",
-    "visitLimitHint": "Leer = unbegrenzt. Danach sperrt die Tür, außer man lässt bewusst trotzdem ein.",
     "visitLimitShort": "max. {n} Besuche",
     "prorateHint": "Wer mitten im Zeitraum eintritt, zahlt im ersten Zeitraum nur den Teil ab Eintritt. Drittel und Tage werden auf ganze Euro abgerundet.",
     "prorateBy": {
@@ -3532,7 +3531,7 @@
     },
     "consentTag": "Tag bei Zustimmung (optional)",
     "consentTagPlaceholder": "z. B. Newsletter",
-    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung. Leer = kein Tag."
+    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung."
   },
   "export": {
     "button": "Exportieren",

@@ -3106,7 +3106,6 @@
     "entryFee": "Entry fee (€)",
     "noticeMonths": "Notice (months)",
     "visitLimit": "Visit limit",
-    "visitLimitHint": "Empty = unlimited. After that the door blocks, unless someone deliberately lets them in anyway.",
     "visitLimitShort": "max. {n} visits",
     "prorateHint": "Joining mid-period pays only the part from joining on in the first period. Thirds and days round down to whole euros.",
     "prorateBy": {
@@ -3532,7 +3531,7 @@
     },
     "consentTag": "Tag when ticked (optional)",
     "consentTagPlaceholder": "e.g. Newsletter",
-    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter. Empty = no tag."
+    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter."
   },
   "export": {
     "button": "Export",

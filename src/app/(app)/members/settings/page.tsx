@@ -173,8 +173,7 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
       </div>
       <div className="grid content-start gap-2">
         <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
-        <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} />
-        <p className="text-xs text-muted-foreground">{t("membership.visitLimitHint")}</p>
+        <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} placeholder="∞" />
       </div>
       {offered.length > 0 && (
         <fieldset className="grid gap-2">

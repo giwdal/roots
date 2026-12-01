@@ -1444,7 +1444,7 @@
     "status": "Status",
     "active": "aktiv",
     "inactive": "inaktiv",
-    "activeLabel": "aktiv (bei neuen Events wählbar)",
+    "activeLabel": "aktiv (Event-Typ kann bei Events ausgewählt werden)",
     "delete": "Typ löschen",
     "confirmDelete": "Typ wirklich löschen?",
     "inUse": "Dieser Typ wird noch von Events genutzt (auch im Papierkorb) oder von einer Mitgliedsart als Besuch gezählt. Setze ihn stattdessen auf inaktiv.",

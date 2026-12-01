@@ -1444,7 +1444,7 @@
     "status": "Status",
     "active": "active",
     "inactive": "inactive",
-    "activeLabel": "active (can be picked for new events)",
+    "activeLabel": "active (event type can be selected on events)",
     "delete": "Delete type",
     "confirmDelete": "Really delete this type?",
     "inUse": "This type is still used by events (also in the trash) or counted as a visit by a membership type. Set it to inactive instead.",

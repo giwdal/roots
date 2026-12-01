@@ -100,6 +100,13 @@ function TypeForm({ t, type, template }: { t: T; type?: Tables<"event_types">; t
     <div className="grid gap-6">
       <form action={saveEventType} className="grid gap-4">
         {type && <input type="hidden" name="id" value={type.id} />}
+        {type && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="hidden" name="active" value="off" />
+            <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} />
+            {t("eventTypes.activeLabel")}
+          </label>
+        )}
         <div className="grid gap-2">
           <Label htmlFor={`et-name-${id}`}>{t("eventTypes.name")}</Label>
           <Input id={`et-name-${id}`} name="name" required maxLength={100} defaultValue={type?.name ?? ""} />
@@ -122,13 +129,6 @@ function TypeForm({ t, type, template }: { t: T; type?: Tables<"event_types">; t
             <TypedInput kind="number" id={`et-count-${id}`} name="repeat_count" min={2} max={MAX_DATES} defaultValue={type?.repeat_count ?? ""} />
           </div>
         </div>
-        {type && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="hidden" name="active" value="off" />
-            <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} />
-            {t("eventTypes.activeLabel")}
-          </label>
-        )}
         <SaveBar label={type ? undefined : t("eventTypes.new")} always={!type} />
       </form>
       {type && (

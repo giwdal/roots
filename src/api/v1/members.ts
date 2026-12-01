@@ -28,6 +28,7 @@ function fail(f: Fail): never {
 }
 const Ok = z.object({ ok: z.literal(true) })
 
+const DOOR_TAG = "Contacts with this tag can be activated into this type at the door (POST /pos/members/{contact_id}/activate): once per person and type, after paying the entry fee + first fee. null = no activation at the door"
 const Interval = z.enum(["month", "quarter", "half_year", "year", "none"])
 const MembershipType = z.object({
   id: uuid,
@@ -42,8 +43,9 @@ const MembershipType = z.object({
   prorate: z.boolean(),
   prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
+  door_tag: z.string().nullable().describe(DOOR_TAG),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, door_tag"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -57,6 +59,7 @@ const TypeInput = z
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
     prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
+    door_tag: z.string().trim().min(1).max(50).nullable().describe(DOOR_TAG),
   })
   .partial()
   .strict()
@@ -78,6 +81,7 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.prorate !== undefined && { prorate: b.prorate }),
   ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
+  ...(b.door_tag !== undefined && { door_tag: b.door_tag }),
   ...(b.active !== undefined && { active: b.active }),
 })
 
@@ -704,7 +708,7 @@ export const endpoints: Endpoint[] = [
     tag: "Members",
     summary: "Create a SEPA direct debit run",
     description:
-      "Bundles all open dues that are due by `collection_on` (a future date) of members with a mandate. Needs the creditor settings (GET/PATCH /member-settings). Then download the file (GET /sepa-runs/{id}/xml), upload it to online banking and mark the run collected.",
+      "Bundles all open dues that are due by `collection_on` (a future date) of members with a mandate. Dues of memberships that are paused on `collection_on`, ended before it or deleted stay out (they stay open: collect them another way or cancel them). Needs the creditor settings (GET/PATCH /member-settings). Then download the file (GET /sepa-runs/{id}/xml), upload it to online banking and mark the run collected.",
     body: z.object({ collection_on: day }).strict(),
     response: SepaRun,
     status: 201,

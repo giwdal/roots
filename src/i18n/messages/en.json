@@ -2568,11 +2568,13 @@
     "activate": {
       "action": "Activate: {type} · {price}",
       "free": "free",
-      "used": "{type} already used",
+      "used": "This person already had this membership type.",
       "notAllowed": "This person can't be activated here.",
       "pick": "Membership type",
       "pay": "Collect",
       "done": "Activated and let in: {name}",
+      "noMethods": "No payment method is set up at the door for this event (Tickets → Door sales).",
+      "usedNote": "This person already had this membership type. A second activation is not possible.",
       "failedUsed": "Paid, but no membership was created ({type} already used or already a member). Please give the money back."
     },
     "tabs": "Door views",
@@ -2586,6 +2588,7 @@
       "sale": "Sell"
     },
     "kind": {
+      "activatable": "Can be activated",
       "member": "Member"
     },
     "searchAllMembers": "Search name, code or member…",

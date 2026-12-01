@@ -25,6 +25,8 @@ import { MemberCard } from "./member-card"
 import { Scanner } from "./scanner"
 import { CheckIcon, ScanLineIcon, ShoppingCartIcon, UndoIcon, UsersIcon, XCircleIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
+import { DoorActivate } from "./door-activate"
+import { doorActivationTypes } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
@@ -446,7 +448,7 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
     ...(members ?? []).map((m) => ({
       name: m.name ?? "",
       node: (
-        <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={[t("door.kind.member"), m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ")}>
+        <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={(m.door_types.length ? [t("door.kind.activatable")] : [t("door.kind.member"), m.member_no && t("membership.numberShort", { number: m.member_no })]).filter(Boolean).join(" · ")}>
           <Button render={<Link href={`/scan?${new URLSearchParams({ event: eventId, tab: "members", look: "members", q: q ?? "", who: m.contact_id })}`} />} nativeButton={false} size="lg" variant="outline" className="h-11 px-6">
             {t("door.member.open")}
           </Button>
@@ -474,10 +476,22 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     q ? ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q }) : Promise.resolve({ data: [] }),
     valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
   ])
+  // A tagged contact the door may activate: pay + become a member here instead of the member card.
+  const row = valid ? found?.find((x) => x.contact_id === who) : undefined
+  const [types, offer] = row?.door_types.length ? await Promise.all([doorActivationTypes(ctx.org.id), doorOffer(ctx.org.id, eventId)]) : [[], null]
+  const options = types.filter((x) => row?.door_types.includes(x.id))
   return (
     <section className="grid gap-3">
       <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} />
-      {member && (
+      {row && options.length > 0 && (
+        offer?.methods.length
+          ? <DoorActivate key={row.contact_id} eventId={eventId} contactId={row.contact_id} name={row.name ?? "–"} options={options} methods={offer.methods} provider={offer.provider} />
+          : <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
+      )}
+      {row && !options.length && row.door_used.length > 0 && (
+        <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.usedNote")}</p>
+      )}
+      {member && !options.length && (
         <MemberCard t={t} m={member}>
           <form action={memberDoorCheckIn}>
             <input type="hidden" name="event" value={eventId} />
@@ -500,7 +514,11 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
                 className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 hover:bg-muted aria-[current=true]:bg-muted"
               >
                 <span className="font-medium">{m.name}</span>
-                {m.member_no && <span className="text-muted-foreground">{t("membership.numberShort", { number: m.member_no })}</span>}
+                {m.door_types.length > 0 ? (
+                  <span className="text-muted-foreground">{t("door.kind.activatable")}</span>
+                ) : (
+                  m.member_no && <span className="text-muted-foreground">{t("membership.numberShort", { number: m.member_no })}</span>
+                )}
               </Link>
             </li>
           ))}

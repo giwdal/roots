@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { back } from "@/lib/url"
+import { startActivation } from "@/members/door-activate"
 import { isMemberCode, memberDoor, memberDoorList, queuedMember, type MemberAtDoor } from "@/members/door"
 import { cancelDoorSale, doorSaleStatus, doorStats, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines, type DoorMethod } from "@/tickets/door-fields"
@@ -232,6 +233,19 @@ export async function doorPay(orderId: string, method: DoorMethod): Promise<Door
   const ctx = await requirePerm("tickets.scan")
   if (!/^[0-9a-f-]{36}$/.test(orderId) || !DOOR_METHODS.includes(method)) return { error: (await getT())("errors.invalid_input") }
   return payResult(ctx.org.id, orderId, method).catch(async (e) => ({ orderId, ...(await doorError(e)) }))
+}
+
+/** Door → Mitglieder: activate a tagged contact into a membership type and collect (the membership comes with the payment). */
+export async function doorActivate(eventId: string, contactId: string, typeId: string, method: DoorMethod): Promise<DoorPay> {
+  const ctx = await requirePerm("tickets.scan")
+  const ids = [eventId, contactId, typeId].every((x) => /^[0-9a-f-]{36}$/.test(x))
+  if (!ctx.modules.has("members") || !ids || !DOOR_METHODS.includes(method)) return { error: (await getT())("errors.invalid_input") }
+  try {
+    const orderId = await startActivation({ orgId: ctx.org.id, eventId, contactId, typeId, soldBy: ctx.userId })
+    return await payResult(ctx.org.id, orderId, method).catch(async (e) => ({ orderId, ...(await doorError(e)) }))
+  } catch (e) {
+    return doorError(e)
+  }
 }
 
 export async function doorStatus(orderId: string) {

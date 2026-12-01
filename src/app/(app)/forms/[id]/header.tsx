@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 import Link from "next/link"
-import { CircleSlashIcon, LinkIcon, RotateCcwIcon, SendIcon, Trash2Icon } from "lucide-react"
+import { CircleSlashIcon, LinkIcon, MailIcon, RotateCcwIcon, SendIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuExport, MenuSeparator, MenuSubmit } from "@/components/actions-menu"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page"
@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UrlSheet } from "@/components/url-sheet"
+import { ContactPicker } from "@/components/contact-picker"
 import { accessOf, formLinkUrl } from "@/forms/links"
 import { getT } from "@/i18n/server"
 import type { requirePerm } from "@/lib/context"
 import { siteUrl } from "@/lib/url"
-import { createLink, deleteLink, setFormStatus, trashForm } from "../actions"
+import { createLink, deleteLink, sendLink, setFormStatus, trashForm } from "../actions"
 import { FormBadge } from "../badges"
 
 /**
@@ -118,6 +119,7 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
         <UrlSheet params={["new"]} title={t("forms.personalLink")} description={t("forms.personalLinkHint")}>
           <form action={createLink} className="grid gap-4">
             <input type="hidden" name="id" value={form.id} />
+            <ContactPicker name="contact_id" label={t("forms.linkContact")} placeholder={t("forms.linkContactPlaceholder")} />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="l-first">{t("forms.linkFirstName")}</Label>
@@ -132,10 +134,6 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
               <Label htmlFor="l-email">{t("forms.linkEmail")}</Label>
               <Input id="l-email" name="email" type="email" maxLength={320} autoComplete="off" />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="send" value="on" defaultChecked className="size-4 accent-primary" />
-              {t("forms.linkSendNow")}
-            </label>
             {!live && <p className="text-xs text-muted-foreground">{t("forms.linkDraftHint")}</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <SubmitButton>{t("forms.linkCreate")}</SubmitButton>
@@ -162,7 +160,21 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
                           {t("forms.linkSubmission")}
                         </Link>
                       ) : (
-                        !l.used_at && l.expires_at >= now && <CopyButton value={formLinkUrl(ctx.org, form.slug, l.token)} label={t("forms.copyLink")} />
+                        !l.used_at &&
+                        l.expires_at >= now && (
+                          <>
+                            <CopyButton value={formLinkUrl(ctx.org, form.slug, l.token)} label={t("forms.copyLink")} />
+                            {l.email && (
+                              <form action={sendLink}>
+                                <input type="hidden" name="id" value={l.id} />
+                                <input type="hidden" name="form" value={form.id} />
+                                <SubmitButton size="icon" variant="ghost" aria-label={t("forms.linkSend")} title={t("forms.linkSend")} data-confirm="forms.confirmLinkSend">
+                                  <MailIcon />
+                                </SubmitButton>
+                              </form>
+                            )}
+                          </>
+                        )
                       )}
                       <form action={deleteLink}>
                         <input type="hidden" name="id" value={l.id} />

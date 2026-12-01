@@ -123,7 +123,7 @@ export async function rejectSubmission(fd: FormData) {
   back(here, error ? { error: dbError(t, error) } : { ok: t("forms.rejected") })
 }
 
-/** "Persönlicher Link": one person's link to this form (email + name prefill it), optionally mailed to them. */
+/** "Persönlicher Link": one person's link to this form (a contact, or email + name, prefill it). Mailing it is a button in the list. */
 export async function createLink(fd: FormData) {
   const { ctx, t } = await manager()
   const id = str(fd, "id", 36) ?? ""
@@ -132,11 +132,11 @@ export async function createLink(fd: FormData) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back(here, { error: t("errors.invalid_email") })
   let link: Awaited<ReturnType<typeof createFormLink>>
   try {
-    link = await createFormLink(ctx.supabase, ctx.org.id, id, { email, first_name: str(fd, "first_name", 100), last_name: str(fd, "last_name", 100) })
+    const contact = str(fd, "contact_id", 36)
+    link = await createFormLink(ctx.supabase, ctx.org.id, id, { contact_id: contact && /^[0-9a-f-]{36}$/.test(contact) ? contact : null, email, first_name: str(fd, "first_name", 100), last_name: str(fd, "last_name", 100) })
   } catch {
     back(here, { error: t("errors.not_allowed") })
   }
-  if (fd.get("send") === "on" && email) back(here, (await sendFormLink(ctx.org.id, link.id)) ? { ok: t("forms.linkSent", { email }) } : { error: t("forms.linkSendFailed") })
   back(here, { ok: t("forms.linkCreated") })
 }
 
@@ -145,4 +145,14 @@ export async function deleteLink(fd: FormData) {
   const form = str(fd, "form", 36) ?? ""
   const { error } = await ctx.supabase.from("form_links").delete().eq("id", str(fd, "id", 36) ?? "").eq("org_id", ctx.org.id)
   back(`${PATH}/${form}?new=link`, error ? { error: dbError(t, error) } : { ok: t("forms.linkDeleted") })
+}
+
+/** Mails an open personal link to its person. */
+export async function sendLink(fd: FormData) {
+  const { ctx, t } = await manager()
+  const form = str(fd, "form", 36) ?? ""
+  const { data: l } = await ctx.supabase.from("form_links").select("id, email").eq("id", str(fd, "id", 36) ?? "").eq("org_id", ctx.org.id).maybeSingle()
+  const here = `${PATH}/${form}?new=link`
+  if (!l?.email) back(here, { error: t("errors.not_allowed") })
+  back(here, (await sendFormLink(ctx.org.id, l.id)) ? { ok: t("forms.linkSent", { email: l.email }) } : { error: t("forms.linkSendFailed") })
 }

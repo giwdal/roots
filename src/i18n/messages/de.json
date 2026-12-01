@@ -3421,7 +3421,7 @@
       "payment": "Zahlung",
       "field": "Feld",
       "text": "Text",
-      "consent": "Einwilligung",
+      "consent": "Checkbox",
       "mandate": "Lastschrift"
     },
     "mandate": "SEPA-Lastschriftmandat",
@@ -3430,7 +3430,7 @@
     "remove": "Entfernen",
     "label": "Beschriftung",
     "help": "Hinweis",
-    "consentText": "Text der Einwilligung",
+    "consentText": "Text neben der Checkbox",
     "textBody": "Text",
     "required": "Pflichtfeld",
     "addElement": "Element hinzufügen",
@@ -3529,9 +3529,10 @@
       "button": "Formular öffnen",
       "note": "Der Link gilt bis {until} und für eine Einsendung."
     },
-    "consentTag": "Tag bei Zustimmung (optional)",
+    "consentTag": "Tag, wenn angehakt (optional)",
     "consentTagPlaceholder": "z. B. Newsletter",
-    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung."
+    "consentTagHint": "Wer das Häkchen setzt, bekommt diesen Tag am Kontakt – so findet ihr z. B. alle mit Newsletter-Einwilligung.",
+    "linksHint": "Links: [Satzung](https://…) oder einfach die Adresse."
   },
   "export": {
     "button": "Exportieren",

@@ -33,7 +33,7 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
   const here = `/forms/${id}/submissions`
 
   const [{ form, header, fresh }, defs, { data: open }] = await Promise.all([
-    formHeader(ctx, id, "submissions"),
+    formHeader(ctx, id, "submissions", param(sp, "new")),
     loadFields(ctx.supabase, ctx.org.id, "contacts"),
     editId ? ctx.supabase.from("form_submissions").select("*").eq("id", editId).eq("org_id", ctx.org.id).eq("form_id", id).maybeSingle() : Promise.resolve({ data: null }),
   ])

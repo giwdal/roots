@@ -24,7 +24,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   const t = await getT()
   const canManage = ctx.can("forms.manage")
   const [{ form, header }, defs, { data: tagRows }, { data: types }] = await Promise.all([
-    formHeader(ctx, id, "builder"),
+    formHeader(ctx, id, "builder", param(sp, "new")),
     loadFields(ctx.supabase, ctx.org.id, "contacts"),
     ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
     ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),

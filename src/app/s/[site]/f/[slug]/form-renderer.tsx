@@ -16,6 +16,21 @@ import { Button } from "@/components/ui/button"
 
 const noop = () => () => {}
 
+// Links in the org's texts (consents, text blocks): [Satzung](https://…) or a bare https:// address; everything else stays text.
+function linked(text: string) {
+  return text.split(/(\[[^\]\n]{1,200}\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s)]*[^\s).,;:!?])/).map((part, i) => {
+    const md = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/)
+    const url = md ? md[2] : /^https?:\/\//.test(part) ? part : null
+    return url ? (
+      <a key={i} href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+        {md ? md[1] : part}
+      </a>
+    ) : (
+      part
+    )
+  })
+}
+
 // Renders a published form. Client-side so a rejected submission keeps what the person typed.
 export function FormRenderer({ form, site, slug, org, link, initial = {} }: { form: PublicForm; site: string; slug: string; org: string; link?: string; initial?: Record<string, string> }) {
   const t = useT()
@@ -109,13 +124,13 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
           field(e)
         ) : e.kind === "text" ? (
           <p key={e.id} className="whitespace-pre-line text-sm">
-            {e.body}
+            {linked(e.body)}
           </p>
         ) : e.kind === "consent" ? (
           <label key={e.id} className="flex items-start gap-2 text-sm">
             <input type="checkbox" name={`consent.${e.id}`} required={e.required} defaultChecked={v(`consent.${e.id}`) === "on"} className="mt-0.5 size-4" />
             <span className="whitespace-pre-line">
-              {e.label}
+              {linked(e.label)}
               {e.required && <span aria-hidden> *</span>}
             </span>
           </label>

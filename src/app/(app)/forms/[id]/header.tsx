@@ -23,7 +23,7 @@ import { FormBadge } from "../badges"
  * a draft's next step "Veröffentlichen" saves the builder form and publishes it, a closed form's is "Wieder öffnen".
  * Returns the form row for the page.
  */
-export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, id: string, view: "builder" | "submissions") {
+export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, id: string, view: "builder" | "submissions", sheet?: string) {
   const t = await getT()
   const canManage = ctx.can("forms.manage")
   const [{ data: form }, { count: fresh }, { data: links }] = await Promise.all([
@@ -114,7 +114,7 @@ export async function formHeader(ctx: Awaited<ReturnType<typeof requirePerm>>, i
           </form>
         </>
       )}
-      {canManage && (
+      {canManage && sheet === "link" && (
         <UrlSheet params={["new"]} title={t("forms.personalLink")} description={t("forms.personalLinkHint")}>
           <form action={createLink} className="grid gap-4">
             <input type="hidden" name="id" value={form.id} />

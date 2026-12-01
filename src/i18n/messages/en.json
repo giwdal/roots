@@ -3421,7 +3421,7 @@
       "payment": "Payment",
       "field": "Field",
       "text": "Text",
-      "consent": "Consent",
+      "consent": "Checkbox",
       "mandate": "Direct debit"
     },
     "mandate": "SEPA direct debit mandate",
@@ -3430,7 +3430,7 @@
     "remove": "Remove",
     "label": "Label",
     "help": "Hint",
-    "consentText": "Consent text",
+    "consentText": "Text next to the checkbox",
     "textBody": "Text",
     "required": "Required",
     "addElement": "Add element",
@@ -3531,7 +3531,8 @@
     },
     "consentTag": "Tag when ticked (optional)",
     "consentTagPlaceholder": "e.g. Newsletter",
-    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter."
+    "consentTagHint": "Whoever ticks it gets this tag on their contact, e.g. to find everyone who agreed to the newsletter.",
+    "linksHint": "Links: [Statutes](https://…) or just the address."
   },
   "export": {
     "button": "Export",

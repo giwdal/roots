@@ -1458,14 +1458,12 @@ begin
   end;
 
   -- Door (#54): the search finds every contact (members first, with tags), a contact becomes a member of a type once its
-  -- door order is paid (idempotent), the type's door_tag comes off; a running membership blocks a second one
+  -- door order is paid (idempotent); a running membership blocks a second one
   declare v_ty uuid; v_ty2 uuid; v_c uuid; v_c2 uuid; v_e uuid; v_eb uuid; v_o uuid; v_o2 uuid; v_o3 uuid; v_m uuid; v_r record; v_meta jsonb;
     v_today date := (now() at time zone 'Europe/Berlin')::date;
   begin
-    insert into public.membership_types (org_id, name, door_tag) values (org_a, 'Door', 'door') returning id into v_ty;
+    insert into public.membership_types (org_id, name) values (org_a, 'Door') returning id into v_ty;
     insert into public.membership_types (org_id, name) values (org_a, 'Voll') returning id into v_ty2;
-    begin insert into public.membership_types (org_id, name, door_tag) values (org_a, 'Leer', ' '); assert false, 'a blank door tag is rejected';
-    exception when check_violation then null; end;
     insert into public.contacts (org_id, first_name, last_name, email, tags) values (org_a, 'Doris', 'Doortest', 'doris@x.de', array['door', 'x']) returning id into v_c;
     insert into public.contacts (org_id, first_name, last_name, email, tags) values (org_a, 'Dora', 'Doortest', 'dora@x.de', array['door']) returning id into v_c2;
     insert into public.contacts (org_id, first_name, last_name) values (org_a, 'Dieter', 'Doortest');
@@ -1496,7 +1494,6 @@ begin
     assert v_m is not null and public.activate_membership(v_o) = v_m, 'paid: a membership, the same one on a second call';
     select count(*) into n from public.memberships where contact_id = v_c and type_id = v_ty and starts_on = v_today; assert n = 1, 'one membership from today';
     select count(*) into n from public.member_dues where membership_id = v_m and status = 'paid' and paid_on is not null and kind = 'entry'; assert n = 1, 'its dues are paid';
-    assert (select not ('door' = any (tags)) and 'x' = any (tags) from public.contacts where id = v_c), 'only the door tag is removed';
     assert (select jsonb_array_length(metadata->'due_ids') = 1 from public.pay_orders where id = v_o), 'the order knows its dues (refunds reopen them)';
     -- a full refund ends the membership today and cancels its dues (nobody is reminded of money they got back)
     assert not has_function_privilege('authenticated', 'public.refund_activation(uuid)', 'execute'), 'refund_activation: service role only';

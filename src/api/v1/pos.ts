@@ -88,7 +88,7 @@ export const endpoints: Endpoint[] = [
     tag: "POS",
     summary: "Activate a tagged contact into a membership type at the door",
     description:
-      "For any contact with no running or future membership, into any active type: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid, the type's `door_tag` removed from the contact). Earlier memberships don't block (look at GET /contacts/{id} to decide). A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
+      "For any contact with no running or future membership, into any active type: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid; an automation on new memberships can e.g. remove a sign-up tag). Earlier memberships don't block (look at GET /contacts/{id} to decide). A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
     body: z.object({ event_id: uuid, type_id: uuid, method: Method }).strict(),
     response: Pay,
     status: 201,

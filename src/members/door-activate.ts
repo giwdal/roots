@@ -1,6 +1,6 @@
 // Door activation (#54): any contact without a running membership pays at the door and becomes a member of any active
 // type (the card shows their history, the box office decides). This only creates the door order; the membership is
-// created once it is paid (fulfilment → activate_membership(), which also removes the type's door_tag).
+// created once it is paid (fulfilment → activate_membership()). Removing a sign-up tag (e.g. Pre-Trial) is an automation.
 // Server side (service role; callers check tickets.scan + the members module). Shared by the door screen and the API.
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"

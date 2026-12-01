@@ -28,7 +28,6 @@ function fail(f: Fail): never {
 }
 const Ok = z.object({ ok: z.literal(true) })
 
-const DOOR_TAG = "Tag removed from the contact once a membership of this type is paid at the door (POST /pos/members/{contact_id}/activate), e.g. Pre-Trial. null = none"
 const Interval = z.enum(["month", "quarter", "half_year", "year", "none"])
 const MembershipType = z.object({
   id: uuid,
@@ -43,9 +42,8 @@ const MembershipType = z.object({
   prorate: z.boolean(),
   prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
-  door_tag: z.string().nullable().describe(DOOR_TAG),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, door_tag"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -59,7 +57,6 @@ const TypeInput = z
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
     prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
-    door_tag: z.string().trim().min(1).max(50).nullable().describe(DOOR_TAG),
   })
   .partial()
   .strict()
@@ -81,7 +78,6 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.prorate !== undefined && { prorate: b.prorate }),
   ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
-  ...(b.door_tag !== undefined && { door_tag: b.door_tag }),
   ...(b.active !== undefined && { active: b.active }),
 })
 

@@ -3,6 +3,7 @@ import { Notice } from "@/components/notice"
 import { Page, PageHeader } from "@/components/page"
 import { SproutAsk } from "@/components/sprout/ask"
 import { SproutOrb } from "@/components/sprout/sprout-orb"
+import { meterStatus } from "@/billing/subscriptions"
 import { getT } from "@/i18n/server"
 import { getContext } from "@/lib/context"
 import { titled } from "@/lib/title"
@@ -18,7 +19,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const t = await getT()
   const sp = await searchParams
   const now = new Date()
-  const { data: me } = await ctx.supabase.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle()
+  // Sprout works with roots KI (plan) or an org key; without either the box is locked like the panel's gate.
+  const [{ data: me }, ai, { count: keys }] = await Promise.all([
+    ctx.supabase.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle(),
+    meterStatus(ctx.org.id, "ai_tokens"),
+    ctx.supabase.from("org_ai_keys").select("provider", { count: "exact", head: true }).eq("org_id", ctx.org.id),
+  ])
+  const locked = !ai.available && !keys
   const first = me?.full_name?.split(" ")[0]
 
   return (
@@ -35,7 +42,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <p className="text-sm text-muted-foreground">{t.date(now.toISOString(), { dateStyle: "full" })}</p>
         </div>
         <div className="w-full text-left">
-          <SproutAsk />
+          <SproutAsk locked={locked} canSetUp={ctx.can("org.integrations.manage")} />
         </div>
       </section>
 

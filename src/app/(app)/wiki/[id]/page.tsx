@@ -36,7 +36,7 @@ export default async function WikiPageView({ params, searchParams }: { params: P
     ctx.supabase.from("wiki_pages").select("id, parent_id, icon, title, position, visibility").eq("org_id", ctx.org.id).is("deleted_at", null).limit(2000),
     showHistory ? ctx.supabase.from("wiki_page_versions").select("id, title, created_at, created_by").eq("page_id", id).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: null }),
     versionId && /^[0-9a-f-]{36}$/.test(versionId) ? ctx.supabase.from("wiki_page_versions").select("id, title, body, created_at").eq("id", versionId).eq("page_id", id).maybeSingle() : Promise.resolve({ data: null }),
-    ctx.supabase.from("roles").select("id, name, is_owner").is("org_id", null).order("is_owner", { ascending: false }),
+    ctx.supabase.from("roles").select("id, name, is_owner").eq("org_id", ctx.org.id).order("is_owner", { ascending: false }),
   ])
   if (!page) redirect(`/api/public/wiki-link/${id}`) // no access here: public page / member area, if released there
   const all = rows ?? []

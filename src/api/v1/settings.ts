@@ -26,7 +26,7 @@ const roleName = (n: unknown) => (typeof n === "string" ? n : ((n as Record<stri
 
 // A role the org may assign (global or its own), never an owner role.
 async function assignable(db: Db, orgId: string, roleId: string) {
-  const { data } = await db.from("roles").select("is_owner").eq("id", roleId).or(`org_id.is.null,org_id.eq.${orgId}`).maybeSingle()
+  const { data } = await db.from("roles").select("is_owner").eq("id", roleId).eq("org_id", orgId).maybeSingle()
   if (!data) throw new ApiError(422, "invalid_role", "Unknown role (GET /roles).")
   if (data.is_owner) throw new ApiError(403, "owner_only", "Owner roles can only be given in the App, by an owner.")
 }
@@ -222,7 +222,7 @@ export const endpoints: Endpoint[] = [
     description: "Roles that can be given to members and invites. Roles are defined by the platform; organisations only assign them.",
     response: z.object({ data: z.array(Role) }),
     async handler({ db, orgId }) {
-      const { data } = await db.from("roles").select("id, name, is_owner, permissions").or(`org_id.is.null,org_id.eq.${orgId}`).order("created_at")
+      const { data } = await db.from("roles").select("id, name, is_owner, permissions").eq("org_id", orgId).order("created_at")
       return { data: (data ?? []).map((r) => ({ ...r, name: roleName(r.name), name_en: (r.name as Record<string, string> | null)?.en ?? null })) }
     },
   }),

@@ -63,12 +63,12 @@ export async function movePage(db: Db, orgId: string, id: string, parentId: stri
   return { id }
 }
 
-/** Who may read the page (null = like its parent page); role ids must be roles of the platform. */
+/** Who may read the page (null = like its parent page); role ids must be roles of this org. */
 export async function setVisibility(db: Db, orgId: string, id: string, visibility: string | null, roleIds: string[]): Promise<WikiFail | { id: string }> {
   if (visibility !== null && !(VISIBILITIES as readonly string[]).includes(visibility)) return { error: "errors.invalid_input" }
   const ids = visibility === "roles" ? [...new Set(roleIds)].slice(0, 50) : []
   if (ids.length) {
-    const { data } = await db.from("roles").select("id").is("org_id", null).in("id", ids)
+    const { data } = await db.from("roles").select("id").eq("org_id", orgId).in("id", ids)
     if ((data?.length ?? 0) !== ids.length) return { error: "errors.invalid_input" }
   }
   const { data, error } = await db.from("wiki_pages").update({ visibility, role_ids: ids }).eq("id", id).eq("org_id", orgId).is("deleted_at", null).select("id").maybeSingle()

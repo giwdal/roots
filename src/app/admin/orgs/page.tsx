@@ -108,7 +108,7 @@ async function EditOrg({ t, orgId, error, ok }: { t: T; orgId: string; error?: s
     supabase
       .from("roles")
       .select("id, name, is_owner")
-      .or(`org_id.is.null,org_id.eq.${orgId}`)
+      .eq("org_id", orgId)
       .order("is_owner", { ascending: false })
       .order("created_at"),
     supabase.from("org_modules").select("module_key").eq("org_id", orgId),

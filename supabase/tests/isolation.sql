@@ -35,6 +35,9 @@ begin
   -- New orgs get every module by default; this test switches them on one by one, so start from none.
   select count(*) into n from public.org_modules where org_id = org_a;       assert n > 5, 'new org gets the default modules';
   delete from public.org_modules where org_id in (org_a, org_b);
+  -- Roles are per org: a new org got copies of the templates (owner + admin); add a plain member role to each
+  select count(*) into n from public.roles where org_id = org_a;            assert n = 2, 'a new org gets the template roles';
+  insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Mitglied", "en": "Member"}', '{}'), (org_b, '{"de": "Mitglied", "en": "Member"}', '{}');
   insert into public.org_modules (org_id, module_key) values (org_a, 'events');
 
   -- A subscribes to member.joined (as postgres here; the app does it via RLS as the owner)
@@ -43,7 +46,7 @@ begin
 
   -- C joins A as Member (bypassing invites, as postgres)
   insert into public.org_members (org_id, user_id, role_id)
-  select org_a, c, id from public.roles where org_id is null and name ->> 'en' = 'Member';
+  select org_a, c, id from public.roles where org_id = org_a and name ->> 'en' = 'Member';
 
   -- payments: one paid order in A (written server-side, as the service role would)
   insert into public.org_modules (org_id, module_key) values (org_a, 'payments');
@@ -97,10 +100,36 @@ begin
     assert false, 'non-admin created a role';
   exception when insufficient_privilege then null;
   end;
-  update public.roles set permissions = '{*}' where org_id is null and name ->> 'en' = 'Member';
-  get diagnostics n = row_count;                                             assert n = 0, 'non-admin edited a global role';
+  update public.roles set permissions = '{payments.view}' where org_id is null and name ->> 'en' = 'Admin';
+  get diagnostics n = row_count;                                             assert n = 0, 'non-admin edited a template role';
+  update public.roles set permissions = '{*}' where org_id = org_a;
+  get diagnostics n = row_count;                                             assert n = 0, 'B edited roles of A';
   assert not public.has_perm(org_a, 'events.view'), 'B has a permission in A';
   reset role;
+
+  -- Org roles: A's owner edits A's roles, the owner role is fixed, a role never gets more than its editor has
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Kasse", "en": "Box office"}', '{tickets.scan}');
+  update public.roles set permissions = '{tickets.scan,events.view}' where org_id = org_a and name ->> 'en' = 'Box office';
+  get diagnostics n = row_count;                                             assert n = 1, 'the owner edits an org role';
+  update public.roles set permissions = '{events.view}' where org_id = org_a and is_owner;
+  get diagnostics n = row_count;                                             assert n = 0, 'the owner role is fixed';
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+  insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Teamleitung", "en": "Team lead"}', '{org.members.manage}');
+  update public.org_members set role_id = (select id from public.roles where org_id = org_a and name ->> 'en' = 'Team lead') where org_id = org_a and user_id = c;
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Alles"}', '{*}');
+    assert false, 'a role got more than its editor has';
+  exception when raise_exception then null; end;
+  insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Team 2"}', '{org.members.manage}');
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+  update public.org_members set role_id = (select id from public.roles where org_id = org_a and name ->> 'en' = 'Member') where org_id = org_a and user_id = c;
+  delete from public.roles where org_id = org_a and name ->> 'de' in ('Kasse', 'Teamleitung', 'Team 2');
 
   -- C (plain Member) can see A but not manage it
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
@@ -117,7 +146,7 @@ begin
   end;
   update public.orgs set name = 'renamed' where id = org_a;
   get diagnostics n = row_count;                                             assert n = 0, 'C renamed org without permission';
-  update public.org_members set role_id = (select id from public.roles where org_id is null and name ->> 'en' = 'Admin') where user_id = c;
+  update public.org_members set role_id = (select id from public.roles where org_id = org_a and name ->> 'en' = 'Admin') where user_id = c;
   get diagnostics n = row_count;                                             assert n = 0, 'C promoted themselves';
   begin
     perform public.save_integration(org_a, 'resend', '{}', 'secret');
@@ -200,7 +229,7 @@ begin
   update public.orgs set slug = 'iso-org-b2' where id = org_b;
   get diagnostics n = row_count;                                             assert n = 1, 'admin should change the address';
   insert into public.org_members (org_id, user_id, role_id)
-  select org_b, c, id from public.roles where org_id is null and name ->> 'en' = 'Member';
+  select org_b, c, id from public.roles where org_id = org_b and name ->> 'en' = 'Member';
   insert into public.roles (name, permissions) values ('{"de": "Kassenwart", "en": "Treasurer"}', '{payments.*}');
   update public.roles set permissions = '{payments.view}' where name ->> 'en' = 'Treasurer';
   get diagnostics n = row_count;                                             assert n = 1, 'admin should edit roles';
@@ -958,7 +987,7 @@ begin
     select count(*) into n from public.wiki_page_versions where org_id = org_a;  assert n = 0, 'B sees wiki versions of A';
     reset role;
     -- Visibility: a page for certain roles hides it (and its sub-pages) from readers without that role
-    update public.roles set permissions = permissions || '{wiki.view}' where org_id is null and name ->> 'en' = 'Member';
+    update public.roles set permissions = permissions || '{wiki.view}' where org_id = org_a and name ->> 'en' = 'Member';
     update public.wiki_pages set visibility = 'roles', role_ids = '{}' where id = v_root;
     perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
     set local role authenticated;
@@ -1384,14 +1413,14 @@ begin
 
   -- invites: renewing a link = updating token_hash/expires_at; managers only, owner invites only by owners
   insert into public.invites (org_id, email, role_id, token_hash) values
-    (org_a, 'own@isolation.test', (select id from public.roles where org_id is null and is_owner), 'iso-hash-1'),
-    (org_a, 'mem@isolation.test', (select id from public.roles where org_id is null and name ->> 'en' = 'Member'), 'iso-hash-2');
+    (org_a, 'own@isolation.test', (select id from public.roles where org_id = org_a and is_owner), 'iso-hash-1'),
+    (org_a, 'mem@isolation.test', (select id from public.roles where org_id = org_a and name ->> 'en' = 'Member'), 'iso-hash-2');
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
   set local role authenticated;
   update public.invites set token_hash = 'iso-hash-3' where email = 'mem@isolation.test';
   get diagnostics n = row_count;                                             assert n = 0, 'a plain member renewed an invite';
   reset role;
-  update public.org_members set role_id = (select id from public.roles where org_id is null and name ->> 'en' = 'Admin')
+  update public.org_members set role_id = (select id from public.roles where org_id = org_a and name ->> 'en' = 'Admin')
     where org_id = org_a and user_id = c;
   set local role authenticated;
   update public.invites set token_hash = 'iso-hash-3' where email = 'own@isolation.test';
@@ -1541,7 +1570,7 @@ begin
       get diagnostics n = row_count;                                           assert n = 1, 'a type nobody uses can be deleted';
     end;
     assert not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name in ('events', 'event_types') and column_name = 'counts_visit'), 'counts_visit is gone (the rule lives on the membership type)';
-    update public.org_members set role_id = (select id from public.roles where org_id is null and name ->> 'en' = 'Member') where org_id = org_a and user_id = c;
+    update public.org_members set role_id = (select id from public.roles where org_id = org_a and name ->> 'en' = 'Member') where org_id = org_a and user_id = c;
     perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true); -- plain Member: no events.manage
     set local role authenticated;
     begin insert into public.event_types (org_id, name) values (org_a, 'Member'); assert false, 'plain member wrote a type';

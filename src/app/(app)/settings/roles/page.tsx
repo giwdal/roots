@@ -17,7 +17,7 @@ export default async function RolesSettings({ searchParams }: PageProps<"/settin
     ctx.supabase
       .from("roles")
       .select("id, name, permissions, is_owner")
-      .or(`org_id.is.null,org_id.eq.${ctx.org.id}`)
+      .eq("org_id", ctx.org.id)
       .order("is_owner", { ascending: false })
       .order("created_at"),
     ctx.supabase.from("org_members").select("role_id").eq("org_id", ctx.org.id),

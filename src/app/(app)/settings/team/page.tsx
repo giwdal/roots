@@ -29,7 +29,7 @@ export default async function TeamSettings({ searchParams }: PageProps<"/setting
 
   const [{ data: members }, { data: roles }, { data: invites }] = await Promise.all([
     db.from("org_members").select("id, user_id, role_id, created_at").eq("org_id", ctx.org.id).order("created_at"),
-    db.from("roles").select("id, name, is_owner, permissions").or(`org_id.is.null,org_id.eq.${ctx.org.id}`).order("is_owner", { ascending: false }).order("created_at"),
+    db.from("roles").select("id, name, is_owner, permissions").eq("org_id", ctx.org.id).order("is_owner", { ascending: false }).order("created_at"),
     db.from("invites").select("id, email, role_id, expires_at").eq("org_id", ctx.org.id).is("accepted_at", null).order("created_at"),
   ])
   const { data: profiles } = await db

@@ -37,7 +37,7 @@ export async function createOrg(formData: FormData) {
   })
   if (error) back(retry, { error: error.code === "23505" ? t("onboarding.addressTaken") : dbError(t, error) })
   if (existing) back(`${PATH}?edit=${data}`, { ok: t("admin.orgs.created") })
-  const { data: role } = await supabase.from("roles").select("id").eq("is_owner", true).is("org_id", null).limit(1).single()
+  const { data: role } = await supabase.from("roles").select("id").eq("is_owner", true).eq("org_id", data).limit(1).single()
   const r = role ? await inviteMember(supabase, { id: data, name }, { email: ownerEmail, roleId: role.id }, t) : { error: "errors.not_allowed" }
   if ("error" in r) back(`${PATH}?edit=${data}`, { error: t("admin.orgs.ownerInviteFailed") })
   back(`${PATH}?edit=${data}`, { ok: t(r.mailFailed ? "admin.orgs.ownerInviteNoMail" : "admin.orgs.ownerInvited", { email: ownerEmail, link: r.link }) })

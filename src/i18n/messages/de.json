@@ -800,7 +800,8 @@
       "shop_settings": "Shop-Einstellungen",
       "product_tracks": "Musik-Titel",
       "stock_moves": "Lagerbewegungen",
-      "form_links": "Formular-Links"
+      "form_links": "Formular-Links",
+      "event_access": "Promoter-Zugriffe"
     },
     "title": "Aktivität",
     "comment": "Kommentieren",
@@ -1616,6 +1617,41 @@
       "cashbook": "Kassenbuch (Abendkasse)",
       "campaigns": "E-Mail-Kampagnen",
       "campaignToBuyers": "Kampagne an Käufer:innen"
+    },
+    "promoters": {
+      "title": "Promoter",
+      "none": "Noch keine Promoter.",
+      "invite": "Promoter einladen",
+      "inviteHint": "Die Person bekommt einen Login-Link für den Mitgliederbereich. Dort sieht sie unter „Events“ dieses Event und kann ändern, was du hier anhakst.",
+      "inviteSend": "Einladen",
+      "contact": "Kontakt",
+      "pickContact": "Wähle einen Kontakt.",
+      "list": "Gästeliste",
+      "noList": "Keine Gästeliste",
+      "newList": "Neue Gästeliste …",
+      "newListName": "Name der neuen Liste",
+      "quota": "Plätze",
+      "newListHint": "Für eine neue Liste: Name (sonst „GL Name“) und Plätze (leer = unbegrenzt).",
+      "mayChange": "Darf",
+      "rights": {
+        "details": "Titel und Beschreibung ändern",
+        "image": "Bild ändern",
+        "lineup": "Line-up bearbeiten",
+        "guests": "Gästeliste füllen",
+        "stats": "Zahlen sehen (Tickets, Einlass)"
+      },
+      "rightsOf": "Rechte von {name}",
+      "invited": "{name} ist eingeladen, der Login-Link ist raus.",
+      "invitedNoMail": "{name} hat Zugriff, aber die E-Mail ging nicht raus (keine E-Mail-Adresse oder kein Versand eingerichtet).",
+      "saved": "Gespeichert.",
+      "removed": "Zugriff entfernt.",
+      "remove": "Zugriff entfernen",
+      "confirmRemove": "Zugriff entfernen? Die Person kann dieses Event dann nicht mehr bearbeiten.",
+      "resend": "Login-Link senden",
+      "confirmResend": "Login-Link per E-Mail an diese Person senden?",
+      "linkSent": "Login-Link gesendet.",
+      "noMail": "Die E-Mail ging nicht raus (keine E-Mail-Adresse oder kein Versand eingerichtet).",
+      "listName": "GL Promoter"
     }
   },
   "contacts": {
@@ -3881,7 +3917,8 @@
       "wiki": "Infos",
       "rental": "Meine Miete",
       "tickets": "Tickets",
-      "courses": "Kurse"
+      "courses": "Kurse",
+      "events": "Events"
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
@@ -3910,6 +3947,36 @@
         "other": "… und {count} weitere Termine"
       },
       "noDates": "Keine kommenden Termine."
+    },
+    "events": {
+      "none": "Du hast gerade keine Events zum Bearbeiten.",
+      "saved": "Gespeichert.",
+      "published": "Öffentlich",
+      "draft": "Entwurf",
+      "publicPage": "Öffentliche Seite",
+      "title": "Titel",
+      "description": "Beschreibung",
+      "save": "Speichern",
+      "image": "Bild",
+      "upload": "Bild hochladen",
+      "lineup": "Line-up",
+      "artist": "Name",
+      "time": "Zeit (optional)",
+      "add": "Hinzufügen",
+      "remove": "Entfernen",
+      "guestsOf": "{count} von {quota}",
+      "guestsCount": {
+        "one": "1 Name",
+        "other": "{count} Namen"
+      },
+      "in": "drin",
+      "addGuests": "Namen hinzufügen (einer pro Zeile)",
+      "addGuestsPlaceholder": "Vorname Nachname",
+      "stats": {
+        "sold": "Tickets",
+        "checkedIn": "Eingelassen",
+        "guests": "Gästeliste"
+      }
     }
   },
   "tags": {

@@ -7,6 +7,8 @@ import { hasRentals, RentalsSection } from "./sections/rentals"
 import { CoursesSection, hasCourses } from "./sections/courses"
 import { hasTickets, TicketsSection } from "./sections/tickets"
 import { WikiSection } from "./sections/wiki"
+import { EventsSection } from "./sections/events"
+import { hasEvents } from "@/events/access"
 
 export type PortalContact = { id: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null; street: string | null; postal_code: string | null; city: string | null }
 export type SectionProps = { orgId: string; orgName: string; site: string; contact: PortalContact; tab: string }
@@ -17,7 +19,7 @@ export type SectionProps = { orgId: string; orgName: string; site: string; conta
 export const PORTAL_SECTIONS: {
   module: string
   Section: ComponentType<SectionProps>
-  tabs: { key: string; label: string; icon: "card" | "member" | "dues" | "user" | "book" | "home" | "ticket" | "course" }[]
+  tabs: { key: string; label: string; icon: "card" | "member" | "dues" | "user" | "book" | "home" | "ticket" | "course" | "calendar" }[]
   show?: (orgId: string, contactId: string) => Promise<boolean>
 }[] = [
   {
@@ -37,5 +39,6 @@ export const PORTAL_SECTIONS: {
   { module: "tickets", Section: TicketsSection, tabs: [{ key: "tickets", label: "portal.tabs.tickets", icon: "ticket" }], show: hasTickets },
   { module: "courses", Section: CoursesSection, tabs: [{ key: "courses", label: "portal.tabs.courses", icon: "course" }], show: hasCourses },
   { module: "rentals", Section: RentalsSection, tabs: [{ key: "rental", label: "portal.tabs.rental", icon: "home" }], show: hasRentals },
+  { module: "events", Section: EventsSection, tabs: [{ key: "events", label: "portal.tabs.events", icon: "calendar" }], show: hasEvents },
   { module: "wiki", Section: WikiSection, tabs: [{ key: "wiki", label: "portal.tabs.wiki", icon: "book" }] },
 ]

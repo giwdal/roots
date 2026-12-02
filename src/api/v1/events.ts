@@ -11,6 +11,9 @@ import { refreshPublicFromApi } from "@/lib/public-cache"
 import { toLocalInput } from "@/lib/time"
 import type { TablesUpdate } from "@/lib/supabase/types"
 import { DOOR_METHODS, readDoor } from "@/tickets/door-fields"
+import { grantAccess } from "@/events/access"
+import { orgT } from "@/i18n/server"
+import { sendLoginLink } from "@/portal/login"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { Custom, putImage, ts, type Db } from "./shared"
 
@@ -215,7 +218,123 @@ const imageOf = async (db: Db, orgId: string, id: string) => {
   return data.image_path
 }
 
+const Promoter = z.object({
+  id: uuid,
+  event_id: uuid,
+  contact_id: uuid,
+  guest_list_id: uuid.nullable().describe("Their guest list (they add names up to its quota)"),
+  can_details: z.boolean().describe("Change title and description"),
+  can_image: z.boolean(),
+  can_lineup: z.boolean(),
+  can_guests: z.boolean(),
+  can_stats: z.boolean().describe("See tickets sold, checked in, guest list names"),
+  created_at: ts,
+})
+const PROMOTER_COLS = "id, event_id, contact_id, guest_list_id, can_details, can_image, can_lineup, can_guests, can_stats, created_at"
+const PromoterIn = z.object({
+  guest_list: z.union([z.object({ id: uuid }), z.object({ name: z.string().min(1).max(100), quota: z.number().int().min(1).max(10000).nullable() })]).nullable().optional().describe("An existing list of this event ({id}), a new one ({name, quota}) or none"),
+  can_details: z.boolean().default(true),
+  can_image: z.boolean().default(true),
+  can_lineup: z.boolean().default(true),
+  can_guests: z.boolean().default(true),
+  can_stats: z.boolean().default(false),
+})
+const rightsOf = (b: z.infer<typeof PromoterIn>) => ({ can_details: b.can_details, can_image: b.can_image, can_lineup: b.can_lineup, can_guests: b.can_guests, can_stats: b.can_stats })
+async function promoterRow(db: Db, orgId: string, id: string) {
+  const { data } = await db.from("event_access").select(PROMOTER_COLS).eq("id", id).eq("org_id", orgId).maybeSingle()
+  if (!data) throw notFound()
+  return data
+}
+const accessError = (e: unknown) => new ApiError(422, "invalid", e instanceof Error && e.message === "errors.invalid_input" ? "Contact, event and guest list must belong to this organisation (the list to this event)." : "Not allowed (guest lists need the guestlists module and permission).")
+
 export const endpoints: Endpoint[] = [
+  endpoint({
+    method: "GET",
+    path: "/events/{id}/promoters",
+    permission: "events.view",
+    tag: "Events",
+    summary: "Promoters of an event",
+    description: "Contacts who may change parts of this event in the member area (Events tab), with their rights and guest list.",
+    response: z.object({ data: z.array(Promoter) }),
+    async handler({ db, orgId, params }) {
+      await eventOf(db, orgId, params.id)
+      const { data } = await db.from("event_access").select(PROMOTER_COLS).eq("org_id", orgId).eq("event_id", params.id).order("created_at")
+      return { data: data ?? [] }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/events/{id}/promoters",
+    permission: "events.manage",
+    tag: "Events",
+    summary: "Give a contact promoter access to an event",
+    description: "Creates or updates their access: rights (title/description, image, line-up, guest list, numbers; numbers off by default) and a guest list (existing, new or none). Changes they make go live directly. Nothing is sent: mail the member-area login link with POST /event-access/{id}/send.",
+    body: PromoterIn.extend({ contact_id: uuid }).strict(),
+    response: Promoter,
+    status: 201,
+    async handler({ db, orgId, params, body }) {
+      await eventOf(db, orgId, params.id)
+      try {
+        const id = await grantAccess(db, orgId, params.id, body.contact_id, body.guest_list ?? null, rightsOf(body))
+        return promoterRow(db, orgId, id)
+      } catch (e) {
+        throw accessError(e)
+      }
+    },
+  }),
+  endpoint({
+    method: "PATCH",
+    path: "/event-access/{id}",
+    permission: "events.manage",
+    tag: "Events",
+    summary: "Change a promoter's rights or guest list",
+    description: "Send all rights; guest_list as in POST /events/{id}/promoters (omit = keep none).",
+    body: PromoterIn.strict(),
+    response: Promoter,
+    async handler({ db, orgId, params, body }) {
+      const row = await promoterRow(db, orgId, params.id)
+      try {
+        await grantAccess(db, orgId, row.event_id, row.contact_id, body.guest_list === undefined ? (row.guest_list_id ? { id: row.guest_list_id } : null) : body.guest_list, rightsOf(body))
+      } catch (e) {
+        throw accessError(e)
+      }
+      return promoterRow(db, orgId, params.id)
+    },
+  }),
+  endpoint({
+    method: "DELETE",
+    path: "/event-access/{id}",
+    permission: "events.manage",
+    tag: "Events",
+    summary: "Remove a promoter's access",
+    description: "They can no longer change this event. Their guest list and its names stay.",
+    response: z.object({ ok: z.literal(true) }),
+    async handler({ db, orgId, params }) {
+      await promoterRow(db, orgId, params.id)
+      const { error } = await db.from("event_access").delete().eq("id", params.id).eq("org_id", orgId)
+      if (error) throw dbError(error)
+      return { ok: true as const }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/event-access/{id}/send",
+    permission: "events.manage",
+    tag: "Events",
+    summary: "Email the promoter their member-area login link",
+    description: "Sends the login link to the contact's email in the org's name; their events are under Events in the member area.",
+    response: z.object({ sent: z.boolean() }),
+    async handler({ db, orgId, params }) {
+      const row = await promoterRow(db, orgId, params.id)
+      const [{ data: c }, { data: org }] = await Promise.all([
+        db.from("contacts").select("email").eq("id", row.contact_id).eq("org_id", orgId).maybeSingle(),
+        db.from("orgs").select("id, name, slug, site_domain").eq("id", orgId).single(),
+      ])
+      if (!c?.email) throw new ApiError(422, "no_email", "This contact has no email address.")
+      return { sent: await sendLoginLink(org!, org!.slug, c.email.toLowerCase(), await orgT(orgId)) }
+    },
+  }),
+
   endpoint({
     method: "PUT",
     path: "/events/{id}/image",

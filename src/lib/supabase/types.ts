@@ -677,6 +677,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_access": {
+                  Row: {
+                    "can_details": boolean,"can_guests": boolean,"can_image": boolean,"can_lineup": boolean,"can_stats": boolean,"contact_id": string,"created_at": string,"created_by": string | null,"event_id": string,"guest_list_id": string | null,"id": string,"org_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "can_details"?: boolean,"can_guests"?: boolean,"can_image"?: boolean,"can_lineup"?: boolean,"can_stats"?: boolean,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"event_id": string,"guest_list_id"?: string | null,"id"?: string,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "can_details"?: boolean,"can_guests"?: boolean,"can_image"?: boolean,"can_lineup"?: boolean,"can_stats"?: boolean,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"event_id"?: string,"guest_list_id"?: string | null,"id"?: string,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_access_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_access_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_access_guest_list_id_fkey"
+      columns: ["guest_list_id"]
+isOneToOne: false
+      referencedRelation: "guest_lists"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_access_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_deliveries": {
                   Row: {
                     "attempts": number,"channel": string | null,"created_at": string,"delivered_at": string | null,"event_id": number,"id": number,"last_error": string | null,"next_attempt_at": string,"org_id": string | null,"status": string,"subscription_id": string | null,"user_id": string | null

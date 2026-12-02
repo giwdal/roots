@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
-import { BookOpenIcon, GraduationCapIcon, HouseIcon, IdCardIcon, LogOutIcon, QrCodeIcon, ReceiptIcon, TicketIcon, UserIcon } from "lucide-react"
+import { BookOpenIcon, CalendarDaysIcon, GraduationCapIcon, HouseIcon, IdCardIcon, LogOutIcon, QrCodeIcon, ReceiptIcon, TicketIcon, UserIcon } from "lucide-react"
 import { Notice } from "@/components/notice"
 import { SubmitButton } from "@/components/submit-button"
 import { getT } from "@/i18n/server"
@@ -129,6 +129,6 @@ async function PortalBody({
   )
 }
 
-const ICONS = { card: QrCodeIcon, member: IdCardIcon, dues: ReceiptIcon, user: UserIcon, book: BookOpenIcon, home: HouseIcon, ticket: TicketIcon, course: GraduationCapIcon }
+const ICONS = { card: QrCodeIcon, member: IdCardIcon, dues: ReceiptIcon, user: UserIcon, book: BookOpenIcon, home: HouseIcon, ticket: TicketIcon, course: GraduationCapIcon, calendar: CalendarDaysIcon }
 
 export const instant = false

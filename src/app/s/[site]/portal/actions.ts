@@ -12,6 +12,9 @@ import { getSite } from "../data"
 import { ibanValid } from "@/lib/inputs"
 import { activeMemberTypes } from "@/portal/sections/tickets"
 import { buyTickets } from "@/tickets/server"
+import { accessOf, addGuests, addSlot, removeGuest, removeSlot, saveDetails, saveImage } from "@/events/access"
+import { refreshPublic } from "@/lib/public-cache"
+import { fromLocalInput } from "@/lib/time"
 
 const str = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
@@ -153,4 +156,54 @@ export async function buyAsMember(fd: FormData) {
     back(s.here, { error: BUYER_ERRORS.includes(key) ? t.dynamic(key) : t("shop.unavailable") })
   }
   redirect(url)
+}
+
+// ---------- events section: promoter access ----------
+
+/** The signed-in person's access to the posted event (each action checks it again; the right decides in access.ts). */
+async function promoter(fd: FormData) {
+  const t = await getT()
+  const s = await site(fd)
+  const me = await getPortalContact(s.org.id)
+  if (!me) back(s.here, { error: t("portal.signInFirst") })
+  const a = await accessOf(s.org.id, me.contact.id, String(fd.get("event") ?? ""))
+  if (!a) back(s.here, { error: t("errors.not_allowed") })
+  const by = [me.contact.first_name, me.contact.last_name].filter(Boolean).join(" ") || me.contact.email || ""
+  return { ...s, t, a, by }
+}
+async function promoterDone(p: Awaited<ReturnType<typeof promoter>>, run: () => Promise<void>) {
+  try {
+    await run()
+  } catch (e) {
+    const key = e instanceof Error ? e.message : ""
+    back(p.here, { error: p.t.has(key) ? p.t.dynamic(key) : p.t("errors.generic") })
+  }
+  refreshPublic(p.org.id) // the event page shows this
+  back(p.here, { ok: p.t("portal.events.saved") })
+}
+
+export async function promoterDetails(fd: FormData) {
+  const p = await promoter(fd)
+  await promoterDone(p, () => saveDetails(p.org.id, p.a, String(fd.get("title") ?? ""), String(fd.get("description") ?? "")))
+}
+export async function promoterImage(fd: FormData) {
+  const p = await promoter(fd)
+  await promoterDone(p, () => saveImage(p.org.id, p.a, fd.get("file")))
+}
+export async function promoterAddSlot(fd: FormData) {
+  const p = await promoter(fd)
+  const at = String(fd.get("starts_at") ?? "")
+  await promoterDone(p, () => addSlot(p.org.id, p.a, String(fd.get("title") ?? ""), at ? (fromLocalInput(at)?.toISOString() ?? null) : null))
+}
+export async function promoterRemoveSlot(fd: FormData) {
+  const p = await promoter(fd)
+  await promoterDone(p, () => removeSlot(p.org.id, p.a, String(fd.get("slot") ?? "")))
+}
+export async function promoterAddGuests(fd: FormData) {
+  const p = await promoter(fd)
+  await promoterDone(p, () => addGuests(p.org.id, p.a, String(fd.get("names") ?? "").split(/\r?\n/), p.by))
+}
+export async function promoterRemoveGuest(fd: FormData) {
+  const p = await promoter(fd)
+  await promoterDone(p, () => removeGuest(p.org.id, p.a, String(fd.get("entry") ?? "")))
 }

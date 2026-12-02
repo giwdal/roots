@@ -800,7 +800,8 @@
       "shop_settings": "Shop settings",
       "product_tracks": "Music tracks",
       "stock_moves": "Stock movements",
-      "form_links": "Form links"
+      "form_links": "Form links",
+      "event_access": "Promoter access"
     },
     "title": "Activity",
     "comment": "Comment",
@@ -1616,6 +1617,41 @@
       "cashbook": "Cash book (door)",
       "campaigns": "Email campaigns",
       "campaignToBuyers": "Campaign to buyers"
+    },
+    "promoters": {
+      "title": "Promoters",
+      "none": "No promoters yet.",
+      "invite": "Invite promoter",
+      "inviteHint": "They get a login link for the member area. Under “Events” they see this event and can change what you tick here.",
+      "inviteSend": "Invite",
+      "contact": "Contact",
+      "pickContact": "Pick a contact.",
+      "list": "Guest list",
+      "noList": "No guest list",
+      "newList": "New guest list …",
+      "newListName": "Name of the new list",
+      "quota": "Places",
+      "newListHint": "For a new list: name (else “GL Name”) and places (empty = unlimited).",
+      "mayChange": "May",
+      "rights": {
+        "details": "Change title and description",
+        "image": "Change image",
+        "lineup": "Edit line-up",
+        "guests": "Fill the guest list",
+        "stats": "See numbers (tickets, check-ins)"
+      },
+      "rightsOf": "Rights of {name}",
+      "invited": "{name} is invited, the login link is out.",
+      "invitedNoMail": "{name} has access, but the email didn't go out (no email address or no sending set up).",
+      "saved": "Saved.",
+      "removed": "Access removed.",
+      "remove": "Remove access",
+      "confirmRemove": "Remove access? They can no longer edit this event.",
+      "resend": "Send login link",
+      "confirmResend": "Email the login link to this person?",
+      "linkSent": "Login link sent.",
+      "noMail": "The email didn't go out (no email address or no sending set up).",
+      "listName": "GL Promoter"
     }
   },
   "contacts": {
@@ -3881,7 +3917,8 @@
       "wiki": "Info",
       "rental": "My rental",
       "tickets": "Tickets",
-      "courses": "Courses"
+      "courses": "Courses",
+      "events": "Events"
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
@@ -3910,6 +3947,36 @@
         "other": "… and {count} more dates"
       },
       "noDates": "No upcoming dates."
+    },
+    "events": {
+      "none": "You have no events to edit right now.",
+      "saved": "Saved.",
+      "published": "Public",
+      "draft": "Draft",
+      "publicPage": "Public page",
+      "title": "Title",
+      "description": "Description",
+      "save": "Save",
+      "image": "Image",
+      "upload": "Upload image",
+      "lineup": "Line-up",
+      "artist": "Name",
+      "time": "Time (optional)",
+      "add": "Add",
+      "remove": "Remove",
+      "guestsOf": "{count} of {quota}",
+      "guestsCount": {
+        "one": "1 name",
+        "other": "{count} names"
+      },
+      "in": "in",
+      "addGuests": "Add names (one per line)",
+      "addGuestsPlaceholder": "First name Last name",
+      "stats": {
+        "sold": "Tickets",
+        "checkedIn": "Checked in",
+        "guests": "Guest list"
+      }
     }
   },
   "tags": {

@@ -708,6 +708,34 @@ begin
     reset role;
   end;
 
+  -- Promoter access: only A's event managers grant it, for A's own event/contact/list; B and anon see nothing
+  declare v_ev uuid; v_c uuid; v_eb uuid;
+  begin
+    insert into public.events (org_id, title, slug, starts_at) values (org_a, 'Promo', 'promo-a', now() + interval '3 days') returning id into v_ev;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Pia', 'pia@promo.test') returning id into v_c;
+    insert into public.events (org_id, title, slug, starts_at) values (org_b, 'Promo B', 'promo-b', now() + interval '3 days') returning id into v_eb;
+    begin
+      insert into public.event_access (org_id, event_id, contact_id) values (org_a, v_eb, v_c);
+      assert false, 'access to another org''s event';
+    exception when raise_exception then null; end;
+    insert into public.event_access (org_id, event_id, contact_id) values (org_a, v_ev, v_c);
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.event_access where org_id = org_a;    assert n = 0, 'B sees promoter access of A';
+    begin
+      insert into public.event_access (org_id, event_id, contact_id) values (org_a, v_ev, v_c);
+      assert false, 'B granted access in A';
+    exception when insufficient_privilege or unique_violation then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', '{}', true);
+    set local role anon;
+    begin
+      perform 1 from public.event_access limit 1;
+      assert false, 'anon reads event access';
+    exception when insufficient_privilege then null; end;
+    reset role;
+  end;
+
   -- Event capacity + waiting list: capacity caps all types, a freed seat is offered (held) to the next in line,
   -- only the claim token can take it; B / anon see nothing
   declare v_ev uuid; v_type uuid; v_o1 uuid; v_o2 uuid; v_tok text;

@@ -32,7 +32,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <h2 id="home-hi" className="text-xl font-semibold tracking-tight">
             {first ? t("home.hello", { name: first }) : t("home.helloPlain")}
           </h2>
-          <p className="text-sm text-muted-foreground">{t.date(now.toISOString(), { dateStyle: "full" })} · {ctx.org.name}</p>
+          <p className="text-sm text-muted-foreground">{t.date(now.toISOString(), { dateStyle: "full" })}</p>
         </div>
         <div className="w-full text-left">
           <SproutAsk />

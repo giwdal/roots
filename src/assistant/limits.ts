@@ -5,7 +5,7 @@
 import { gateway } from "ai"
 import { createAdminClient } from "@/lib/supabase/admin"
 
-export const ROOTS_MODEL = process.env.ROOTS_AI_MODEL || "anthropic/claude-haiku-4.5"
+export const ROOTS_MODEL = process.env.ROOTS_AI_MODEL || "anthropic/claude-haiku-5.5"
 export const rootsModel = () => gateway(ROOTS_MODEL)
 
 const DEFAULTS = {

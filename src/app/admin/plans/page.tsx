@@ -17,9 +17,10 @@ import { formatMoney } from "@/lib/inputs"
 import { requirePlatformAdmin } from "@/lib/context"
 import { param } from "@/lib/url"
 import { modules } from "@/modules/registry"
+import { METERS } from "@/billing/plans"
 import { endGrant, grant, savePlan } from "./actions"
 
-type Plan = { id: string; key: string; name: unknown; description: unknown; active: boolean; interval: string; price_cents: number; currency: string; modules: string[]; included: unknown; overage: unknown; stripe_price_id: string | null; stripe_product_id: string | null }
+type Plan = { id: string; key: string; name: unknown; description: unknown; active: boolean; interval: string; price_cents: number; currency: string; modules: string[]; included: unknown; overage: unknown; stripe_price_id: string | null; stripe_product_id: string | null; sales_fee: { percent?: number; fixed_cents?: number } | null; plan_group: string | null }
 
 // What roots sells to orgs: plans (modules they switch on, AI tokens included, overage price), synced to roots' Stripe
 // account on save. In a plan's sheet: the orgs that have it, and giving it to an org without payment (pilot customers).
@@ -40,8 +41,6 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
   const form = (p?: Plan) => {
     const name = (p?.name ?? {}) as { de?: string; en?: string }
     const desc = (p?.description ?? {}) as { de?: string; en?: string }
-    const inc = ((p?.included ?? {}) as { ai_tokens?: number }).ai_tokens ?? 0
-    const over = ((p?.overage ?? {}) as { ai_tokens?: { cents_per_unit: number } }).ai_tokens?.cents_per_unit
     return (
       <form action={savePlan} className="grid gap-4">
         {p && <input type="hidden" name="id" value={p.id} />}
@@ -85,20 +84,50 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
             ))}
           </div>
         </fieldset>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-sm font-medium">{t("admin.plans.components")}</legend>
+          {(Object.keys(METERS) as (keyof typeof METERS)[]).map((m) => {
+            const per = METERS[m].per
+            const inc = ((p?.included ?? {}) as Record<string, number>)[m]
+            const over = ((p?.overage ?? {}) as Record<string, { cents_per_unit: number }>)[m]?.cents_per_unit
+            return (
+              <div key={m} className="grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)] sm:items-end">
+                <span className="text-sm">{t.dynamic(`billing.meters.${m}`)}</span>
+                <div className="grid gap-1">
+                  <Label htmlFor={`pl-inc-${m}`} className="text-xs text-muted-foreground">{t.dynamic(`admin.plans.included.${m}`)}</Label>
+                  <TypedInput kind="number" id={`pl-inc-${m}`} name={`inc_${m}`} min={0} step="any" defaultValue={inc ? String(inc / per) : ""} />
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor={`pl-over-${m}`} className="text-xs text-muted-foreground">{t.dynamic(`admin.plans.beyond.${m}`)}</Label>
+                  <TypedInput kind="money" id={`pl-over-${m}`} name={`over_${m}`} defaultValue={over != null ? formatMoney(Math.round(over * per)) : ""} />
+                </div>
+              </div>
+            )
+          })}
+          <p className="text-xs text-muted-foreground">{t("admin.plans.componentsHint")}</p>
+        </fieldset>
         <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium">{t("billing.meters.ai_tokens")}</legend>
+          <legend className="mb-1 text-sm font-medium">{t("admin.plans.salesFee")}</legend>
+          <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+            <input type="checkbox" name="fee_on" value="on" defaultChecked={!!p?.sales_fee} className="size-4 accent-primary" />
+            {t("admin.plans.salesFeeOn")}
+          </label>
           <div className="flex flex-wrap items-end gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="pl-ai">{t("admin.plans.aiIncluded")}</Label>
-              <TypedInput kind="number" id="pl-ai" name="ai_included_m" min={0} step="0.1" defaultValue={inc ? String(inc / 1_000_000) : ""} />
+            <div className="grid gap-1">
+              <Label htmlFor="pl-fee-pct" className="text-xs text-muted-foreground">{t("admin.plans.feePercent")}</Label>
+              <TypedInput kind="number" id="pl-fee-pct" name="fee_percent" min={0} max={50} step="any" defaultValue={p?.sales_fee?.percent != null ? String(p.sales_fee.percent) : ""} />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="pl-over">{t("admin.plans.aiOverage")}</Label>
-              <TypedInput kind="money" id="pl-over" name="ai_overage_per_m" defaultValue={over != null ? formatMoney(Math.round(over * 1_000_000)) : ""} />
+            <div className="grid gap-1">
+              <Label htmlFor="pl-fee-fix" className="text-xs text-muted-foreground">{t("admin.plans.feeFixed")}</Label>
+              <TypedInput kind="money" id="pl-fee-fix" name="fee_fixed" defaultValue={p?.sales_fee?.fixed_cents ? formatMoney(p.sales_fee.fixed_cents) : ""} />
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{t("admin.plans.aiHint")}</p>
         </fieldset>
+        <div className="grid max-w-xs gap-2">
+          <Label htmlFor="pl-group">{t("admin.plans.group")}</Label>
+          <Input id="pl-group" name="plan_group" pattern="[a-z0-9_-]{2,40}" defaultValue={p?.plan_group ?? ""} placeholder="base" />
+          <p className="text-xs text-muted-foreground">{t("admin.plans.groupHint")}</p>
+        </div>
         <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
           <input type="checkbox" name="active" value="on" defaultChecked={p ? p.active : true} className="size-4 accent-primary" />
           {t("admin.plans.active")}

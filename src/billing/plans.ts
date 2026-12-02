@@ -1,8 +1,19 @@
 // Plans roots sells (pure, tested): which meters exist, what a set of plans allows, and how much of a use is billable
 // beyond what the plans include. Server code (subscriptions.ts) feeds it the org's active plans and usage.
 
-/** Metered features. New metered feature = a key here (+ `billing.meters.<key>` texts) and recordUsage() where it's used. */
-export const METERS = { ai_tokens: { per: 1_000_000 } } as const // prices are shown per `per` units (1 M tokens)
+/**
+ * What a plan can price beyond its fixed amount. `sum` = usage that adds up over the period (recordUsage() where it's
+ * used); `count` = how many there are now (counted daily, the last value of the period is billed). `per` = prices are
+ * entered per that many units. New component = a key here (+ `billing.meters.<key>` texts) and, for a count, its counter
+ * in subscriptions.ts. Team = team members of the seat types in `SEATS` (one type for now; more = a rule per type).
+ */
+export const METERS = {
+  ai_tokens: { kind: "sum", per: 1_000_000 },
+  team: { kind: "count", per: 1 },
+  members: { kind: "count", per: 1 },
+} as const
+/** Which team members count as which seat (by their role). One seat type for now: every team member counts as "team". */
+export const SEATS: Record<string, (role: { permissions: string[]; is_owner: boolean }) => boolean> = { team: () => true }
 export type Meter = keyof typeof METERS
 export const isMeter = (m: string): m is Meter => m in METERS
 

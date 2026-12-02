@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { billingReady } from "@/billing/stripe-billing"
 import { METERS } from "@/billing/plans"
 import { LIVE, meterStatus } from "@/billing/subscriptions"
+import type { Meter } from "@/billing/plans"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param } from "@/lib/url"
@@ -16,16 +17,21 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
   const ctx = await requirePerm("org.settings.manage")
   const t = await getT()
   const sp = await searchParams
-  const [{ data: subs }, { data: plans }, { data: org }, ai] = await Promise.all([
+  const meters = Object.keys(METERS) as Meter[]
+  const [{ data: subs }, { data: plans }, { data: org }, { data: mods }, ...status] = await Promise.all([
     ctx.supabase.from("org_subscriptions").select("id, status, stripe_subscription_id, current_period_end, cancel_at_period_end, plan_id, plans(name, price_cents, interval, currency)").eq("org_id", ctx.org.id).order("created_at", { ascending: false }),
-    ctx.supabase.from("plans").select("id, name, description, price_cents, interval, currency, modules, included").eq("active", true).order("position").order("price_cents"),
+    ctx.supabase.from("plans").select("id, name, description, price_cents, interval, currency, modules, included, plan_group").eq("active", true).order("position").order("price_cents"),
     ctx.supabase.from("orgs").select("stripe_customer_id").eq("id", ctx.org.id).maybeSingle(),
-    meterStatus(ctx.org.id, "ai_tokens"),
+    ctx.supabase.from("org_modules").select("module_key, granted_by").eq("org_id", ctx.org.id).order("module_key"),
+    ...meters.map((m) => meterStatus(ctx.org.id, m)),
   ])
   const live = (subs ?? []).filter((s) => (LIVE as readonly string[]).includes(s.status))
   const price = (p: { price_cents: number; interval: string; currency: string }) => (p.price_cents ? `${t.money(p.price_cents, p.currency)} / ${t.dynamic(`billing.interval.${p.interval}`)}` : t("billing.free"))
-  const tokens = (n: number) => t("billing.tokens", { n: new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n) })
+  const amount = (m: Meter, n: number) => (m === "ai_tokens" ? t("billing.tokens", { n: new Intl.NumberFormat(t.locale, { notation: "compact", maximumFractionDigits: 1 }).format(n) }) : new Intl.NumberFormat(t.locale).format(n))
   const offer = (plans ?? []).filter((p) => !live.some((s) => s.plan_id === p.id))
+  // Another plan of a group the org already has is a switch (Stripe's portal), not a second subscription.
+  const liveGroups = new Set(live.map((s) => (plans ?? []).find((p) => p.id === s.plan_id)?.plan_group).filter(Boolean))
+  const used = meters.map((m, i) => ({ m, ...status[i] })).filter((x) => x.available)
 
   return (
     <div className="grid gap-6">
@@ -57,25 +63,38 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
         )}
       </RowGroup>
 
-      {ai.available && (
+      {used.length > 0 && (
         <RowGroup id="usage" title={t("billing.usage")}>
-          <div className="grid gap-2 px-4 py-3 text-sm">
-            <div className="flex justify-between gap-2">
-              <span>{t("billing.meters.ai_tokens")}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {tokens(ai.used)}
-                {ai.included > 0 && ` / ${tokens(ai.included)}`}
-              </span>
-            </div>
-            {ai.included > 0 && (
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div className={ai.used >= ai.included ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${Math.min(100, (ai.used / ai.included) * 100)}%` }} />
+          {used.map((x) => (
+            <div key={x.m} className="grid gap-2 px-4 py-3 text-sm">
+              <div className="flex justify-between gap-2">
+                <span>{t.dynamic(`billing.meters.${x.m}`)}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {amount(x.m, x.used)}
+                  {x.included > 0 && ` / ${amount(x.m, x.included)}`}
+                </span>
               </div>
-            )}
-            <p className="text-xs text-muted-foreground">{t("billing.usageSince", { date: t.date(ai.since, { dateStyle: "medium" }) })}</p>
-          </div>
+              {x.included > 0 && (
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className={x.used >= x.included ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${Math.min(100, (x.used / x.included) * 100)}%` }} />
+                </div>
+              )}
+            </div>
+          ))}
+          <p className="px-4 pb-3 text-xs text-muted-foreground">{t("billing.usageSince", { date: t.date(used[0].since, { dateStyle: "medium" }) })}</p>
         </RowGroup>
       )}
+
+      <RowGroup id="modules" title={t("billing.modules")}>
+        <ul className="grid gap-1 px-4 py-3 text-sm">
+          {(mods ?? []).map((m) => (
+            <li key={m.module_key} className="flex justify-between gap-2">
+              <span>{t.dynamic(`modules.${m.module_key}.name`)}</span>
+              <span className="text-xs text-muted-foreground">{m.granted_by ? t("billing.fromPlan") : t("billing.granted")}</span>
+            </li>
+          ))}
+        </ul>
+      </RowGroup>
 
       {offer.length > 0 && (
         <RowGroup id="plans" title={t("billing.plans")}>
@@ -96,16 +115,26 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
                     .filter(([k, v]) => k in METERS && v > 0)
                     .map(([k, v]) => (
                       <li key={k}>
-                        {t.dynamic(`billing.meters.${k}`)}: {tokens(v)} {t("billing.perPeriod")}
+                        {t.dynamic(`billing.meters.${k}`)}: {amount(k as Meter, v)} {t("billing.perPeriod")}
                       </li>
                     ))}
                 </ul>
-                <form action={subscribe}>
-                  <input type="hidden" name="plan" value={p.id} />
-                  <SubmitButton size="sm" className="justify-self-start" disabled={!billingReady()}>
-                    {t("billing.subscribe")}
-                  </SubmitButton>
-                </form>
+                {p.plan_group && liveGroups.has(p.plan_group) ? (
+                  org?.stripe_customer_id ? (
+                    <form action={manage}>
+                      <SubmitButton size="sm" variant="outline" className="justify-self-start">
+                        {t("billing.switch")}
+                      </SubmitButton>
+                    </form>
+                  ) : null
+                ) : (
+                  <form action={subscribe}>
+                    <input type="hidden" name="plan" value={p.id} />
+                    <SubmitButton size="sm" className="justify-self-start" disabled={!billingReady()}>
+                      {t("billing.subscribe")}
+                    </SubmitButton>
+                  </form>
+                )}
               </div>
             )
           })}

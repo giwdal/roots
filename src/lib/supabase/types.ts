@@ -1683,14 +1683,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": NonNullable<Json>,"id": string,"included": NonNullable<Json>,"interval": string,"key": string,"modules": (string)[],"name": NonNullable<Json>,"overage": NonNullable<Json>,"position": number,"price_cents": number,"stripe_meter_prices": NonNullable<Json>,"stripe_price_id": string | null,"stripe_product_id": string | null,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": NonNullable<Json>,"id": string,"included": NonNullable<Json>,"interval": string,"key": string,"modules": (string)[],"name": NonNullable<Json>,"overage": NonNullable<Json>,"plan_group": string | null,"position": number,"price_cents": number,"sales_fee": Json | null,"stripe_meter_prices": NonNullable<Json>,"stripe_price_id": string | null,"stripe_product_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key": string,"modules"?: (string)[],"name": NonNullable<Json>,"overage"?: NonNullable<Json>,"position"?: number,"price_cents"?: number,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key": string,"modules"?: (string)[],"name": NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key"?: string,"modules"?: (string)[],"name"?: NonNullable<Json>,"overage"?: NonNullable<Json>,"position"?: number,"price_cents"?: number,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key"?: string,"modules"?: (string)[],"name"?: NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

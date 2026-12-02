@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { reportCounts } from "@/billing/stripe-billing"
 import { generateAllSeries } from "@/shifts/server"
 import { pollTelegram } from "@/integrations/telegram"
 import { deliverDue } from "@/events/worker"
@@ -38,6 +39,8 @@ export async function GET(request: Request) {
   // Empty the trash (soft-deleted rows past their retention).
   const { data: purged } = await createAdminClient().rpc("purge_deleted")
   await createAdminClient().rpc("purge_portal_tokens") // expired portal logins/sessions
+  // Plans priced by count (team, members): once a day the number beyond what's included goes to Stripe (runs hourly; 02 UTC).
+  if (new Date().getUTCHours() === 2) await reportCounts().catch(console.error)
   await createAdminClient().from("email_log").delete().lt("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString()) // mail log: 90 days
   return NextResponse.json({ sent, emails, purged })
 }

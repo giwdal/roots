@@ -2,7 +2,7 @@
 // Flow: createOrder → startCheckout (hosted page at the org's provider) → webhook → markPaid → module fulfilment.
 import { createAdminClient } from "@/lib/supabase/admin"
 import { APP_URL } from "@/lib/url"
-import { currentPrice } from "@/billing/server"
+import { salesFeeFor } from "@/billing/subscriptions"
 import { salesFee } from "@/billing/pricing"
 import { readPassOn } from "./fees"
 import { fulfilment, type PaidOrder } from "./fulfilment"
@@ -75,7 +75,7 @@ export async function createOrder(o: NewOrder): Promise<string> {
       source_id: o.sourceId,
       currency: o.currency ?? "eur",
       amount_total: total,
-      application_fee: salesFee(total, await currentPrice(o.orgId)), // roots' fee from the org's price (/admin/billing)
+      application_fee: salesFee(total, await salesFeeFor(o.orgId)), // roots' fee from the org's plan (none without one)
       customer_email: o.customerEmail?.trim().toLowerCase() || null,
       customer_name: o.customerName?.trim() || null,
       metadata: (o.metadata ?? {}) as never,

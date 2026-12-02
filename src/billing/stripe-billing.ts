@@ -5,7 +5,7 @@ import Stripe from "stripe"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { stripe } from "@/lib/stripe"
 import { METERS, type Meter } from "./plans"
-import { syncModules } from "./subscriptions"
+import { countNow, syncModules } from "./subscriptions"
 
 const db = () => createAdminClient()
 export const billingReady = () => !!process.env.STRIPE_SECRET_KEY
@@ -15,7 +15,8 @@ async function meterId(meter: Meter) {
   const list = await stripe().billing.meters.list({ status: "active", limit: 100 })
   const found = list.data.find((m) => m.event_name === name)
   if (found) return found.id
-  const created = await stripe().billing.meters.create({ display_name: `roots ${meter}`, event_name: name, default_aggregation: { formula: "sum" } })
+  // Usage adds up over the period; a count (team, members) is reported daily and its last value is billed.
+  const created = await stripe().billing.meters.create({ display_name: `roots ${meter}`, event_name: name, default_aggregation: { formula: METERS[meter].kind === "count" ? "last" : "sum" } })
   return created.id
 }
 
@@ -66,8 +67,11 @@ async function customerFor(orgId: string, email: string | null) {
 
 /** Stripe Checkout for a plan; returns the URL to send the person to. Throws message keys. */
 export async function checkoutUrl(orgId: string, planId: string, email: string | null, urls: { success: string; cancel: string }) {
-  const { data: p } = await db().from("plans").select("id, active, stripe_price_id, stripe_meter_prices").eq("id", planId).single()
+  const { data: p } = await db().from("plans").select("id, active, plan_group, stripe_price_id, stripe_meter_prices").eq("id", planId).single()
   if (!p?.active) throw new Error("billing.planUnavailable")
+  // One plan per group (tiers exclude each other): another one of the group is a switch, through Stripe's portal.
+  const { data: live } = await db().from("org_subscriptions").select("plan_id, plans(plan_group)").eq("org_id", orgId).in("status", ["active", "trialing", "past_due"])
+  if (live?.some((s) => s.plan_id === p.id || (p.plan_group && s.plans?.plan_group === p.plan_group))) throw new Error("billing.sameGroup")
   const items = [...(p.stripe_price_id ? [{ price: p.stripe_price_id, quantity: 1 }] : []), ...Object.values(p.stripe_meter_prices as Record<string, string>).map((price) => ({ price }))]
   if (!items.length) throw new Error("billing.planNotSynced")
   const session = await stripe().checkout.sessions.create({
@@ -112,4 +116,31 @@ export async function applySubscription(sub: Stripe.Subscription) {
     .select("id")
     .single()
   if (data) await syncModules(data.id)
+}
+
+/**
+ * Daily (worker): for every Stripe subscription whose plan prices a count (team, members) beyond what it includes, the
+ * number beyond it goes to Stripe (meter with "last": the period's last value is billed). One event per org, meter and day.
+ */
+export async function reportCounts() {
+  if (!billingReady()) return 0
+  const { data: subs } = await db().from("org_subscriptions").select("org_id, plans(included, overage), orgs(stripe_customer_id)").not("stripe_subscription_id", "is", null).in("status", ["active", "trialing", "past_due"])
+  const day = new Date().toISOString().slice(0, 10)
+  let sent = 0
+  for (const s of subs ?? []) {
+    const customer = s.orgs?.stripe_customer_id
+    const overage = (s.plans?.overage ?? {}) as Record<string, unknown>
+    if (!customer) continue
+    for (const meter of (Object.keys(METERS) as Meter[]).filter((m) => METERS[m].kind === "count" && overage[m])) {
+      const included = Number((s.plans?.included as Record<string, number> | null)?.[meter] ?? 0)
+      const beyond = Math.max(0, (await countNow(s.org_id, meter)) - included)
+      try {
+        await stripe().billing.meterEvents.create({ event_name: `roots_${meter}`, payload: { stripe_customer_id: customer, value: String(beyond) }, identifier: `${s.org_id}-${meter}-${day}` })
+        sent++
+      } catch (e) {
+        console.error("count meter", s.org_id, meter, e)
+      }
+    }
+  }
+  return sent
 }

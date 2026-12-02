@@ -7,6 +7,7 @@ import { moneyCents } from "@/lib/inputs"
 import { requirePlatformAdmin } from "@/lib/context"
 import { back } from "@/lib/url"
 import { modules } from "@/modules/registry"
+import { METERS } from "@/billing/plans"
 
 const PATH = "/admin/plans"
 const str = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max)
@@ -21,8 +22,19 @@ export async function savePlan(fd: FormData) {
   const nameDe = str(fd, "name_de", 80)
   if (!/^[a-z0-9_-]{2,40}$/.test(key) || !nameDe) back(retry, { error: t("admin.plans.invalid") })
   const known = new Set(modules.map((m) => m.key))
-  const tokensIncluded = Math.max(0, Math.floor(Number(String(fd.get("ai_included_m") ?? "0").replace(",", ".")) * 1_000_000) || 0)
-  const overPerM = moneyCents(String(fd.get("ai_overage_per_m") ?? "").trim()) ?? 0 // cents per 1 M tokens beyond what's included; empty or 0 = blocked (never free unlimited)
+  // Per component (meter): included amount and price beyond it, both entered per `per` units (AI: per 1 M tokens).
+  // Empty or 0 beyond = blocked at the included amount (never free unlimited); nothing entered = the plan doesn't use it.
+  const included: Record<string, number> = {}
+  const overage: Record<string, { cents_per_unit: number }> = {}
+  for (const [m, def] of Object.entries(METERS)) {
+    const inc = Math.max(0, Math.floor(Number(String(fd.get(`inc_${m}`) ?? "").replace(",", ".")) * def.per) || 0)
+    const over = moneyCents(String(fd.get(`over_${m}`) ?? "").trim()) ?? 0
+    if (inc) included[m] = inc
+    if (over > 0) overage[m] = { cents_per_unit: over / def.per }
+  }
+  const pct = Number(String(fd.get("fee_percent") ?? "").replace(",", ".")) || 0
+  const fixed = moneyCents(String(fd.get("fee_fixed") ?? "")) ?? 0
+  const group = str(fd, "plan_group", 40).toLowerCase()
   const row = {
     key,
     name: { de: nameDe, en: str(fd, "name_en", 80) || nameDe },
@@ -31,8 +43,10 @@ export async function savePlan(fd: FormData) {
     interval: fd.get("interval") === "year" ? "year" : "month",
     price_cents: moneyCents(String(fd.get("price") ?? "0")) ?? 0,
     modules: fd.getAll("modules").map(String).filter((m) => known.has(m)),
-    included: tokensIncluded ? { ai_tokens: tokensIncluded } : {},
-    overage: overPerM > 0 ? { ai_tokens: { cents_per_unit: overPerM / 1_000_000 } } : {},
+    included,
+    overage,
+    sales_fee: fd.get("fee_on") === "on" && (pct > 0 || fixed > 0) ? { percent: Math.min(pct, 50), fixed_cents: fixed } : null,
+    plan_group: /^[a-z0-9_-]{2,40}$/.test(group) ? group : null,
   }
   const { data, error } = id ? await supabase.from("plans").update(row).eq("id", id).select("id").single() : await supabase.from("plans").insert(row).select("id").single()
   if (error) back(retry, { error: error.code === "23505" ? t("admin.plans.keyTaken") : error.message })

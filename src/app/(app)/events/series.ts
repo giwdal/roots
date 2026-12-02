@@ -4,6 +4,9 @@
 export const EVERY = ["week", "2weeks", "month"] as const
 export type Every = (typeof EVERY)[number]
 export const MAX_DATES = 52
+/** What a copy takes along besides the event's own settings (copy_event p_copy). Default = ticket types + guest lists. */
+export const COPY_PARTS = ["ticket_types", "guest_lists", "codes", "shifts", "lineup", "promoters"] as const
+export type CopyPart = (typeof COPY_PARTS)[number]
 
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 

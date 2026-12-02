@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "@/app/(app)/events/series-server"
-import { EVERY, MAX_DATES } from "@/app/(app)/events/series"
+import { COPY_PARTS, EVERY, MAX_DATES } from "@/app/(app)/events/series"
 import { checkEvent, EVENT_SLUG, EVENT_STATUSES, insertEvent, TICKET_NAMES } from "@/app/(app)/events/fields"
 import { deliverSoon } from "@/events/worker"
 import { messages } from "@/i18n/config"
@@ -454,12 +454,13 @@ export const endpoints: Endpoint[] = [
     tag: "Events",
     summary: "Duplicate or repeat an event",
     description:
-      "Creates new events from this one: `first` is the first new start (local time Europe/Berlin, `YYYY-MM-DDTHH:MM`); with `every` (`week`, `2weeks`, `month` = same weekday in the same week of the month) `count` dates in total, sharing one `series_id` with this event. Copied: settings, ticket types with tiers (sales windows move with the date), guest lists without guests. Not copied: tickets, orders, line-up, shifts, discount codes. New events are drafts unless `publish` is true.",
+      "Creates new events from this one: `first` is the first new start (local time Europe/Berlin, `YYYY-MM-DDTHH:MM`); with `every` (`week`, `2weeks`, `month` = same weekday in the same week of the month) `count` dates in total, sharing one `series_id` with this event. Always copied: the event's settings. `copy` picks the rest (default ticket_types + guest_lists): ticket_types (with tiers, sales windows move with the date), guest_lists (without guests), codes (discount codes, validity moves, limits point at the copied types; needs tickets.manage), shifts (same times relative to the event and people needed, no one assigned; needs shifts.manage), lineup, promoters (same access, on the copied guest list). Never copied: tickets, orders. New events are drafts unless `publish` is true.",
     body: z.object({
       first: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
       every: z.enum(EVERY).nullable().optional(),
       count: z.number().int().min(1).max(MAX_DATES).optional().describe("Dates in total when repeating (default 1)"),
       publish: z.boolean().optional(),
+      copy: z.array(z.enum(COPY_PARTS)).optional().describe("What to take along (default ticket_types + guest_lists)"),
     }).strict(),
     response: z.object({ ids: z.array(uuid) }),
     status: 201,

@@ -2822,7 +2822,7 @@ isOneToOne: false
 { Args: { "p_org": string }; Returns: string[]
                            },
 "copy_event":
-{ Args: { "p_event": string,"p_series"?: string,"p_starts": (string)[],"p_status"?: string }; Returns: (string)[]
+{ Args: { "p_copy"?: (string)[],"p_event": string,"p_series"?: string,"p_starts": (string)[],"p_status"?: string }; Returns: (string)[]
                            },
 "course_fill":
 { Args: { "p_course": string }; Returns: undefined

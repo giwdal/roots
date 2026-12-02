@@ -1464,7 +1464,7 @@
     "countsAsVisitNone": "für keine Mitgliedsart (der Event-Typ entscheidet)",
     "series": {
       "repeat": "Duplizieren / Wiederholen",
-      "repeatHint": "Legt neue Events mit allen Einstellungen, Ticketarten und Gästelisten (ohne Gäste) an. Line-up, Schichten und Rabattcodes werden nicht kopiert; jedes Event bleibt danach einzeln bearbeitbar.",
+      "repeatHint": "Legt neue Events mit allen Einstellungen an (Ort, Kapazität, Texte, Einlass …). Was dazu mitkommt, wählst du unten; Zeiten und Gültigkeiten wandern mit dem Datum. Jedes Event bleibt danach einzeln bearbeitbar.",
       "first": "Erster neuer Termin",
       "every": "Wiederholen",
       "once": "Nein, nur eine Kopie",
@@ -1510,7 +1510,16 @@
       },
       "datesTotal": "Termine insgesamt",
       "until": "Bis (letzter Termin)",
-      "datesHint": "Zahl und letzter Termin hängen zusammen: ändere eins, das andere passt sich an. Höchstens {max} Termine."
+      "datesHint": "Zahl und letzter Termin hängen zusammen: ändere eins, das andere passt sich an. Höchstens {max} Termine.",
+      "copyWhat": "Mitnehmen",
+      "copyParts": {
+        "ticket_types": "Ticketarten (mit Preisstufen)",
+        "guest_lists": "Gästelisten (ohne Namen)",
+        "codes": "Rabattcodes",
+        "shifts": "Schichtplan (ohne eingeteilte Personen)",
+        "lineup": "Line-up",
+        "promoters": "Promoter"
+      }
     },
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",
@@ -3889,7 +3898,7 @@
   },
   "portal": {
     "title": "Mitgliederbereich",
-    "intro": "Gib deine E-Mail-Adresse ein. Wir schicken dir einen Link, mit dem du dich anmeldest – ganz ohne Passwort.",
+    "intro": "Melde dich mit deiner bei uns hinterlegten E-Mail-Adresse an, wir senden dir einen Anmeldelink.",
     "email": "E-Mail-Adresse",
     "sendLink": "Link zuschicken",
     "linkSent": "Wenn wir deine Adresse kennen, ist ein Anmeldelink unterwegs. Er ist 30 Minuten gültig.",

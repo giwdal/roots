@@ -225,7 +225,7 @@ export async function repeatEventAction(fd: FormData) {
   const { ctx, t } = await manager()
   const id = idOf(fd)
   const here = `${PATH}/${id}`
-  const r = await repeatEvent(ctx.supabase, ctx.org.id, id, { first: String(fd.get("first") ?? ""), every: String(fd.get("every") ?? ""), count: Number(fd.get("count")), publish: fd.get("publish") === "on" })
+  const r = await repeatEvent(ctx.supabase, ctx.org.id, id, { first: String(fd.get("first") ?? ""), every: String(fd.get("every") ?? ""), count: Number(fd.get("count")), publish: fd.get("publish") === "on", copy: fd.has("copy_present") ? fd.getAll("copy").map(String) : undefined })
   if ("error" in r) back(`${here}?new=repeat`, { error: r.db ? dbError(t, r.db) : t.dynamic(r.error) })
   refreshPublic(ctx.org.id)
   // One copy: open it to adjust; a series: stay here, the series section lists the dates.

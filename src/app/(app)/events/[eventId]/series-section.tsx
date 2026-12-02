@@ -13,7 +13,7 @@ import type { getContext } from "@/lib/context"
 import { toLocalInput } from "@/lib/time"
 import { param, type SearchParams } from "@/lib/url"
 import { cancelEventsAction, repeatEventAction, retimeEventAction } from "../actions"
-import { nextStarts } from "../series"
+import { COPY_PARTS, nextStarts } from "../series"
 import { RepeatFields } from "../repeat-fields"
 
 type Ev = { id: string; series_id: string | null; starts_at: string; ends_at: string | null; status: string }
@@ -72,6 +72,16 @@ export async function SeriesSection({ ctx, t, ev, sp, canManage }: { ctx: Ctx; t
               <DateInput id="sr-first" name="first" type="datetime-local" required defaultValue={nextStarts(toLocalInput(last), "week", 1)[0]} />
             </div>
             <RepeatFields anchor="first" anchorDefault={nextStarts(toLocalInput(last), "week", 1)[0]} countName="count" min={1} noneLabel={t("eventsPage.series.once")} defaultEvery={ev.series_id ? "week" : null} />
+            <fieldset className="grid gap-1">
+              <legend className="mb-1 text-sm font-medium">{t("eventsPage.series.copyWhat")}</legend>
+              <input type="hidden" name="copy_present" value="1" />
+              {COPY_PARTS.filter((c) => (c !== "shifts" || (ctx.modules.has("shifts") && ctx.can("shifts.manage"))) && (c !== "codes" || ctx.can("tickets.manage"))).map((c) => (
+                <label key={c} className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                  <input type="checkbox" className="size-4 accent-primary" name="copy" value={c} defaultChecked={c !== "lineup" && c !== "promoters"} />
+                  {t.dynamic(`eventsPage.series.copyParts.${c}`)}
+                </label>
+              ))}
+            </fieldset>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" name="publish" value="on" defaultChecked={ev.status === "published"} />
               {t("eventsPage.series.publish")}

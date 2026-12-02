@@ -1622,6 +1622,16 @@ begin
       select count(*) into n from public.events where series_id = v_sr and event_type_id = v_ta and status = 'draft'; assert n = 3, 'source + copies: drafts of the same type in the series';
       select count(*) into n from public.events where id = v_e and series_id = v_sr; assert n = 1, 'the source joins the series';
       select count(distinct slug) into n from public.events where series_id = v_sr; assert n = 3, 'every date has its own slug';
+      -- picked parts only: shifts and line-up move with the date, ticket types only when picked
+      reset role;
+      insert into public.ticket_types (org_id, event_id, name, price) values (org_a, v_e, 'Normal', 1000);
+      insert into public.shifts (org_id, event_id, title, starts_at, ends_at, needed) select org_a, v_e, 'Bar', starts_at, starts_at + interval '4 hours', 2 from public.events where id = v_e;
+      insert into public.event_slots (org_id, event_id, title, starts_at) select org_a, v_e, 'DJ', starts_at + interval '1 hour' from public.events where id = v_e;
+      set local role authenticated;
+      v_ids := public.copy_event(v_e, array[now() + interval '21 days'], null, 'draft', array['shifts', 'lineup']);
+      select count(*) into n from public.ticket_types where event_id = v_ids[1];  assert n = 0, 'ticket types not picked';
+      select count(*) into n from public.shifts s join public.events e on e.id = s.event_id where s.event_id = v_ids[1] and s.needed = 2 and s.starts_at = e.starts_at; assert n = 1, 'the shift moves with the date';
+      select count(*) into n from public.event_slots s join public.events e on e.id = s.event_id where s.event_id = v_ids[1] and s.starts_at = e.starts_at + interval '1 hour'; assert n = 1, 'the line-up moves with the date';
       reset role;
       insert into public.events (org_id, title, slug, starts_at) values (v_x, 'Fremd', 'fremd-ev', now()) returning id into v_fe;
       set local role authenticated;
@@ -1629,7 +1639,7 @@ begin
       exception when others then if sqlerrm <> 'not_allowed' then raise; end if; end;
     end;
     reset role;
-    assert not has_function_privilege('anon', 'public.copy_event(uuid, timestamptz[], uuid, text)', 'execute'), 'anon must not copy events';
+    assert not has_function_privilege('anon', 'public.copy_event(uuid, timestamptz[], uuid, text, text[])', 'execute'), 'anon must not copy events';
     -- members-only ticket types: never in the public offer, only via ticket_offer_for (service role)
     declare v_pe uuid;
     begin

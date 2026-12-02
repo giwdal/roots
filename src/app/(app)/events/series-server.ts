@@ -2,14 +2,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { fromLocalInput, toLocalInput } from "@/lib/time"
 import type { Database } from "@/lib/supabase/types"
-import { atTime, EVERY, MAX_DATES, nextStarts, type Every } from "./series"
+import { atTime, EVERY, MAX_DATES, nextStarts, type Every, COPY_PARTS } from "./series"
 
 type Db = SupabaseClient<Database>
 type Fail = { error: string; db?: { code?: string; message: string } }
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** Copies: `first` (local "YYYY-MM-DDTHH:MM") and, with `every`, `count - 1` more dates as one series. */
-export async function repeatEvent(db: Db, orgId: string, id: string, input: { first: string; every?: string | null; count?: number; publish?: boolean }): Promise<Fail | { ids: string[] }> {
+export async function repeatEvent(db: Db, orgId: string, id: string, input: { first: string; every?: string | null; count?: number; publish?: boolean; copy?: string[] }): Promise<Fail | { ids: string[] }> {
   const every = EVERY.find((e) => e === input.every) as Every | undefined
   if (!fromLocalInput(input.first)) return { error: "errors.invalid_time" }
   const locals = [input.first, ...(every ? nextStarts(input.first, every, Math.min(MAX_DATES, Math.max(1, input.count ?? 1)) - 1) : [])]
@@ -20,6 +20,7 @@ export async function repeatEvent(db: Db, orgId: string, id: string, input: { fi
     p_starts: locals.map((l) => fromLocalInput(l)!.toISOString()),
     p_series: every ? (ev.series_id ?? crypto.randomUUID()) : undefined,
     p_status: input.publish ? "published" : "draft",
+    ...(input.copy && { p_copy: input.copy.filter((c) => (COPY_PARTS as readonly string[]).includes(c)) }),
   })
   return error ? { error: "db", db: error } : { ids: data ?? [] }
 }

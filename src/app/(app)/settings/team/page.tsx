@@ -139,6 +139,7 @@ export default async function TeamSettings({ searchParams }: PageProps<"/setting
               <Choice
                 id="member-role"
                 name="role_id"
+                dropdown
                 label={t("members.role")}
                 required
                 defaultValue={editing.role_id}

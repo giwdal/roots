@@ -246,7 +246,7 @@ async function EditOrg({ t, orgId, error, ok }: { t: T; orgId: string; error?: s
             <form action={addMember.bind(null, org.id)} className="grid gap-2 rounded-lg border p-3">
               <Label htmlFor="add-email">{t("admin.orgs.addMember")}</Label>
               <Input id="add-email" name="email" type="email" required placeholder={t("members.email")} />
-              <Choice name="role_id" label={t("members.role")} required defaultValue={roles?.find((r) => !r.is_owner)?.id} options={(roles ?? []).map((r) => ({ value: r.id, label: t.pick(r.name) }))} />
+              <Choice name="role_id" dropdown label={t("members.role")} required defaultValue={roles?.find((r) => !r.is_owner)?.id} options={(roles ?? []).map((r) => ({ value: r.id, label: t.pick(r.name) }))} />
               <SubmitButton variant="outline" className="justify-self-start">
                 {t("admin.orgs.add")}
               </SubmitButton>

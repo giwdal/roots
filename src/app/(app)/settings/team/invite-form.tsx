@@ -39,7 +39,7 @@ export function InviteForm({ roles, defaultRoleId }: { roles: { id: string; name
       </div>
       <div className="grid gap-2">
         <Label htmlFor="invite-role">{t("members.role")}</Label>
-        <Choice id="invite-role" name="role_id" label={t("members.role")} options={roles.map((r) => ({ value: r.id, label: r.name }))} defaultValue={defaultRoleId} required />
+        <Choice id="invite-role" name="role_id" dropdown label={t("members.role")} options={roles.map((r) => ({ value: r.id, label: r.name }))} defaultValue={defaultRoleId} required />
       </div>
       <SaveBar label={t("members.sendInvite")} always />
     </form>

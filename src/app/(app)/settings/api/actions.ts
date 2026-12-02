@@ -52,6 +52,6 @@ export async function setAllowAi(on: boolean): Promise<{ error?: string }> {
   const ctx = await requirePerm("org.integrations.manage")
   const t = await getT()
   const { error } = await ctx.supabase.from("orgs").update({ allow_ai: !!on }).eq("id", ctx.org.id)
-  revalidatePath(PATH)
+  revalidatePath("/settings", "layout")
   return error ? { error: dbError(t, error) } : {}
 }

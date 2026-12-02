@@ -1391,6 +1391,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"org_ai_keys": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"hint": string,"id": string,"models": NonNullable<Json>,"org_id": string,"provider": string,"secret_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"hint"?: string,"id"?: string,"models"?: NonNullable<Json>,"org_id": string,"provider": string,"secret_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"hint"?: string,"id"?: string,"models"?: NonNullable<Json>,"org_id"?: string,"provider"?: string,"secret_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_ai_keys_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"org_billing": {
                   Row: {
                     "bank_name": string | null,"bic": string | null,"city": string | null,"country": string,"created_at": string,"created_by": string | null,"email": string | null,"iban": string | null,"id": string,"invoice_intro": string | null,"invoice_outro": string | null,"legal_name": string | null,"org_id": string,"payment_days": number,"phone": string | null,"postal_code": string | null,"quote_days": number,"quote_intro": string | null,"quote_outro": string | null,"register": string | null,"representatives": string | null,"short_invoices": boolean,"street": string | null,"tax_mode": string,"tax_number": string | null,"template": string,"ticket_vat_rate": number,"updated_at": string,"updated_by": string | null,"vat_id": string | null,"website": string | null
@@ -2891,6 +2911,9 @@ isOneToOne: false
 "delete_integration":
 { Args: { "p_org": string,"p_provider": string }; Returns: undefined
                            },
+"delete_org_ai_key":
+{ Args: { "p_org": string,"p_provider": string }; Returns: undefined
+                           },
 "door_reserve_tickets":
 { Args: { "p_event": string,"p_items": Json,"p_minutes": number,"p_order": string }; Returns: number
                            },
@@ -2931,6 +2954,9 @@ isOneToOne: false
 { Args: { "p_provider": string,"p_user": string }; Returns: string
                            },
 "get_integration_secret":
+{ Args: { "p_org": string,"p_provider": string }; Returns: string
+                           },
+"get_org_ai_key":
 { Args: { "p_org": string,"p_provider": string }; Returns: string
                            },
 "get_subscription_secret":
@@ -3145,6 +3171,9 @@ isOneToOne: false
                            },
 "save_integration":
 { Args: { "p_config": Json,"p_expires_at"?: string,"p_org": string,"p_provider": string,"p_secret"?: string,"p_status"?: string }; Returns: string
+                           },
+"save_org_ai_key":
+{ Args: { "p_hint": string,"p_key": string,"p_models": Json,"p_org": string,"p_provider": string }; Returns: undefined
                            },
 "schedule_worker":
 { Args: { "p_secret"?: string,"p_url": string }; Returns: string

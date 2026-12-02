@@ -8,10 +8,10 @@ import type { getContext } from "@/lib/context"
 import { SproutRefresh } from "@/components/sprout/refresh"
 import { deleteAiKeyAction } from "./ai-actions"
 
-/** KI-Assistent: the person's own API keys (one per provider) as rows; Sprout offers their models. Adding = ?new=key. */
+/** Organisation › KI: the org's own API keys (one per provider) as rows; Sprout offers their models to the team. Adding = ?new=key. */
 export async function AiKeys({ ctx }: { ctx: Awaited<ReturnType<typeof getContext>> }) {
   const t = await getT()
-  const { data: keys } = await ctx.supabase.from("ai_keys").select("provider, hint, models, updated_at").eq("user_id", ctx.userId).order("provider")
+  const { data: keys } = await ctx.supabase.from("org_ai_keys").select("provider, hint, models, updated_at").eq("org_id", ctx.org.id).order("provider")
   return (
     <RowGroup id="ai" title={t("sprout.keysTitle")} description={t("sprout.keysHint")}>
       <SproutRefresh stamp={(keys ?? []).map((k) => `${k.provider}${k.updated_at}`).join()} />
@@ -33,7 +33,7 @@ export async function AiKeys({ ctx }: { ctx: Awaited<ReturnType<typeof getContex
         </div>
       ))}
       <div className="px-4 py-2">
-        <AddLink href="/settings/ai?new=key">{t("sprout.addKey")}</AddLink>
+        <AddLink href="/settings/assistant?new=key">{t("sprout.addKey")}</AddLink>
       </div>
     </RowGroup>
   )

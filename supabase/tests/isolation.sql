@@ -767,6 +767,20 @@ begin
     perform set_config('request.jwt.claims', '{}', true);
   end;
 
+  -- Org AI keys: only integration managers of the org save them; B can't, nobody but the service role reads the key
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    perform public.save_org_ai_key(org_a, 'anthropic', 'sk-ant-x', '…x', '[]');
+    assert false, 'B saved an AI key for A';
+  exception when raise_exception then null; end;
+  begin
+    perform public.get_org_ai_key(org_a, 'anthropic');
+    assert false, 'a person read an org AI key';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  perform set_config('request.jwt.claims', '{}', true);
+
   -- Event capacity + waiting list: capacity caps all types, a freed seat is offered (held) to the next in line,
   -- only the claim token can take it; B / anon see nothing
   declare v_ev uuid; v_type uuid; v_o1 uuid; v_o2 uuid; v_tok text;

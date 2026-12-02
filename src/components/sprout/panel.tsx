@@ -173,11 +173,15 @@ export function SproutPanel({ orgId }: { orgId: string }) {
         // Neither roots KI (plan) nor an own key: what Sprout looks like, and the two ways to get it.
         <UpgradeGate
           title={t("sprout.gateTitle")}
-          text={t("sprout.gateText")}
-          actions={[
-            { href: "/settings/subscription", label: t("sprout.gateSubscribe"), primary: true },
-            { href: "/settings/ai", label: t("sprout.addKeyLink") },
-          ]}
+          text={setup.canSetUp ? t("sprout.gateText") : `${t("sprout.gateText")} ${t("sprout.gateAskAdmin")}`}
+          actions={
+            setup.canSetUp
+              ? [
+                  { href: "/settings/subscription", label: t("sprout.gateSubscribe"), primary: true },
+                  { href: "/settings/assistant", label: t("sprout.gateSetUp") },
+                ]
+              : []
+          }
           preview={
             <div className="grid gap-3 text-sm">
               <p className="justify-self-end rounded-2xl bg-muted px-3 py-2">{t("sprout.gateQ1")}</p>

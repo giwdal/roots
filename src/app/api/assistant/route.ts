@@ -27,12 +27,10 @@ export async function POST(request: Request) {
   const modelId = rest.join(":")
   if (!(provider in PROVIDERS) || !modelId) return fail(t("sprout.pickModel"))
 
-  const [{ data: org }, { data: session }, model] = await Promise.all([
-    ctx.supabase.from("orgs").select("allow_ai").eq("id", ctx.org.id).maybeSingle(),
+  const [{ data: session }, model] = await Promise.all([
     ctx.supabase.auth.getSession(),
-    provider === "roots" ? rootsModel() : modelFor(ctx.userId, provider as Provider, modelId),
+    provider === "roots" ? rootsModel() : modelFor(ctx.org.id, provider as Provider, modelId),
   ])
-  if (org?.allow_ai === false) return fail(t("sprout.aiOff"), 403)
   if (!model) return fail(t("sprout.noKey", { provider: PROVIDERS[provider as Provider].label }))
   // roots KI: only with a plan that includes it, within the org's amount for this period and the person's brakes.
   const roots = provider === "roots"

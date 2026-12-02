@@ -284,7 +284,8 @@
       "website": "Website",
       "security": "Security",
       "ai": "AI assistant",
-      "subscription": "Subscription"
+      "subscription": "Subscription",
+      "assistant": "AI"
     },
     "areasIntro": "Settings that only concern one area open from the gear at the top of that area – or from here.",
     "areasNone": "None of your areas has settings you're allowed to change.",
@@ -315,7 +316,8 @@
     "confirmDisconnect": "Disconnect the app?",
     "confirmDisconnectHint": "It loses access at once and has to be connected again.",
     "confirmAiOff": "Turn AI apps off?",
-    "confirmAiOffHint": "Every connected AI app of this organisation is disconnected at once."
+    "confirmAiOffHint": "Every connected AI app of this organisation is disconnected at once.",
+    "aiConnectOff": "Your organisation doesn't allow connecting own AI apps right now."
   },
   "general": {
     "name": "Name",
@@ -6672,8 +6674,8 @@
   },
   "sprout": {
     "name": "Sprout",
-    "keysTitle": "AI assistant (Sprout)",
-    "keysHint": "Sprout works with your own key from Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini) or xAI (Grok). The key is stored encrypted and only used on the server; usage is billed to your account with the provider.",
+    "keysTitle": "Own AI keys",
+    "keysHint": "For Sprout across the team. The key stays secret; the team only sees which models exist.",
     "addKey": "Add an API key",
     "saveKey": "Check & save",
     "deleteKey": "Remove key",
@@ -6772,7 +6774,12 @@
     "gateQ1": "How many tickets are sold for Friday?",
     "gateA1": "For “Session #8” on Friday 142 tickets are sold, 58 still free.",
     "gateQ2": "Send all trial members a reminder.",
-    "gateA2": "I prepared an email to 23 trial members. Shall I send it?"
+    "gateA2": "I prepared an email to 23 trial members. Shall I send it?",
+    "rootsTitle": "roots AI for Sprout",
+    "rootsOn": "Sprout runs on roots AI (included in your plan). Own keys aren't needed then.",
+    "rootsOff": "Without the Sprout plan, Sprout uses your own keys (below). With the plan it runs on roots AI:",
+    "gateSetUp": "Add a key",
+    "gateAskAdmin": "Ask your admins: Sprout can be set up under Settings → AI."
   },
   "domains": {
     "intro": "Shows your public pages – events, ticket shop, forms, member portal – under your own address. Until then they're here: {url}",

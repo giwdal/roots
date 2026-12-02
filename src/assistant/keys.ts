@@ -27,9 +27,9 @@ export async function fetchModels(provider: Exclude<Provider, "roots">, key: str
   return { models: pickModels(provider, body) }
 }
 
-/** AI SDK model for the person's stored key, or null without a key. */
-export async function modelFor(userId: string, provider: Provider, modelId: string) {
-  const { data: apiKey } = await createAdminClient().rpc("get_ai_key", { p_user: userId, p_provider: provider })
+/** AI SDK model for the org's stored key of this provider, or null without one. */
+export async function modelFor(orgId: string, provider: Provider, modelId: string) {
+  const { data: apiKey } = await createAdminClient().rpc("get_org_ai_key", { p_org: orgId, p_provider: provider })
   if (!apiKey) return null
   if (provider === "anthropic") return createAnthropic({ apiKey })(modelId)
   if (provider === "openai") return createOpenAI({ apiKey })(modelId)

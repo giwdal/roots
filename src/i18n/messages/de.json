@@ -284,7 +284,8 @@
       "website": "Website",
       "security": "Sicherheit",
       "ai": "KI-Assistent",
-      "subscription": "Abo"
+      "subscription": "Abo",
+      "assistant": "KI"
     },
     "areasIntro": "Einstellungen, die nur einen Bereich betreffen, öffnest du dort über das Zahnrad oben – oder hier gesammelt.",
     "areasNone": "Für deine Bereiche gibt es keine eigenen Einstellungen, die du ändern darfst.",
@@ -315,7 +316,8 @@
     "confirmDisconnect": "App trennen?",
     "confirmDisconnectHint": "Sie verliert sofort den Zugriff und muss neu verbunden werden.",
     "confirmAiOff": "KI-Apps ausschalten?",
-    "confirmAiOffHint": "Alle verbundenen KI-Apps dieser Organisation werden sofort getrennt."
+    "confirmAiOffHint": "Alle verbundenen KI-Apps dieser Organisation werden sofort getrennt.",
+    "aiConnectOff": "Eure Organisation erlaubt gerade nicht, eigene KI-Apps zu verbinden."
   },
   "general": {
     "name": "Name",
@@ -6672,8 +6674,8 @@
   },
   "sprout": {
     "name": "Sprout",
-    "keysTitle": "KI-Assistent (Sprout)",
-    "keysHint": "Sprout arbeitet mit deinem eigenen Schlüssel von Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini) oder xAI (Grok). Der Schlüssel wird verschlüsselt gespeichert und nur auf dem Server benutzt; die Kosten laufen über dein Konto beim Anbieter.",
+    "keysTitle": "Eigene KI-Schlüssel",
+    "keysHint": "Für Sprout im ganzen Team. Der Schlüssel bleibt geheim; das Team sieht nur, welche Modelle es gibt.",
     "addKey": "API-Schlüssel hinzufügen",
     "saveKey": "Prüfen & speichern",
     "deleteKey": "Schlüssel entfernen",
@@ -6772,7 +6774,12 @@
     "gateQ1": "Wie viele Tickets sind für Freitag verkauft?",
     "gateA1": "Für „Session #8“ am Freitag sind 142 Tickets verkauft, 58 noch frei.",
     "gateQ2": "Schick allen Trial-Mitgliedern eine Erinnerung.",
-    "gateA2": "Ich habe eine E-Mail an 23 Trial-Mitglieder vorbereitet. Soll ich sie senden?"
+    "gateA2": "Ich habe eine E-Mail an 23 Trial-Mitglieder vorbereitet. Soll ich sie senden?",
+    "rootsTitle": "roots KI für Sprout",
+    "rootsOn": "Sprout läuft auf roots KI (im Abo enthalten). Eigene Schlüssel sind dann nicht nötig.",
+    "rootsOff": "Ohne Sprout-Abo nutzt Sprout eure eigenen Schlüssel (unten). Mit dem Abo läuft es auf roots KI:",
+    "gateSetUp": "Schlüssel hinterlegen",
+    "gateAskAdmin": "Frag eure Admins: Sprout lässt sich unter Einstellungen → KI einrichten."
   },
   "domains": {
     "intro": "Zeigt eure öffentlichen Seiten – Events, Ticketshop, Formulare, Mitgliederportal – unter eurer eigenen Adresse. Bis dahin sind sie hier erreichbar: {url}",

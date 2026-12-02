@@ -3229,6 +3229,12 @@
     "openSummary": "Offen: {open} · davon überfällig: {overdue}",
     "generate": "Beiträge erzeugen",
     "generateHint": "Erzeugt die Beiträge aller Zeiträume, die im gewählten Bereich beginnen. Mehrfach ausführen erzeugt nichts doppelt.",
+    "generateRange": "Zeitraum",
+    "generateRanges": {
+      "month": "Letzter Monat",
+      "quarter": "Letztes Quartal",
+      "year": "Dieses Jahr"
+    },
     "from": "Von",
     "to": "Bis",
     "rangeInvalid": "Bitte einen gültigen Zeitraum (höchstens 2 Jahre) wählen.",

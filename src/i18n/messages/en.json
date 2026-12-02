@@ -3229,6 +3229,12 @@
     "openSummary": "Open: {open} · overdue: {overdue}",
     "generate": "Generate dues",
     "generateHint": "Creates the dues of all periods starting in the chosen range. Running it again creates no duplicates.",
+    "generateRange": "Range",
+    "generateRanges": {
+      "month": "Last month",
+      "quarter": "Last quarter",
+      "year": "This year"
+    },
     "from": "From",
     "to": "To",
     "rangeInvalid": "Pick a valid range (at most 2 years).",

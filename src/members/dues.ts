@@ -81,6 +81,12 @@ export function periodOf(interval: Exclude<Interval, "none">, day: string) {
   return periods(interval, `${y - 1}-12-01`, day).at(-1)!
 }
 
+/** The billing period before the one that contains `day` (last month, last quarter …). */
+export function previousPeriod(interval: Exclude<Interval, "none">, day: string) {
+  const [y, m, d] = parts(periodOf(interval, day).start)
+  return periodOf(interval, iso(y, m - 1, d - 1))
+}
+
 /** Who "Erinnerung an alle Überfälligen" mails, as sendReminders() picks them: overdue, open, not in a SEPA run. */
 export function reminderScope(open: { membership_id: string; amount_cents: number; due_on: string; run_id: string | null }[], today: string) {
   const due = open.filter((d) => d.due_on < today && !d.run_id)

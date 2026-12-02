@@ -9,7 +9,7 @@ import { Notice } from "@/components/notice"
 import { NumberRangeFields } from "@/components/number-range-form"
 import { FormCard, Page, PageHeader } from "@/components/page"
 import { SaveBar } from "@/components/save-bar"
-import { AddLink, RowGroup } from "@/components/section"
+import { AddLink, RowGroup, Section } from "@/components/section"
 import { TypedInput } from "@/components/typed-input"
 import { UrlSheet } from "@/components/url-sheet"
 import { Badge } from "@/components/ui/badge"
@@ -150,59 +150,67 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
   const offered = eventTypes.filter((e) => e.active || counted.includes(e.id))
   const id = type?.id ?? "new"
   return (
-    <form action={saveType} className="grid gap-4">
+    <form action={saveType} className="grid gap-6">
       {type && <input type="hidden" name="id" value={type.id} />}
-      <Field id={`t-name-${id}`} name="name" label={t("membership.typeName")} required maxLength={100} defaultValue={type?.name ?? ""} placeholder={type ? undefined : t("membership.typePlaceholder")} />
-      <div className="flex flex-wrap gap-4">
-        <div className="grid content-start gap-2">
-          <Label htmlFor={`t-fee-${id}`}>{t("membership.fee")}</Label>
-          <TypedInput kind="money" id={`t-fee-${id}`} name="fee" defaultValue={type?.fee_cents ? formatMoney(type.fee_cents) : ""} />
+      <div className="grid gap-4">
+        <Field id={`t-name-${id}`} name="name" label={t("membership.typeName")} required maxLength={100} defaultValue={type?.name ?? ""} placeholder={type ? undefined : t("membership.typePlaceholder")} />
+        {type && (
+          <div className="grid gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="hidden" name="active" value="off" />
+              <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} aria-describedby={`t-active-hint-${id}`} />
+              {t("membership.typeActive")}
+            </label>
+            <p id={`t-active-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.typeActiveHint")}</p>
+          </div>
+        )}
+      </div>
+      <Section title={t("membership.costsSection")}>
+        <div className="grid gap-4">
+          <div className="grid content-start gap-2">
+            <Label htmlFor={`t-entry-${id}`}>{t("membership.entryFee")}</Label>
+            <TypedInput kind="money" id={`t-entry-${id}`} name="entry_fee" defaultValue={type?.entry_fee_cents ? formatMoney(type.entry_fee_cents) : ""} />
+          </div>
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+              <div className="grid content-start gap-2">
+                <Label htmlFor={`t-fee-${id}`}>{t("membership.fee")}</Label>
+                <TypedInput kind="money" id={`t-fee-${id}`} name="fee" defaultValue={type?.fee_cents ? formatMoney(type.fee_cents) : ""} />
+              </div>
+              <label className="flex h-(--control) items-center gap-2 text-sm">
+                <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} aria-describedby={`t-min-hint-${id}`} />
+                {t("membership.feeIsMinimum")}
+              </label>
+            </div>
+            <p id={`t-min-hint-${id}`} className="text-xs text-muted-foreground">{t("membership.feeIsMinimumHint")}</p>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`t-int-${id}`}>{t("membership.interval")}</Label>
+            <Choice id={`t-int-${id}`} name="interval" label={t("membership.interval")} required defaultValue={type?.interval ?? "year"} options={INTERVALS.map((i) => ({ value: i, label: t(`membership.intervals.${i}`) }))} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
+            <Choice id={`t-prorate-${id}`} name="prorate" dropdown label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
+            <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
+          </div>
+        </div>
+      </Section>
+      <div className="grid gap-4 border-t pt-5">
+        <div className="grid gap-2">
+          <Label htmlFor={`t-notice-${id}`}>{t("membership.noticeMonths")}</Label>
+          <TypedInput kind="number" id={`t-notice-${id}`} name="notice_months" min={0} max={24} defaultValue={type?.notice_months ?? 0} />
         </div>
         <div className="grid content-start gap-2">
-          <Label htmlFor={`t-entry-${id}`}>{t("membership.entryFee")}</Label>
-          <TypedInput kind="money" id={`t-entry-${id}`} name="entry_fee" defaultValue={type?.entry_fee_cents ? formatMoney(type.entry_fee_cents) : ""} />
+          <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
+          <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} placeholder="∞" />
         </div>
+        {offered.length > 0 && (
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium">{t("membership.countRule")}</legend>
+            <AllOrSome name="visit_event_types" allLabel={t("membership.countAll")} options={offered.map((e) => ({ value: e.id, label: e.name }))} defaultValue={counted} />
+          </fieldset>
+        )}
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`t-int-${id}`}>{t("membership.interval")}</Label>
-        <Choice id={`t-int-${id}`} name="interval" label={t("membership.interval")} required defaultValue={type?.interval ?? "year"} options={INTERVALS.map((i) => ({ value: i, label: t(`membership.intervals.${i}`) }))} />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`t-notice-${id}`}>{t("membership.noticeMonths")}</Label>
-        <TypedInput kind="number" id={`t-notice-${id}`} name="notice_months" min={0} max={24} defaultValue={type?.notice_months ?? 3} />
-      </div>
-      <div className="grid content-start gap-2">
-        <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
-        <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} placeholder="∞" />
-      </div>
-      {offered.length > 0 && (
-        <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">{t("membership.countRule")}</legend>
-          <AllOrSome name="visit_event_types" allLabel={t("membership.countAll")} options={offered.map((e) => ({ value: e.id, label: e.name }))} defaultValue={counted} />
-        </fieldset>
-      )}
-      <div className="grid gap-2">
-        <Label htmlFor={`t-prorate-${id}`}>{t("membership.prorate")}</Label>
-        <Choice id={`t-prorate-${id}`} name="prorate" dropdown label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
-        <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
-      </div>
-      <div className="grid gap-1">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} aria-describedby={`t-min-hint-${id}`} />
-          {t("membership.feeIsMinimum")}
-        </label>
-        <p id={`t-min-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.feeIsMinimumHint")}</p>
-      </div>
-      {type && (
-        <div className="grid gap-1 border-t pt-4">
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="hidden" name="active" value="off" />
-            <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} aria-describedby={`t-active-hint-${id}`} />
-            {t("membership.typeActive")}
-          </label>
-          <p id={`t-active-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.typeActiveHint")}</p>
-        </div>
-      )}
       <SaveBar label={type ? undefined : t("membership.createType")} always={!type} />
     </form>
   )

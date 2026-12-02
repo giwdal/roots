@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: "roots", template: "%s – roots" },
     description: t("meta.description"),
-    icons: { icon: "/favicon.ico", apple: "/app-icon/180" },
+    icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico", sizes: "any" }], apple: "/app-icon/180" },
     // Home-screen App on iOS: standalone, content under a translucent status bar (safe areas are handled).
     appleWebApp: { capable: true, title: "roots", statusBarStyle: "black-translucent" },
   };

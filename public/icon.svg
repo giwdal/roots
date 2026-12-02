@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>path{fill:#171717;stroke:#171717}@media (prefers-color-scheme:dark){path{fill:#fafafa;stroke:#fafafa}}</style>
+  <path d="M16 28.5c-.2-4.5.3-8.5 1-12" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M16.6 16.2C16.4 9.6 11.6 5.3 3.5 5.9c-.4 7.4 4.6 11.4 13.1 10.3Z" stroke-width="0"/>
+  <path d="M17.2 14.4c.8-5.6 5-9 11.3-8.3.3 6.2-3.9 9.5-11.3 8.3Z" stroke-width="0"/>
+  <path d="M8.5 28.5h15" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

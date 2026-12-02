@@ -1,5 +1,5 @@
 // Server side of the providers: check a key and list its chat models (one request to the provider), and the AI SDK
-// model for a stored key. Keys come from Vault (get_ai_key, service role) and never leave the server.
+// model for a stored key. Keys come from Vault (get_org_ai_key, service role) and never leave the server.
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogle } from "@ai-sdk/google"
 import { createOpenAI } from "@ai-sdk/openai"

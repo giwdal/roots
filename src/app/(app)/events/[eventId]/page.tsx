@@ -146,10 +146,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const properties = [
     prop("starts_at", t("eventsPage.startsAtShort"), toLocalInput(ev.starts_at), { kind: "datetime", display: at(ev.starts_at) }),
     prop("ends_at", t("eventsPage.endsAtShort"), ev.ends_at ? toLocalInput(ev.ends_at) : null, { kind: "datetime", display: ev.ends_at ? at(ev.ends_at) : undefined }),
-    ...((locations?.length ?? 0) > 0 || ev.locations
-      ? [prop("location_id", t("eventsPage.savedPlace"), ev.location_id, { kind: "choice", options: (locations ?? []).map((l) => ({ value: l.id, label: l.name })), display: ev.locations?.name })]
-      : []),
-    prop("venue_name", t("eventsPage.venueNameShort"), ev.venue_name),
+    // Ort = a saved place (search, or create by typing a new name); its name, address and capacity are copied onto the event.
+    prop("location_id", t("eventsPage.venueNameShort"), ev.location_id, { kind: "choice", creatable: true, options: (locations ?? []).map((l) => ({ value: l.id, label: l.name })), display: ev.location_id ? (ev.locations?.name ?? ev.venue_name) : (ev.venue_name ?? undefined) }),
     prop("venue_address", t("eventsPage.venueAddressShort"), ev.venue_address),
     prop("capacity", t("eventsPage.capacityShort"), ev.capacity == null ? null : String(ev.capacity), { kind: "number", display: ev.capacity == null ? undefined : String(ev.capacity) }),
     ...((limitTypes?.length ?? 0) > 0

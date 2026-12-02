@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { CheckIcon, Loader2Icon } from "lucide-react"
+import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DateInput } from "@/components/date-input"
@@ -36,6 +36,7 @@ export function InlineField({
   display,
   disabled,
   emptyLabel,
+  creatable,
 }: {
   action: PatchAction
   id: string
@@ -47,6 +48,7 @@ export function InlineField({
   display?: React.ReactNode // how the saved value looks when it isn't being edited (link, badge …)
   disabled?: boolean
   emptyLabel?: string // what no value means ("0,00 € (Mitgliedsart)", "Überweisung (automatisch)"), instead of "Leer"
+  creatable?: boolean // kind "choice": a typed name that matches no option saves "new:<name>" (the action creates it)
 }) {
   const t = useT()
   const router = useRouter()
@@ -97,11 +99,11 @@ export function InlineField({
     return (
       <Popover open={open} onOpenChange={(o) => (setOpen(o), setFilter(""))}>
         <PopoverTrigger className={cn(GHOST, "flex items-center gap-2 text-left")} aria-label={t("common.editField", { field: label })}>
-          <span className="min-w-0 flex-1 truncate">{current ? (display ?? current.label) : empty}</span>
+          <span className="min-w-0 flex-1 truncate">{current ? (display ?? current.label) : (display ?? empty)}</span>
           {spinner}
         </PopoverTrigger>
         <PopoverContent sheet title={label} align="start" className="w-64 p-1">
-          {(options?.length ?? 0) > 7 && (
+          {(creatable || (options?.length ?? 0) > 7) && (
             <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("common.search")} className="mb-1 h-(--control-sm) w-full rounded-md bg-muted/60 px-2 text-sm outline-none" />
           )}
           <div className="grid max-h-72 overflow-y-auto">
@@ -116,6 +118,11 @@ export function InlineField({
                 {o.value === (value ?? "") && <CheckIcon className="size-4 text-muted-foreground" />}
               </button>
             ))}
+            {creatable && filter.trim() && !options?.some((o) => o.label.toLocaleLowerCase() === filter.trim().toLocaleLowerCase()) && (
+              <button type="button" onClick={() => (setOpen(false), save(`new:${filter.trim()}`))} className="flex min-h-(--control-sm) items-center gap-2 rounded-md px-2 text-left text-sm text-[var(--link)] hover:bg-muted max-md:min-h-12">
+                <PlusIcon className="size-4" /> {t("common.createNamed", { name: filter.trim() })}
+              </button>
+            )}
           </div>
         </PopoverContent>
       </Popover>

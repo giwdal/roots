@@ -133,7 +133,16 @@ export async function patchEvent(fd: FormData): Promise<{ error?: string }> {
       if ((value || f === "starts_at") && !at) return { error: t("errors.invalid_time") }
       update = { [f]: at?.toISOString() ?? null }
     } else if (f === "capacity") update = { capacity: value ? Number(value.replace(/\./g, "")) : null }
-    else if (f === "location_id" || f === "email_template_id") {
+    else if (f === "location_id" && value) {
+      // A saved place (or a new one by name: "new:<name>"): the event links it and copies its name, address, capacity.
+      const { data: loc } = value.startsWith("new:")
+        ? await ctx.supabase.from("locations").insert({ org_id: ctx.org.id, name: value.slice(4).trim().slice(0, 200) }).select("id, name, address, capacity").single()
+        : UUID.test(value)
+          ? await ctx.supabase.from("locations").select("id, name, address, capacity").eq("id", value).eq("org_id", ctx.org.id).maybeSingle()
+          : { data: null }
+      if (!loc) return { error: t("errors.invalid_input") }
+      update = { location_id: loc.id, venue_name: loc.name, ...(loc.address && { venue_address: loc.address }), ...(loc.capacity && { capacity: loc.capacity }) }
+    } else if (f === "location_id" || f === "email_template_id") {
       // Only one of this org's places / templates.
       const { data: own } = value && UUID.test(value) ? await ctx.supabase.from(f === "location_id" ? "locations" : "email_templates").select("id").eq("id", value).eq("org_id", ctx.org.id).maybeSingle() : { data: null }
       if (value && !own) return { error: t("errors.invalid_input") }

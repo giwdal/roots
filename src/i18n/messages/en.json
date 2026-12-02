@@ -66,7 +66,8 @@
       "other": "{count} items restored."
     },
     "yes": "yes",
-    "no": "no"
+    "no": "no",
+    "createNamed": "Create “{name}”"
   },
   "auth": {
     "title": "Sign in to roots",

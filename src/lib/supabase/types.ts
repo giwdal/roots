@@ -1479,17 +1479,23 @@ isOneToOne: false
                   ]
                 },"org_modules": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"module_key": string,"org_id": string,"updated_at": string,"updated_by": string | null
+                    "created_at": string,"created_by": string | null,"granted_by": string | null,"id": string,"module_key": string,"org_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"module_key": string,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"granted_by"?: string | null,"id"?: string,"module_key": string,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"module_key"?: string,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "created_at"?: string,"created_by"?: string | null,"granted_by"?: string | null,"id"?: string,"module_key"?: string,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "org_modules_granted_by_fkey"
+      columns: ["granted_by"]
+isOneToOne: false
+      referencedRelation: "org_subscriptions"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "org_modules_org_id_fkey"
       columns: ["org_id"]
 isOneToOne: false
@@ -1537,16 +1543,42 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"orgs": {
+                },"org_subscriptions": {
                   Row: {
-                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"site_domain": string | null,"slug": string,"updated_at": string,"updated_by": string | null
+                    "cancel_at_period_end": boolean,"created_at": string,"created_by": string | null,"current_period_end": string | null,"current_period_start": string | null,"id": string,"org_id": string,"plan_id": string,"status": string,"stripe_subscription_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug": string,"updated_at"?: string,"updated_by"?: string | null
+                    "cancel_at_period_end"?: boolean,"created_at"?: string,"created_by"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"id"?: string,"org_id": string,"plan_id": string,"status": string,"stripe_subscription_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "cancel_at_period_end"?: boolean,"created_at"?: string,"created_by"?: string | null,"current_period_end"?: string | null,"current_period_start"?: string | null,"id"?: string,"org_id"?: string,"plan_id"?: string,"status"?: string,"stripe_subscription_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_subscriptions_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "org_subscriptions_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "plans"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"orgs": {
+                  Row: {
+                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"site_domain": string | null,"slug": string,"stripe_customer_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug": string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug"?: string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -1648,6 +1680,20 @@ isOneToOne: false
       referencedRelation: "pay_payments"
       referencedColumns: ["id"]
     }
+                  ]
+                },"plans": {
+                  Row: {
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": NonNullable<Json>,"id": string,"included": NonNullable<Json>,"interval": string,"key": string,"modules": (string)[],"name": NonNullable<Json>,"overage": NonNullable<Json>,"position": number,"price_cents": number,"stripe_meter_prices": NonNullable<Json>,"stripe_price_id": string | null,"stripe_product_id": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key": string,"modules"?: (string)[],"name": NonNullable<Json>,"overage"?: NonNullable<Json>,"position"?: number,"price_cents"?: number,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key"?: string,"modules"?: (string)[],"name"?: NonNullable<Json>,"overage"?: NonNullable<Json>,"position"?: number,"price_cents"?: number,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"platform_admins": {
                   Row: {
@@ -2524,6 +2570,26 @@ isOneToOne: false
       columns: ["task_id"]
 isOneToOne: false
       referencedRelation: "tasks"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"usage_records": {
+                  Row: {
+                    "at": string,"created_at": string,"created_by": string | null,"id": string,"meter": string,"note": string | null,"org_id": string,"quantity": number,"stripe_reported": number,"updated_at": string,"updated_by": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"meter": string,"note"?: string | null,"org_id": string,"quantity": number,"stripe_reported"?: number,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"meter"?: string,"note"?: string | null,"org_id"?: string,"quantity"?: number,"stripe_reported"?: number,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "usage_records_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
       referencedColumns: ["id"]
     }
                   ]

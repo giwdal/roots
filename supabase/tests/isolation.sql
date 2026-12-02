@@ -736,6 +736,37 @@ begin
     reset role;
   end;
 
+  -- Plans + subscriptions + usage: only platform admins write plans/subscriptions; orgs read only their own
+  declare v_plan uuid;
+  begin
+    insert into public.plans (key, name) values ('iso-plan', '{"de": "Test"}') returning id into v_plan;
+    insert into public.org_subscriptions (org_id, plan_id, status) values (org_a, v_plan, 'active');
+    insert into public.usage_records (org_id, meter, quantity) values (org_a, 'ai_tokens', 100);
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.org_subscriptions where org_id = org_a; assert n = 0, 'B sees subscriptions of A';
+    select count(*) into n from public.usage_records where org_id = org_a;     assert n = 0, 'B sees usage of A';
+    select count(*) into n from public.plans where key = 'iso-plan';           assert n = 1, 'signed-in people see plans';
+    begin
+      insert into public.plans (key, name) values ('iso-hack', '{"de": "X"}');
+      assert false, 'a non-admin created a plan';
+    exception when insufficient_privilege then null; end;
+    begin
+      insert into public.org_subscriptions (org_id, plan_id, status) values (org_b, v_plan, 'active');
+      assert false, 'an org subscribed itself without paying';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.org_subscriptions where org_id = org_a; assert n = 1, 'A (owner) sees its subscription';
+    begin
+      update public.orgs set stripe_customer_id = 'cus_hack' where id = org_a;
+      assert false, 'an owner set the Stripe customer';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', '{}', true);
+  end;
+
   -- Event capacity + waiting list: capacity caps all types, a freed seat is offered (held) to the next in line,
   -- only the claim token can take it; B / anon see nothing
   declare v_ev uuid; v_type uuid; v_o1 uuid; v_o2 uuid; v_tok text;

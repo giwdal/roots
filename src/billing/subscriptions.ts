@@ -1,0 +1,90 @@
+// Subscriptions to roots' plans (server side, service role): which plans an org has, what it may use, recording usage
+// (and billing the part beyond a plan's included amount through Stripe), and the modules a subscription switches on.
+// Writes come from the Stripe webhook (stripe-billing.ts) and platform admins; orgs only read.
+import { createAdminClient } from "@/lib/supabase/admin"
+import { stripe } from "@/lib/stripe"
+import { allowance, mayUse, overagePart, type Meter, type PlanRules } from "./plans"
+
+const db = () => createAdminClient()
+export const LIVE = ["active", "trialing", "past_due"] as const
+
+/** Features that need a plan: a meter (usage-based) and/or modules. New gated feature = an entry here; check it with hasFeature(). */
+export const FEATURES = { sprout: { meter: "ai_tokens" as Meter } } as const
+export type Feature = keyof typeof FEATURES
+
+export async function liveSubscriptions(orgId: string) {
+  const { data } = await db()
+    .from("org_subscriptions")
+    .select("id, status, stripe_subscription_id, current_period_start, current_period_end, cancel_at_period_end, plans(id, key, name, modules, included, overage, interval, price_cents)")
+    .eq("org_id", orgId)
+    .in("status", [...LIVE])
+  return (data ?? []).filter((s) => s.plans)
+}
+
+/** Start of the current usage period: the latest period start of the org's subscriptions, else the first of the month. */
+function periodStart(subs: Awaited<ReturnType<typeof liveSubscriptions>>) {
+  const starts = subs.map((s) => s.current_period_start).filter((x): x is string => !!x).sort()
+  if (starts.length) return starts.at(-1)!
+  const d = new Date()
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString()
+}
+
+/** A meter's state for the org: what its plans include, what was used this period, whether one more use may start. */
+export async function meterStatus(orgId: string, meter: Meter) {
+  const subs = await liveSubscriptions(orgId)
+  const a = allowance(subs.map((s) => s.plans as unknown as PlanRules), meter)
+  const since = periodStart(subs)
+  const { data } = await db().from("usage_records").select("quantity").eq("org_id", orgId).eq("meter", meter).gte("at", since)
+  const used = (data ?? []).reduce((n, r) => n + Number(r.quantity), 0)
+  return { ...a, used, since, allowed: mayUse(a, used) }
+}
+
+/** Does the org have this feature (a plan that includes or bills its meter)? */
+export async function hasFeature(orgId: string, feature: Feature) {
+  return (await meterStatus(orgId, FEATURES[feature].meter)).available
+}
+
+/**
+ * Records a use. The part beyond what the plans include goes to Stripe as a meter event (billed with the subscription),
+ * when the org has a Stripe customer and an overage price; otherwise it is only counted here.
+ */
+export async function recordUsage(orgId: string, meter: Meter, quantity: number, info: { userId?: string; note?: string } = {}) {
+  if (!(quantity > 0)) return
+  const status = await meterStatus(orgId, meter)
+  const extra = status.overage !== null ? overagePart(status.included, status.used, quantity) : 0
+  const { data: row } = await db().from("usage_records").insert({ org_id: orgId, meter, quantity, user_id: info.userId ?? null, note: info.note?.slice(0, 200) ?? null }).select("id").single()
+  if (!extra || !row) return
+  const { data: org } = await db().from("orgs").select("stripe_customer_id").eq("id", orgId).single()
+  if (!org?.stripe_customer_id || !process.env.STRIPE_SECRET_KEY) return
+  try {
+    await stripe().billing.meterEvents.create({ event_name: `roots_${meter}`, payload: { stripe_customer_id: org.stripe_customer_id, value: String(Math.round(extra)) }, identifier: row.id })
+    await db().from("usage_records").update({ stripe_reported: extra }).eq("id", row.id)
+  } catch (e) {
+    console.error("meter event", orgId, meter, e) // stays unreported (stripe_reported 0); a resend job can pick it up
+  }
+}
+
+/** Switches the plan's modules on while the subscription lives, off when it ends (only those it switched on). */
+export async function syncModules(subscriptionId: string) {
+  const { data: s } = await db().from("org_subscriptions").select("id, org_id, status, plans(modules)").eq("id", subscriptionId).single()
+  if (!s) return
+  if ((LIVE as readonly string[]).includes(s.status)) {
+    const { data: have } = await db().from("org_modules").select("module_key").eq("org_id", s.org_id)
+    const missing = (s.plans?.modules ?? []).filter((m) => !have?.some((h) => h.module_key === m))
+    if (missing.length) await db().from("org_modules").insert(missing.map((m) => ({ org_id: s.org_id, module_key: m, granted_by: s.id })))
+  } else await db().from("org_modules").delete().eq("granted_by", s.id)
+}
+
+/** A platform admin gives a plan without payment (no Stripe subscription). */
+export async function grantPlan(orgId: string, planId: string) {
+  const { data, error } = await db().from("org_subscriptions").insert({ org_id: orgId, plan_id: planId, status: "active" }).select("id").single()
+  if (error) throw new Error(error.message)
+  await syncModules(data.id)
+  return data.id
+}
+
+/** Ends a subscription a platform admin gave (Stripe subscriptions end through Stripe). */
+export async function endGranted(subscriptionId: string) {
+  await db().from("org_subscriptions").update({ status: "canceled", current_period_end: new Date().toISOString() }).eq("id", subscriptionId).is("stripe_subscription_id", null)
+  await syncModules(subscriptionId)
+}

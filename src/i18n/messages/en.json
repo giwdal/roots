@@ -1507,7 +1507,10 @@
       "cancelled": {
         "one": "Date cancelled.",
         "other": "{count} dates cancelled."
-      }
+      },
+      "datesTotal": "Dates in total",
+      "until": "Until (last date)",
+      "datesHint": "Count and last date go together: change one, the other follows. At most {max} dates."
     },
     "venueNameShort": "Venue",
     "venueAddressShort": "Address",
@@ -1657,7 +1660,8 @@
       "listed": "List publicly",
       "show_lineup": "Show line-up",
       "show_times": "Show timetable"
-    }
+    },
+    "countsAsVisitHint": "Calculated, not set here: which membership types count this event as a visit depends on the event type (Edit → Event type) and on which types the membership type counts (Members → Settings → membership type → “Counts as a visit”)."
   },
   "contacts": {
     "editAll": "Edit all details",

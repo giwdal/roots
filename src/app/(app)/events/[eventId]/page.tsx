@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { CalendarClockIcon, CheckCircle2Icon, CircleIcon, ExternalLinkIcon, FolderKanbanIcon, ListChecksIcon, MailIcon, PlusIcon, ReceiptIcon, ScanLineIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DetailList } from "@/components/detail-list"
+import { InfoTip } from "@/components/info-tip"
 import { FileList } from "@/components/file-list"
 import { ImageForm } from "@/components/image-form"
 import { Notice } from "@/components/notice"
@@ -158,7 +159,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     ...((limitTypes?.length ?? 0) > 0
       ? [
           {
-            label: t("eventsPage.countsAsVisit"),
+            label: (
+              <span className="inline-flex items-center gap-1">
+                {t("eventsPage.countsAsVisit")}
+                <InfoTip label={t("eventsPage.countsAsVisit")}>{t("eventsPage.countsAsVisitHint")}</InfoTip>
+              </span>
+            ),
             value: (() => {
               const counts = (limitTypes ?? []).filter((m) => !m.visit_event_types || (ev.event_type_id && m.visit_event_types.includes(ev.event_type_id)))
               return counts.length ? t.list(counts.map((m) => m.name)) : <span className="text-muted-foreground">{t("eventsPage.countsAsVisitNone")}</span>

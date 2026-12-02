@@ -1507,7 +1507,10 @@
       "cancelled": {
         "one": "Termin abgesagt.",
         "other": "{count} Termine abgesagt."
-      }
+      },
+      "datesTotal": "Termine insgesamt",
+      "until": "Bis (letzter Termin)",
+      "datesHint": "Zahl und letzter Termin hängen zusammen: ändere eins, das andere passt sich an. Höchstens {max} Termine."
     },
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",
@@ -1657,7 +1660,8 @@
       "listed": "Öffentlich listen",
       "show_lineup": "Line-up zeigen",
       "show_times": "Timetable anzeigen"
-    }
+    },
+    "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“)."
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

@@ -5,7 +5,6 @@ import { Notice } from "@/components/notice"
 import { SaveBar } from "@/components/save-bar"
 import { AddLink, Section } from "@/components/section"
 import { SubmitButton } from "@/components/submit-button"
-import { TypedInput } from "@/components/typed-input"
 import { UrlSheet } from "@/components/url-sheet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -14,7 +13,8 @@ import type { getContext } from "@/lib/context"
 import { toLocalInput } from "@/lib/time"
 import { param, type SearchParams } from "@/lib/url"
 import { cancelEventsAction, repeatEventAction, retimeEventAction } from "../actions"
-import { EVERY, MAX_DATES, nextStarts } from "../series"
+import { nextStarts } from "../series"
+import { RepeatFields } from "../repeat-fields"
 
 type Ev = { id: string; series_id: string | null; starts_at: string; ends_at: string | null; status: string }
 type Ctx = Awaited<ReturnType<typeof getContext>>
@@ -71,15 +71,7 @@ export async function SeriesSection({ ctx, t, ev, sp, canManage }: { ctx: Ctx; t
               <Label htmlFor="sr-first">{t("eventsPage.series.first")}</Label>
               <DateInput id="sr-first" name="first" type="datetime-local" required defaultValue={nextStarts(toLocalInput(last), "week", 1)[0]} />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="sr-every">{t("eventsPage.series.every")}</Label>
-              <Choice id="sr-every" name="every" label={t("eventsPage.series.every")} dropdown emptyLabel={t("eventsPage.series.once")} defaultValue={ev.series_id ? "week" : null} options={EVERY.map((e) => ({ value: e, label: t.dynamic(`eventsPage.series.everyOptions.${e}`) }))} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="sr-count">{t("eventsPage.series.count")}</Label>
-              <TypedInput kind="number" id="sr-count" name="count" min={1} max={MAX_DATES} defaultValue={4} />
-              <p className="text-xs text-muted-foreground">{t("eventsPage.series.countHint")}</p>
-            </div>
+            <RepeatFields anchor="first" anchorDefault={nextStarts(toLocalInput(last), "week", 1)[0]} countName="count" min={1} noneLabel={t("eventsPage.series.once")} defaultEvery={ev.series_id ? "week" : null} />
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" name="publish" value="on" defaultChecked={ev.status === "published"} />
               {t("eventsPage.series.publish")}

@@ -186,19 +186,23 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
         <Choice id={`t-prorate-${id}`} name="prorate" dropdown label={t("membership.prorate")} required defaultValue={type?.prorate ? type.prorate_by : "none"} options={["none", ...PRORATE_BY].map((x) => ({ value: x, label: t.dynamic(`membership.prorateBy.${x}`) }))} />
         <p className="text-xs text-muted-foreground">{t("membership.prorateHint")}</p>
       </div>
-      <div className="grid gap-2.5">
+      <div className="grid gap-1">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} />
+          <input type="checkbox" className="size-4 accent-primary" name="fee_is_minimum" value="on" defaultChecked={type?.fee_is_minimum ?? false} aria-describedby={`t-min-hint-${id}`} />
           {t("membership.feeIsMinimum")}
         </label>
-        {type && (
-          <label className="flex items-center gap-2 text-sm">
+        <p id={`t-min-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.feeIsMinimumHint")}</p>
+      </div>
+      {type && (
+        <div className="grid gap-1 border-t pt-4">
+          <label className="flex items-center gap-2 text-sm font-medium">
             <input type="hidden" name="active" value="off" />
-            <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} />
+            <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} aria-describedby={`t-active-hint-${id}`} />
             {t("membership.typeActive")}
           </label>
-        )}
-      </div>
+          <p id={`t-active-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.typeActiveHint")}</p>
+        </div>
+      )}
       <SaveBar label={type ? undefined : t("membership.createType")} always={!type} />
     </form>
   )

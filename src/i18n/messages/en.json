@@ -962,7 +962,17 @@
       "confirmTrash": "Move the organisation to the trash?",
       "confirmTrashHint": "Nobody can get in any more; after 30 days it is deleted for good.",
       "confirmModuleOff": "Turn the module off?",
-      "confirmModuleOffHint": "The organisation no longer sees the area; its data is kept."
+      "confirmModuleOffHint": "The organisation no longer sees the area; its data is kept.",
+      "plan": "Plan",
+      "planNone": "No plan (subscribe later)",
+      "planMode": "How",
+      "planTrial": "Trial",
+      "planFree": "without payment (for good)",
+      "planSelf": "subscribe themselves",
+      "trialDays": "Trial days",
+      "days": "days (trial only)",
+      "planHelp": "Trial: runs without payment details and ends by itself; then the owner subscribes under Settings → Subscription.",
+      "exempt": "Exempt from the required plan (e.g. pilot customer)"
     },
     "users": {
       "title": "Users",
@@ -1101,7 +1111,18 @@
       "feePercent": "Percent",
       "feeFixed": "Fixed per sale",
       "group": "Group",
-      "groupHint": "Plans of one group exclude each other (e.g. “base” for platform tiers); an organisation has at most one of them. Empty = its own group."
+      "groupHint": "Plans of one group exclude each other (e.g. “base” for platform tiers); an organisation has at most one of them. Empty = its own group.",
+      "required": "Required plan",
+      "requiredNone": "None (all organisations open)",
+      "requiredGroup": "A plan of group “{group}” required",
+      "requiredHint": "Organisations without a live plan of this group (a trial counts) only see Settings → Subscription. Exempt ones (e.g. pilot customers, set on the organisation) are left out.",
+      "requiredSave": "Apply",
+      "confirmRequired": "Change the required plan? Organisations without a matching plan are locked at once.",
+      "requiredOn": "Required plan on: group {group}.",
+      "requiredOff": "No required plan any more.",
+      "trialDays": "Trial (days, via Stripe)",
+      "trialHint": "Free on the first subscription, then Stripe charges automatically. Empty = none.",
+      "grantTrial": "Trial (days)"
     }
   },
   "account": {
@@ -7758,6 +7779,14 @@
     "sameGroup": "You already have a plan of this kind. Switch via “Manage subscription”.",
     "modules": "Modules",
     "fromPlan": "in your plan",
-    "switch": "Switch (manage subscription)"
+    "switch": "Switch (manage subscription)",
+    "lockTitle": "Your roots subscription is missing",
+    "lockText": "The trial is over or the subscription ended. Subscribe and you can carry on right away – all data is still there.",
+    "lockTextAsk": "The trial is over or the subscription ended. Your admins can subscribe under Settings → Subscription – all data is still there.",
+    "lockCta": "Subscribe",
+    "trialLeft": {
+      "one": "Your trial ends tomorrow.",
+      "other": "Your trial ends in {count} days."
+    }
   }
 }

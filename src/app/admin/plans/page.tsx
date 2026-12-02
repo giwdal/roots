@@ -18,9 +18,9 @@ import { requirePlatformAdmin } from "@/lib/context"
 import { param } from "@/lib/url"
 import { modules } from "@/modules/registry"
 import { METERS } from "@/billing/plans"
-import { endGrant, grant, savePlan } from "./actions"
+import { endGrant, grant, savePlan, setRequired } from "./actions"
 
-type Plan = { id: string; key: string; name: unknown; description: unknown; active: boolean; interval: string; price_cents: number; currency: string; modules: string[]; included: unknown; overage: unknown; stripe_price_id: string | null; stripe_product_id: string | null; sales_fee: { percent?: number; fixed_cents?: number } | null; plan_group: string | null }
+type Plan = { id: string; key: string; name: unknown; description: unknown; active: boolean; interval: string; price_cents: number; currency: string; modules: string[]; included: unknown; overage: unknown; stripe_price_id: string | null; stripe_product_id: string | null; sales_fee: { percent?: number; fixed_cents?: number } | null; plan_group: string | null; trial_days: number }
 
 // What roots sells to orgs: plans (modules they switch on, AI tokens included, overage price), synced to roots' Stripe
 // account on save. In a plan's sheet: the orgs that have it, and giving it to an org without payment (pilot customers).
@@ -28,11 +28,13 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
   const { supabase } = await requirePlatformAdmin()
   const t = await getT()
   const sp = await searchParams
-  const [{ data: plans }, { data: subs }, { data: orgs }] = await Promise.all([
+  const [{ data: plans }, { data: subs }, { data: orgs }, { data: required }] = await Promise.all([
     supabase.from("plans").select("*").order("position").order("price_cents"),
     supabase.from("org_subscriptions").select("id, org_id, plan_id, status, stripe_subscription_id, current_period_end, orgs(name)").in("status", ["active", "trialing", "past_due"]),
     supabase.from("orgs").select("id, name").is("deleted_at", null).order("name"),
+    supabase.from("platform_settings").select("value").eq("key", "require_plan").maybeSingle(),
   ])
+  const groups = [...new Set(((plans ?? []) as Plan[]).map((p) => p.plan_group).filter((g): g is string => !!g))]
   const editing = (plans as Plan[] | null)?.find((p) => p.id === param(sp, "edit"))
   const creating = param(sp, "new") === "plan"
   const count = (id: string) => subs?.filter((s) => s.plan_id === id).length ?? 0
@@ -124,6 +126,11 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
           </div>
         </fieldset>
         <div className="grid max-w-xs gap-2">
+          <Label htmlFor="pl-trial">{t("admin.plans.trialDays")}</Label>
+          <TypedInput kind="number" id="pl-trial" name="trial_days" min={0} max={365} defaultValue={p?.trial_days ? String(p.trial_days) : ""} />
+          <p className="text-xs text-muted-foreground">{t("admin.plans.trialHint")}</p>
+        </div>
+        <div className="grid max-w-xs gap-2">
           <Label htmlFor="pl-group">{t("admin.plans.group")}</Label>
           <Input id="pl-group" name="plan_group" pattern="[a-z0-9_-]{2,40}" defaultValue={p?.plan_group ?? ""} placeholder="base" />
           <p className="text-xs text-muted-foreground">{t("admin.plans.groupHint")}</p>
@@ -147,6 +154,23 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
       </div>
       <p className="text-sm text-muted-foreground">{t(billingReady() ? "admin.plans.intro" : "admin.plans.introNoStripe")}</p>
       <Notice error={!editing && !creating ? param(sp, "error") : undefined} ok={param(sp, "ok")} />
+      <form action={setRequired} className="flex flex-wrap items-end gap-2 rounded-xl border p-3">
+        <div className="grid min-w-56 flex-1 gap-1">
+          <Label htmlFor="pl-required">{t("admin.plans.required")}</Label>
+          <NativeSelect id="pl-required" name="group" defaultValue={typeof required?.value === "string" ? required.value : ""} className="w-full">
+            <NativeSelectOption value="">{t("admin.plans.requiredNone")}</NativeSelectOption>
+            {groups.map((g) => (
+              <NativeSelectOption key={g} value={g}>
+                {t("admin.plans.requiredGroup", { group: g })}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <p className="text-xs text-muted-foreground">{t("admin.plans.requiredHint")}</p>
+        </div>
+        <SubmitButton variant="outline" data-confirm="admin.plans.confirmRequired">
+          {t("admin.plans.requiredSave")}
+        </SubmitButton>
+      </form>
       <DataTable
         rows={(plans ?? []) as Plan[]}
         rowKey={(p) => p.id}
@@ -213,6 +237,10 @@ export default async function AdminPlans({ searchParams }: PageProps<"/admin/pla
                       </NativeSelectOption>
                     ))}
                 </NativeSelect>
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="pl-grant-trial">{t("admin.plans.grantTrial")}</Label>
+                <Input id="pl-grant-trial" name="trial_days" type="number" min={0} max={365} placeholder="0" className="w-24" />
               </div>
               <SubmitButton variant="outline">{t("admin.plans.grant")}</SubmitButton>
             </form>

@@ -962,7 +962,17 @@
       "confirmTrash": "Organisation in den Papierkorb?",
       "confirmTrashHint": "Niemand kommt mehr hinein; nach 30 Tagen wird sie endgültig gelöscht.",
       "confirmModuleOff": "Modul ausschalten?",
-      "confirmModuleOffHint": "Die Organisation sieht den Bereich nicht mehr; die Daten bleiben erhalten."
+      "confirmModuleOffHint": "Die Organisation sieht den Bereich nicht mehr; die Daten bleiben erhalten.",
+      "plan": "Plan",
+      "planNone": "Kein Plan (später selbst abonnieren)",
+      "planMode": "Wie",
+      "planTrial": "Testphase",
+      "planFree": "ohne Zahlung (dauerhaft)",
+      "planSelf": "selbst abonnieren",
+      "trialDays": "Tage Testphase",
+      "days": "Tage (nur Testphase)",
+      "planHelp": "Testphase: läuft ohne Zahlungsdaten und endet von selbst; danach schließt der Owner unter Einstellungen → Abo ab.",
+      "exempt": "Vom Pflicht-Abo befreit (z. B. Pilotkunde)"
     },
     "users": {
       "title": "Benutzer",
@@ -1101,7 +1111,18 @@
       "feePercent": "Prozent",
       "feeFixed": "Fest pro Verkauf",
       "group": "Gruppe",
-      "groupHint": "Pläne derselben Gruppe schließen sich aus (z. B. „base“ für Plattform-Stufen); eine Organisation hat höchstens einen davon. Leer = eigene Gruppe."
+      "groupHint": "Pläne derselben Gruppe schließen sich aus (z. B. „base“ für Plattform-Stufen); eine Organisation hat höchstens einen davon. Leer = eigene Gruppe.",
+      "required": "Pflicht-Abo",
+      "requiredNone": "Keins (alle Organisationen offen)",
+      "requiredGroup": "Plan der Gruppe „{group}“ nötig",
+      "requiredHint": "Organisationen ohne laufenden Plan dieser Gruppe (Testphase zählt) sehen nur noch Einstellungen → Abo. Befreite (z. B. Pilotkunden, in der Organisation) sind ausgenommen.",
+      "requiredSave": "Übernehmen",
+      "confirmRequired": "Pflicht-Abo ändern? Organisationen ohne passenden Plan werden sofort gesperrt.",
+      "requiredOn": "Pflicht-Abo aktiv: Gruppe {group}.",
+      "requiredOff": "Kein Pflicht-Abo mehr.",
+      "trialDays": "Testphase (Tage, über Stripe)",
+      "trialHint": "Beim ersten Abonnieren gratis, danach zahlt Stripe automatisch. Leer = keine.",
+      "grantTrial": "Testphase (Tage)"
     }
   },
   "account": {
@@ -7758,6 +7779,14 @@
     "sameGroup": "Ihr habt schon einen Plan dieser Art. Wechseln geht über „Abo verwalten“.",
     "modules": "Module",
     "fromPlan": "im Abo",
-    "switch": "Wechseln (Abo verwalten)"
+    "switch": "Wechseln (Abo verwalten)",
+    "lockTitle": "Euer roots-Abo fehlt",
+    "lockText": "Die Testphase ist vorbei oder das Abo wurde beendet. Schließt ein Abo ab, dann geht es sofort weiter – alle Daten sind noch da.",
+    "lockTextAsk": "Die Testphase ist vorbei oder das Abo wurde beendet. Eure Admins können unter Einstellungen → Abo ein Abo abschließen – alle Daten sind noch da.",
+    "lockCta": "Abo abschließen",
+    "trialLeft": {
+      "one": "Eure Testphase endet morgen.",
+      "other": "Eure Testphase endet in {count} Tagen."
+    }
   }
 }

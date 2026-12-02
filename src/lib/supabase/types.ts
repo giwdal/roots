@@ -1571,14 +1571,14 @@ isOneToOne: false
                   ]
                 },"orgs": {
                   Row: {
-                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"site_domain": string | null,"slug": string,"stripe_customer_id": string | null,"updated_at": string,"updated_by": string | null
+                    "allow_ai": boolean,"billing_exempt": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"site_domain": string | null,"slug": string,"stripe_customer_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug": string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug": string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug"?: string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug"?: string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -1683,14 +1683,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": NonNullable<Json>,"id": string,"included": NonNullable<Json>,"interval": string,"key": string,"modules": (string)[],"name": NonNullable<Json>,"overage": NonNullable<Json>,"plan_group": string | null,"position": number,"price_cents": number,"sales_fee": Json | null,"stripe_meter_prices": NonNullable<Json>,"stripe_price_id": string | null,"stripe_product_id": string | null,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"created_at": string,"created_by": string | null,"currency": string,"description": NonNullable<Json>,"id": string,"included": NonNullable<Json>,"interval": string,"key": string,"modules": (string)[],"name": NonNullable<Json>,"overage": NonNullable<Json>,"plan_group": string | null,"position": number,"price_cents": number,"sales_fee": Json | null,"stripe_meter_prices": NonNullable<Json>,"stripe_price_id": string | null,"stripe_product_id": string | null,"trial_days": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key": string,"modules"?: (string)[],"name": NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key": string,"modules"?: (string)[],"name": NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"trial_days"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key"?: string,"modules"?: (string)[],"name"?: NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"description"?: NonNullable<Json>,"id"?: string,"included"?: NonNullable<Json>,"interval"?: string,"key"?: string,"modules"?: (string)[],"name"?: NonNullable<Json>,"overage"?: NonNullable<Json>,"plan_group"?: string | null,"position"?: number,"price_cents"?: number,"sales_fee"?: Json | null,"stripe_meter_prices"?: NonNullable<Json>,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"trial_days"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -1705,6 +1705,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"created_by"?: string | null,"id"?: string,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"platform_settings": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"key": string,"updated_at": string,"updated_by": string | null,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"key": string,"updated_at"?: string,"updated_by"?: string | null,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"key"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: NonNullable<Json>
                   }
                   Relationships: [
                     

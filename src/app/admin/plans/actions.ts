@@ -47,6 +47,7 @@ export async function savePlan(fd: FormData) {
     overage,
     sales_fee: fd.get("fee_on") === "on" && (pct > 0 || fixed > 0) ? { percent: Math.min(pct, 50), fixed_cents: fixed } : null,
     plan_group: /^[a-z0-9_-]{2,40}$/.test(group) ? group : null,
+    trial_days: Math.min(365, Math.max(0, Math.floor(Number(fd.get("trial_days")) || 0))),
   }
   const { data, error } = id ? await supabase.from("plans").update(row).eq("id", id).select("id").single() : await supabase.from("plans").insert(row).select("id").single()
   if (error) back(retry, { error: error.code === "23505" ? t("admin.plans.keyTaken") : error.message })
@@ -66,7 +67,7 @@ export async function grant(fd: FormData) {
   const t = await getT()
   const plan = str(fd, "plan", 36)
   try {
-    await grantPlan(str(fd, "org", 36), plan)
+    await grantPlan(str(fd, "org", 36), plan, Math.min(365, Math.max(0, Math.floor(Number(fd.get("trial_days")) || 0))))
   } catch {
     back(`${PATH}?edit=${plan}`, { error: t("errors.generic") })
   }
@@ -78,4 +79,15 @@ export async function endGrant(fd: FormData) {
   const t = await getT()
   await endGranted(str(fd, "subscription", 36))
   back(`${PATH}?edit=${str(fd, "plan", 36)}`, { ok: t("admin.plans.ended") })
+}
+
+/** The plan group every org needs (locked without a live plan of it, except exempt orgs); empty = none required. */
+export async function setRequired(fd: FormData) {
+  const { supabase } = await requirePlatformAdmin()
+  const t = await getT()
+  const group = str(fd, "group", 40)
+  const { error } = group
+    ? await supabase.from("platform_settings").upsert({ key: "require_plan", value: group }, { onConflict: "key" })
+    : await supabase.from("platform_settings").delete().eq("key", "require_plan")
+  back(PATH, error ? { error: error.message } : { ok: t(group ? "admin.plans.requiredOn" : "admin.plans.requiredOff", { group }) })
 }

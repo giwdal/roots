@@ -7,6 +7,8 @@ import { dbError } from "@/i18n/translate"
 import { requirePlatformAdmin, setActiveOrg } from "@/lib/context"
 import { back, APP_HOME } from "@/lib/url"
 import { inviteMember } from "@/settings/server"
+import { grantPlan } from "@/billing/subscriptions"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 const PATH = "/admin/orgs"
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
@@ -36,6 +38,11 @@ export async function createOrg(formData: FormData) {
     p_owner: existing ?? userId,
   })
   if (error) back(retry, { error: error.code === "23505" ? t("onboarding.addressTaken") : dbError(t, error) })
+  // Onboarding: a plan right away, as a trial of N days or without payment (or none: the owner subscribes in Settings → Abo).
+  const plan = String(formData.get("plan") ?? "")
+  const mode = String(formData.get("plan_mode") ?? "")
+  if (/^[0-9a-f-]{36}$/.test(plan) && (mode === "trial" || mode === "free"))
+    await grantPlan(data, plan, mode === "trial" ? Math.min(365, Math.max(1, Math.floor(Number(formData.get("trial_days")) || 30))) : 0).catch(console.error)
   if (existing) back(`${PATH}?edit=${data}`, { ok: t("admin.orgs.created") })
   const { data: role } = await supabase.from("roles").select("id").eq("is_owner", true).eq("org_id", data).limit(1).single()
   const r = role ? await inviteMember(supabase, { id: data, name }, { email: ownerEmail, roleId: role.id }, t) : { error: "errors.not_allowed" }
@@ -52,6 +59,8 @@ export async function updateOrg(orgId: string, formData: FormData) {
   if (!name) back(retry, { error: t("general.nameRequired") })
   if (!SLUG.test(slug)) back(retry, { error: t("onboarding.addressInvalid") })
   const { error } = await supabase.from("orgs").update({ name, slug }).eq("id", orgId)
+  // Exempt from the required plan (pilots): a server-only column.
+  if (!error) await createAdminClient().from("orgs").update({ billing_exempt: formData.get("billing_exempt") === "on" }).eq("id", orgId)
   if (error) back(retry, { error: error.code === "23505" ? t("onboarding.addressTaken") : dbError(t, error) })
   back(retry, { ok: t("admin.orgs.saved") })
 }

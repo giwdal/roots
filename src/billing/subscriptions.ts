@@ -99,9 +99,13 @@ export async function syncModules(subscriptionId: string) {
   } else await db().from("org_modules").delete().eq("granted_by", s.id)
 }
 
-/** A platform admin gives a plan without payment (no Stripe subscription). */
-export async function grantPlan(orgId: string, planId: string) {
-  const { data, error } = await db().from("org_subscriptions").insert({ org_id: orgId, plan_id: planId, status: "active" }).select("id").single()
+/** A platform admin gives a plan without payment (no Stripe subscription): for good, or as a trial of `trialDays` days. */
+export async function grantPlan(orgId: string, planId: string, trialDays = 0) {
+  const now = new Date()
+  const row = trialDays > 0
+    ? { status: "trialing" as const, current_period_start: now.toISOString(), current_period_end: new Date(now.getTime() + trialDays * 86_400_000).toISOString() }
+    : { status: "active" as const }
+  const { data, error } = await db().from("org_subscriptions").insert({ org_id: orgId, plan_id: planId, ...row }).select("id").single()
   if (error) throw new Error(error.message)
   await syncModules(data.id)
   return data.id
@@ -111,4 +115,31 @@ export async function grantPlan(orgId: string, planId: string) {
 export async function endGranted(subscriptionId: string) {
   await db().from("org_subscriptions").update({ status: "canceled", current_period_end: new Date().toISOString() }).eq("id", subscriptionId).is("stripe_subscription_id", null)
   await syncModules(subscriptionId)
+}
+
+/** Worker: trials given without payment end on their date (the plan's modules go; a required plan then locks the org). */
+export async function expireTrials() {
+  const { data } = await db().from("org_subscriptions").update({ status: "canceled" }).is("stripe_subscription_id", null).eq("status", "trialing").lt("current_period_end", new Date().toISOString()).select("id")
+  for (const s of data ?? []) await syncModules(s.id)
+  return data?.length ?? 0
+}
+
+/** The plan group every org needs (platform_settings.require_plan), null = none required. */
+export async function requiredGroup() {
+  const { data } = await db().from("platform_settings").select("value").eq("key", "require_plan").maybeSingle()
+  return typeof data?.value === "string" && data.value ? data.value : null
+}
+
+/**
+ * Is the org locked (no live plan of the required group, not exempt)? Then the App shows only Settings → Abo.
+ * `trialDaysLeft` = days until a trial of the required group ends (a reminder while it runs).
+ */
+export async function orgAccess(orgId: string) {
+  const group = await requiredGroup()
+  if (!group) return { locked: false, trialDaysLeft: null as number | null }
+  const [{ data: org }, subs] = await Promise.all([db().from("orgs").select("billing_exempt").eq("id", orgId).maybeSingle(), liveSubscriptions(orgId)])
+  if (org?.billing_exempt) return { locked: false, trialDaysLeft: null }
+  const base = subs.filter((s) => s.plans?.plan_group === group)
+  const trial = base.length === 1 ? base.find((s) => s.status === "trialing" && s.current_period_end) : undefined
+  return { locked: base.length === 0, trialDaysLeft: trial ? Math.max(0, Math.ceil((new Date(trial.current_period_end!).getTime() - Date.now()) / 86_400_000)) : null }
 }

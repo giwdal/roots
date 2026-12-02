@@ -2,6 +2,8 @@ import { APP_HOME } from "@/lib/url"
 import { RefreshOnReturn } from "@/components/refresh-on-return"
 import { HouseIcon, InboxIcon, SettingsIcon, ShieldIcon } from "lucide-react"
 import { AppShell } from "@/components/app-shell"
+import { PlanLock } from "@/components/plan-lock"
+import { orgAccess } from "@/billing/subscriptions"
 import { AreaIcon } from "@/components/area-icon"
 import type { SidebarLink } from "@/components/app-sidebar"
 import { OrgSwitcher } from "@/components/org-switcher"
@@ -13,13 +15,15 @@ import { quickActions } from "@/lib/quick-actions"
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext()
   const t = await getT()
-  const [{ count: unread }, { data: me }, { data: myContact }, { data: allOrgs }] = await Promise.all([
+  const [{ count: unread }, { data: me }, { data: myContact }, { data: allOrgs }, access] = await Promise.all([
     ctx.supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", ctx.userId).is("read_at", null),
     ctx.supabase.from("profiles").select("full_name, avatar_path").eq("id", ctx.userId).maybeSingle(),
     // Linked to a contact of this org → "Mein Mitgliederbereich" in the user menu (members module on).
     ctx.modules.has("members") ? ctx.supabase.from("contacts").select("id").eq("org_id", ctx.org.id).eq("user_id", ctx.userId).is("deleted_at", null).maybeSingle() : Promise.resolve({ data: null }),
     // Platform admins switch between every org (unscoped session client: no x-org-id).
     ctx.isPlatformAdmin ? getSession().then((s) => s!.supabase.from("orgs").select("id, name, logo_path").is("deleted_at", null).order("name").limit(500)) : Promise.resolve({ data: null }),
+    // Required plan (platform setting): without one the org sees only Settings; platform admins look in anyway.
+    ctx.viaPlatform ? Promise.resolve({ locked: false, trialDaysLeft: null }) : orgAccess(ctx.org.id),
   ])
   // Areas with their sub-pages (src/modules/nav.ts); an area opens its first sub-page.
   const moduleLinks: SidebarLink[] = visibleNav((m) => ctx.modules.has(m), ctx.can).map((a) => ({
@@ -60,7 +64,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title={ctx.org.name}
     >
       <RefreshOnReturn />
-      {children}
+      <PlanLock locked={access.locked} daysLeft={access.trialDaysLeft} canManage={ctx.can("org.settings.manage")}>
+        {children}
+      </PlanLock>
     </AppShell>
   )
 }

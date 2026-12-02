@@ -3,6 +3,7 @@ import { Notice } from "@/components/notice"
 import { UrlSheet } from "@/components/url-sheet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ActivityIcon, ArchiveRestoreIcon, BuildingIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
 import { Choice } from "@/components/choice"
@@ -38,7 +39,7 @@ export default async function AdminOrgs({ searchParams }: PageProps<"/admin/orgs
     .range(...pageRange(page))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%`)
-  const { data } = await query
+  const [{ data }, { data: plans }] = await Promise.all([query, creating ? supabase.from("plans").select("id, name").eq("active", true).order("position") : Promise.resolve({ data: [] as { id: string; name: unknown }[] })])
   const rows = data?.slice(0, PAGE_SIZE) ?? []
 
   return (
@@ -90,6 +91,27 @@ export default async function AdminOrgs({ searchParams }: PageProps<"/admin/orgs
               <Input id="org-owner" name="owner" type="email" />
               <p className="text-xs text-muted-foreground">{t("admin.orgs.ownerHelp")}</p>
             </div>
+            <div className="grid gap-2">
+              <Label htmlFor="org-plan">{t("admin.orgs.plan")}</Label>
+              <NativeSelect id="org-plan" name="plan" className="w-full">
+                <NativeSelectOption value="">{t("admin.orgs.planNone")}</NativeSelectOption>
+                {(plans ?? []).map((p) => (
+                  <NativeSelectOption key={p.id} value={p.id}>
+                    {t.pick(p.name)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <div className="flex flex-wrap items-end gap-3">
+                <NativeSelect name="plan_mode" defaultValue="trial" aria-label={t("admin.orgs.planMode")}>
+                  <NativeSelectOption value="trial">{t("admin.orgs.planTrial")}</NativeSelectOption>
+                  <NativeSelectOption value="free">{t("admin.orgs.planFree")}</NativeSelectOption>
+                  <NativeSelectOption value="self">{t("admin.orgs.planSelf")}</NativeSelectOption>
+                </NativeSelect>
+                <Input name="trial_days" type="number" min={1} max={365} defaultValue={30} className="w-24" aria-label={t("admin.orgs.trialDays")} />
+                <span className="text-sm text-muted-foreground">{t("admin.orgs.days")}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("admin.orgs.planHelp")}</p>
+            </div>
             <SaveBar label={t("admin.orgs.new")} always />
           </form>
         </UrlSheet>
@@ -103,7 +125,7 @@ export default async function AdminOrgs({ searchParams }: PageProps<"/admin/orgs
 async function EditOrg({ t, orgId, error, ok }: { t: T; orgId: string; error?: string; ok?: string }) {
   const { supabase } = await requirePlatformAdmin()
   const [{ data: org }, { data: members }, { data: roles }, { data: mods }] = await Promise.all([
-    supabase.from("orgs").select("id, name, slug, deleted_at").eq("id", orgId).maybeSingle(),
+    supabase.from("orgs").select("id, name, slug, deleted_at, billing_exempt").eq("id", orgId).maybeSingle(),
     supabase.from("org_members").select("id, user_id, roles(name)").eq("org_id", orgId).order("created_at"),
     supabase
       .from("roles")
@@ -185,6 +207,10 @@ async function EditOrg({ t, orgId, error, ok }: { t: T; orgId: string; error?: s
                 <Label htmlFor="edit-slug">{t("admin.orgs.address")}</Label>
                 <Input id="edit-slug" name="slug" defaultValue={org.slug} required pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" />
               </div>
+              <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                <input type="checkbox" name="billing_exempt" value="on" defaultChecked={org.billing_exempt} className="size-4 accent-primary" />
+                {t("admin.orgs.exempt")}
+              </label>
               <SaveBar />
             </form>
           </section>

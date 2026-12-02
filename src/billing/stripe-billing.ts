@@ -67,11 +67,14 @@ async function customerFor(orgId: string, email: string | null) {
 
 /** Stripe Checkout for a plan; returns the URL to send the person to. Throws message keys. */
 export async function checkoutUrl(orgId: string, planId: string, email: string | null, urls: { success: string; cancel: string }) {
-  const { data: p } = await db().from("plans").select("id, active, plan_group, stripe_price_id, stripe_meter_prices").eq("id", planId).single()
+  const { data: p } = await db().from("plans").select("id, active, plan_group, trial_days, stripe_price_id, stripe_meter_prices").eq("id", planId).single()
   if (!p?.active) throw new Error("billing.planUnavailable")
   // One plan per group (tiers exclude each other): another one of the group is a switch, through Stripe's portal.
   const { data: live } = await db().from("org_subscriptions").select("plan_id, plans(plan_group)").eq("org_id", orgId).in("status", ["active", "trialing", "past_due"])
   if (live?.some((s) => s.plan_id === p.id || (p.plan_group && s.plans?.plan_group === p.plan_group))) throw new Error("billing.sameGroup")
+  // Trial days only for a first subscription of this plan (no second free trial after cancelling).
+  const { count: before } = await db().from("org_subscriptions").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("plan_id", p.id).not("stripe_subscription_id", "is", null)
+  const trial = p.trial_days > 0 && !before ? p.trial_days : 0
   const items = [...(p.stripe_price_id ? [{ price: p.stripe_price_id, quantity: 1 }] : []), ...Object.values(p.stripe_meter_prices as Record<string, string>).map((price) => ({ price }))]
   if (!items.length) throw new Error("billing.planNotSynced")
   const session = await stripe().checkout.sessions.create({
@@ -85,7 +88,7 @@ export async function checkoutUrl(orgId: string, planId: string, email: string |
     tax_id_collection: { enabled: true },
     customer_update: { name: "auto", address: "auto" },
     metadata: { org_id: orgId, plan_id: planId },
-    subscription_data: { metadata: { org_id: orgId, plan_id: planId } },
+    subscription_data: { metadata: { org_id: orgId, plan_id: planId }, ...(trial && { trial_period_days: trial }) },
   })
   return session.url!
 }

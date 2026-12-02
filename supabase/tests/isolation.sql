@@ -878,11 +878,9 @@ begin
   assert (public.public_site(org_a) ->> 'tagline') = 'Hallo', 'public_site shows the tagline';
   reset role;
 
-  -- Prices: platform admins only (an org owner neither sees its price nor the billing usage)
-  insert into public.org_prices (org_id, starts_on, base_cents) values (org_a, date_trunc('month', now())::date, 1000);
+  -- Billing usage: platform admins only (an org owner can't read every org's numbers)
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
-  select count(*) into n from public.org_prices;                              assert n = 0, 'owners must not see prices';
   begin
     perform public.billing_usage(current_date, current_date + 1);
     assert false, 'billing usage is for platform admins only';

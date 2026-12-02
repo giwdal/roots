@@ -1503,26 +1503,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"org_prices": {
-                  Row: {
-                    "base_cents": number,"created_at": string,"created_by": string | null,"discount_percent": number,"id": string,"included_members": number,"included_users": number,"member_cents": number,"module_cents": NonNullable<Json>,"note": string | null,"org_id": string | null,"sales_fixed_cents": number,"sales_percent": number,"starts_on": string,"updated_at": string,"updated_by": string | null,"user_cents": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "base_cents"?: number,"created_at"?: string,"created_by"?: string | null,"discount_percent"?: number,"id"?: string,"included_members"?: number,"included_users"?: number,"member_cents"?: number,"module_cents"?: NonNullable<Json>,"note"?: string | null,"org_id"?: string | null,"sales_fixed_cents"?: number,"sales_percent"?: number,"starts_on": string,"updated_at"?: string,"updated_by"?: string | null,"user_cents"?: number
-                  }
-                  Update: {
-                    "base_cents"?: number,"created_at"?: string,"created_by"?: string | null,"discount_percent"?: number,"id"?: string,"included_members"?: number,"included_users"?: number,"member_cents"?: number,"module_cents"?: NonNullable<Json>,"note"?: string | null,"org_id"?: string | null,"sales_fixed_cents"?: number,"sales_percent"?: number,"starts_on"?: string,"updated_at"?: string,"updated_by"?: string | null,"user_cents"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "org_prices_org_id_fkey"
-      columns: ["org_id"]
-isOneToOne: false
-      referencedRelation: "orgs"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"org_sites": {
                   Row: {
                     "blocks": NonNullable<Json>,"created_at": string,"created_by": string | null,"css": string | null,"draft": Json | null,"event_html": string | null,"footer_html": string | null,"header_html": string | null,"home_html": string | null,"home_mode": string,"id": string,"imprint": string | null,"org_id": string,"portal_html": string | null,"privacy": string | null,"published_at": string | null,"tagline": string | null,"theme": NonNullable<Json>,"updated_at": string,"updated_by": string | null

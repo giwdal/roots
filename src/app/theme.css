@@ -22,7 +22,7 @@
   --destructive: oklch(0.55 0.19 32.73);
   --border: oklch(0.93 0.004 75);
   --input: oklch(0.86 0 0);
-  --ring: oklch(0.55 0.12 255);
+  --ring: oklch(0.45 0 0);
   --chart-1: oklch(0.62 0.15 155);
   --chart-2: oklch(0.62 0.19 259.81);
   --chart-3: oklch(0.61 0.22 292.72);
@@ -67,7 +67,7 @@
   --border: oklch(0.26 0.004 75);
   /* Was 0.26 = --popover: input borders vanished in drawers. 0.55 = ≥ 3:1 against popover, card, background (theme.test.mjs). */
   --input: oklch(0.55 0 0);
-  --ring: oklch(0.68 0.13 255);
+  --ring: oklch(0.75 0 0);
   --chart-1: oklch(0.74 0.15 155);
   --chart-2: oklch(0.71 0.14 254.62);
   --chart-3: oklch(0.71 0.16 293.54);

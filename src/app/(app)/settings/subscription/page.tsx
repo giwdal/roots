@@ -1,3 +1,4 @@
+import { ModuleList } from "@/components/module-list"
 import { Notice } from "@/components/notice"
 import { RowGroup } from "@/components/section"
 import { SubmitButton } from "@/components/submit-button"
@@ -85,16 +86,7 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
         </RowGroup>
       )}
 
-      <RowGroup id="modules" title={t("billing.modules")}>
-        <ul className="grid gap-1 px-4 py-3 text-sm">
-          {(mods ?? []).map((m) => (
-            <li key={m.module_key} className="flex justify-between gap-2">
-              <span>{t.dynamic(`modules.${m.module_key}.name`)}</span>
-              <span className="text-xs text-muted-foreground">{m.granted_by ? t("billing.fromPlan") : t("billing.granted")}</span>
-            </li>
-          ))}
-        </ul>
-      </RowGroup>
+      <ModuleList ctx={ctx} fromPlan={new Set((mods ?? []).filter((m) => m.granted_by).map((m) => m.module_key))} />
 
       {offer.length > 0 && (
         <RowGroup id="plans" title={t("billing.plans")}>

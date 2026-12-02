@@ -109,7 +109,7 @@ export async function updateEvent(fd: FormData) {
 
 const UUID = /^[0-9a-f-]{36}$/
 // Fields the event page edits in place; each is checked together with the stored event (checkEvent).
-const PATCH_FIELDS = ["title", "starts_at", "ends_at", "venue_name", "venue_address", "location_id", "capacity", "description", "email_template_id"] as const
+const PATCH_FIELDS = ["title", "starts_at", "ends_at", "venue_name", "venue_address", "location_id", "capacity", "description", "email_template_id", "listed", "show_lineup", "show_times"] as const
 
 /** One property of an event (InlineField / InlineTitle on the event page): validated like the form, only that column saved. */
 export async function patchEvent(fd: FormData): Promise<{ error?: string }> {
@@ -133,6 +133,7 @@ export async function patchEvent(fd: FormData): Promise<{ error?: string }> {
       if ((value || f === "starts_at") && !at) return { error: t("errors.invalid_time") }
       update = { [f]: at?.toISOString() ?? null }
     } else if (f === "capacity") update = { capacity: value ? Number(value.replace(/\./g, "")) : null }
+    else if (f === "listed" || f === "show_lineup" || f === "show_times") update = { [f]: value !== "false" }
     else if (f === "location_id" && value) {
       // A saved place (or a new one by name: "new:<name>"): the event links it and copies its name, address, capacity.
       const { data: loc } = value.startsWith("new:")

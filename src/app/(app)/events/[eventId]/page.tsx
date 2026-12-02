@@ -151,6 +151,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     prop("location_id", t("eventsPage.venueNameShort"), ev.location_id, { kind: "choice", creatable: true, options: (locations ?? []).map((l) => ({ value: l.id, label: l.name })), display: ev.location_id ? (ev.locations?.name ?? ev.venue_name) : (ev.venue_name ?? undefined) }),
     prop("venue_address", t("eventsPage.venueAddressShort"), ev.venue_address),
     prop("capacity", t("eventsPage.capacityShort"), ev.capacity == null ? null : String(ev.capacity), { kind: "number", display: ev.capacity == null ? undefined : String(ev.capacity) }),
+    // What the public sees: listed in event lists (else only by link), the line-up, its times.
+    ...(["listed", "show_lineup", "show_times"] as const).map((f) =>
+      prop(f, t(`eventsPage.display.${f}`), String(ev[f]), { kind: "choice", options: [{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }], display: ev[f] ? t("common.yes") : t("common.no") }),
+    ),
     ...((limitTypes?.length ?? 0) > 0
       ? [
           {

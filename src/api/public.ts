@@ -235,15 +235,16 @@ export const publicEndpoints: PublicEndpoint[] = [
     path: "/{org}/events",
     tag: "Events",
     summary: "Upcoming published events",
-    description: "Events that haven't ended yet, soonest first (cancelled ones included, with status). `description` only in the single event.",
+    description: "Listed events that haven't ended yet, soonest first (cancelled ones included, with status). Unlisted events are only reachable by their slug. `description` only in the single event.",
     response: z.object({ data: z.array(Event) }),
     maxAge: 60,
     async handler({ org }) {
       const now = new Date().toISOString()
       const { data } = await createPublicClient()
         .from("events")
-        .select("id, slug, title, status, starts_at, ends_at, venue_name, venue_address, image_path, max_tickets_per_order, links, show_code_field, waitlist")
+        .select("id, slug, title, status, starts_at, ends_at, venue_name, venue_address, image_path, max_tickets_per_order, links, show_code_field, waitlist, show_lineup, show_times")
         .eq("org_id", org.id)
+        .eq("listed", true) // unlisted events are only reachable by their slug
         .or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`)
         .order("starts_at")
         .limit(100)

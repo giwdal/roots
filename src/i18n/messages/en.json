@@ -1652,6 +1652,11 @@
       "linkSent": "Login link sent.",
       "noMail": "The email didn't go out (no email address or no sending set up).",
       "listName": "GL Promoter"
+    },
+    "display": {
+      "listed": "In event lists",
+      "show_lineup": "Show line-up",
+      "show_times": "Times in the line-up"
     }
   },
   "contacts": {
@@ -2603,7 +2608,8 @@
     "confirmDeleteSlotHint": "It disappears from the timetable. The artist stays.",
     "createSlot": "Add slot",
     "artistHint": "Applies to every event the artist plays at.",
-    "linksHint": "Only full links (https://…) are kept, at most 10."
+    "linksHint": "Only full links (https://…) are kept, at most 10.",
+    "lineup": "Line-up"
   },
   "door": {
     "activate": {

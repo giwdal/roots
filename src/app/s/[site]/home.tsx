@@ -31,7 +31,7 @@ export async function SiteHome({ slug, org, db, tagline, blocks: all, modules, f
   const pinned = blocks.flatMap((b) => (b.type === "event" && b.event_id ? [b.event_id] : []))
   const [upcoming, picked, wiki, shop] = await Promise.all([
     blocks.some((b) => b.type === "events")
-      ? db.from("events").select(EV_COLS).eq("org_id", org.id).or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`).order("starts_at").limit(50)
+      ? db.from("events").select(EV_COLS).eq("org_id", org.id).eq("listed", true).or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`).order("starts_at").limit(50)
       : Promise.resolve({ data: [] as Ev[] }),
     pinned.length ? db.from("events").select(EV_COLS).eq("org_id", org.id).in("id", pinned) : Promise.resolve({ data: [] as Ev[] }),
     blocks.some((b) => b.type === "wiki") ? outsideIndex(org.id, "public") : Promise.resolve([]),
@@ -224,7 +224,7 @@ async function HtmlHome({ slug, org, db, tagline, modules, forms, html, legal, t
   const now = new Date().toISOString()
   const [{ data: evs }, wiki, { data: shop }] = await Promise.all([
     on.has("events") && /\{\{[#^]?\s*(events|next)/.test(html)
-      ? db.from("events").select(EV_COLS).eq("org_id", org.id).or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`).order("starts_at").limit(50)
+      ? db.from("events").select(EV_COLS).eq("org_id", org.id).eq("listed", true).or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`).order("starts_at").limit(50)
       : Promise.resolve({ data: [] as Ev[] }),
     on.has("wiki") && html.includes("wiki") ? outsideIndex(org.id, "public") : Promise.resolve([]),
     on.has("shop") && /\{\{[#^]?\s*(products|shop)/.test(html) ? db.rpc("shop_catalog", { p_org: org.id }) : Promise.resolve({ data: [] }),

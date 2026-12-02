@@ -1652,6 +1652,11 @@
       "linkSent": "Login-Link gesendet.",
       "noMail": "Die E-Mail ging nicht raus (keine E-Mail-Adresse oder kein Versand eingerichtet).",
       "listName": "GL Promoter"
+    },
+    "display": {
+      "listed": "In Event-Listen",
+      "show_lineup": "Line-up zeigen",
+      "show_times": "Zeiten im Line-up"
     }
   },
   "contacts": {
@@ -2603,7 +2608,8 @@
     "confirmDeleteSlotHint": "Er verschwindet aus dem Timetable. Der Artist selbst bleibt erhalten.",
     "createSlot": "Slot anlegen",
     "artistHint": "Gilt für alle Events, in denen der Artist spielt.",
-    "linksHint": "Nur vollständige Links (https://…) werden gespeichert, höchstens 10."
+    "linksHint": "Nur vollständige Links (https://…) werden gespeichert, höchstens 10.",
+    "lineup": "Line-up"
   },
   "door": {
     "activate": {

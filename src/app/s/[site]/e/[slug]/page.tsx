@@ -68,7 +68,7 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
         )}
       </header>
       {e.description && <p className="whitespace-pre-line">{e.description}</p>}
-      <Timetable eventId={e.id} />
+      <Timetable eventId={e.id} show={e.show_lineup} times={e.show_times} />
       {shop()}
       {readEventLinks(e.links).length > 0 && (
         <div className="site-event-links flex flex-wrap gap-2">

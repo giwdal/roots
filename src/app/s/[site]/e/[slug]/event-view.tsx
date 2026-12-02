@@ -38,15 +38,16 @@ export async function TemplatedEvent({ site, org, e, template, shop, t }: { site
       {parse(html, {
         replace(node: DOMNode) {
           if (!(node instanceof Element) || node.name !== "roots-slot") return
-          return node.attribs.name === "tickets" ? <div className="w-full">{shop}</div> : <Timetable eventId={e.id} />
+          return node.attribs.name === "tickets" ? <div className="w-full">{shop}</div> : <Timetable eventId={e.id} show={e.show_lineup} times={e.show_times} />
         },
       })}
     </div>
   )
 }
 
-// Public timetable (only slots marked public; times in Berlin time).
-export async function Timetable({ eventId }: { eventId: string }) {
+// Public timetable (only slots marked public; times in Berlin time). The event decides: no line-up at all, or names only.
+export async function Timetable({ eventId, show = true, times = true }: { eventId: string; show?: boolean; times?: boolean }) {
+  if (!show) return null
   const db = createPublicClient()
   const { data: slots } = await db.from("event_slots").select("id, title, stage, starts_at, ends_at, artists(name)").eq("event_id", eventId).order("starts_at")
   if (!slots?.length) return null
@@ -55,7 +56,7 @@ export async function Timetable({ eventId }: { eventId: string }) {
   return (
     <section aria-labelledby="timetable" className="grid gap-3">
       <h2 id="timetable" className="font-heading text-xl font-semibold">
-        {t("lineup.timetable")}
+        {t(times ? "lineup.timetable" : "lineup.lineup")}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
         {stages.map((stage) => (
@@ -66,10 +67,12 @@ export async function Timetable({ eventId }: { eventId: string }) {
                 .filter((s) => (s.stage ?? "") === stage)
                 .map((s) => (
                   <li key={s.id} className="flex gap-3 text-sm">
-                    <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
-                      {t.date(s.starts_at, { hour: "2-digit", minute: "2-digit" })}
-                      {s.ends_at && `–${t.date(s.ends_at, { hour: "2-digit", minute: "2-digit" })}`}
-                    </span>
+                    {times && (
+                      <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
+                        {t.date(s.starts_at, { hour: "2-digit", minute: "2-digit" })}
+                        {s.ends_at && `–${t.date(s.ends_at, { hour: "2-digit", minute: "2-digit" })}`}
+                      </span>
+                    )}
                     <span className="font-medium">{s.artists?.name ?? s.title}</span>
                   </li>
                 ))}

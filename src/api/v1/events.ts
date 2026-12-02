@@ -41,6 +41,9 @@ export const Event = z.object({
   event_type_id: uuid.nullable().describe("The event's type (GET /event-types), null = none"),
   series_id: uuid.nullable().describe("Dates created together as a series share this id (POST /events/{id}/series); null = a single event"),
   waitlist: z.boolean().describe("Sold out → the shop offers the waiting list (default true)"),
+  listed: z.boolean().describe("Shown in public event lists; false = only reachable by its link"),
+  show_lineup: z.boolean().describe("The public page shows the line-up"),
+  show_times: z.boolean().describe("The line-up shows times (false = names only)"),
   door: z.object({ methods: z.array(z.enum(DOOR_METHODS)), reader_id: z.string().nullable(), cash_account_id: uuid.nullable() }).describe("Door sales (POS): payment methods offered, card reader, cash book account for cash"),
   email_template_id: uuid.nullable().describe("Email template for this event's ticket, guest-list and waiting-list mails (null = the org's default, else roots' built-in mail). See GET /email/templates"),
   custom: Custom,
@@ -50,7 +53,7 @@ export const Event = z.object({
   updated_at: ts,
 })
 export const EVENT_COLS =
-  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, event_type_id, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
+  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, listed, show_lineup, show_times, event_type_id, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
 const eventOut = <T extends { image_path: string | null; door: unknown }>({ image_path, ...e }: T) => ({
   ...e,
   door: readDoor(e.door),
@@ -73,6 +76,9 @@ const EventFields = z.object({
   email_template_id: uuid.nullable().describe("An email template of the org (GET /email/templates); null = the org's default"),
   show_code_field: z.boolean().describe("Show the discount code field in the shop (default true); ?code= links work either way"),
   waitlist: z.boolean().describe("Offer the waiting list when sold out (default true); off = joining is refused, people already on it keep their place"),
+  listed: z.boolean().describe("Shown in public event lists (default true); false = only reachable by its link"),
+  show_lineup: z.boolean().describe("Public page shows the line-up (default true)"),
+  show_times: z.boolean().describe("Line-up with times (default true); false = names only"),
   event_type_id: uuid.nullable().describe("An event type of the organisation (GET /event-types); null clears it"),
   door: z
     .object({ methods: z.array(z.enum(DOOR_METHODS)).max(3), reader_id: z.string().max(100).nullable().optional(), cash_account_id: uuid.nullable().optional() })

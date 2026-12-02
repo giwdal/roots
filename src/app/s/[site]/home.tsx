@@ -158,10 +158,17 @@ function BlockView({ b, t, slug, path, upcoming, picked, forms, wiki, products }
     }
     case "portal":
       return (
-        <section className="grid gap-3 rounded-xl border p-5">
-          {heading(t("site.portalDefault"))}
-          {/* Sign in right here: email → login link (the same form as /portal). */}
-          <PortalLoginForm site={slug} id={`portal-email-${b.id}`} intro={b.text} />
+        // One button; it opens the sign-in (email → login link, the same form as /portal) in a native popover: no script needed.
+        <section className="grid gap-3">
+          <Button className="justify-self-start" popoverTarget={`portal-login-${b.id}`}>
+            {b.title || t("site.portalDefault")}
+          </Button>
+          <div id={`portal-login-${b.id}`} popover="auto" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-black/40">
+            <div className="grid gap-3">
+              <h2 className="font-heading text-xl font-semibold">{t("site.portalDefault")}</h2>
+              <PortalLoginForm site={slug} id={`portal-email-${b.id}`} intro={b.text} />
+            </div>
+          </div>
         </section>
       )
     case "wiki":

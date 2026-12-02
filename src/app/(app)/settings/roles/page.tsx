@@ -56,9 +56,12 @@ export default async function RolesSettings({ searchParams }: PageProps<"/settin
           <fieldset key={g.key} className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">{t.dynamic(`modules.${g.key}.name`)}</legend>
             {g.permissions.map((p) => (
-              <label key={p} className="flex items-center gap-2 text-sm">
-                <Checkbox name="permissions" value={p} defaultChecked={has.has(p) || has.has(`${g.key}.*`)} />
-                {t.dynamic(`permissions.${p}`)}
+              <label key={p} className="flex items-baseline gap-2 text-sm">
+                <Checkbox name="permissions" value={p} defaultChecked={has.has(p) || has.has(`${g.key}.*`)} className="self-center" />
+                <span>
+                  {t.dynamic(`permissions.${p}`)}
+                  <code className="ml-2 font-mono text-xs text-muted-foreground">{p}</code>
+                </span>
               </label>
             ))}
           </fieldset>

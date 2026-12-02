@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { billable, collectible, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, reminderScope } from "./dues.ts"
+import { billable, collectible, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, previousPeriod, reminderScope } from "./dues.ts"
 import { localAdmit, queuedMember, visitLimitReached } from "./door.ts"
 import { pain008, sepaText } from "./sepa.ts"
 
@@ -174,4 +174,11 @@ test("activation outcome: a paid order that created no membership says why", asy
   assert.equal(activationFailed({ door: true, activate: {}, activate_failed: "used" }), "used")
   assert.equal(activationFailed({ door: true }), null) // not an activation
   assert.equal(activationFailed(null), null)
+})
+
+test("previous period: last month and last quarter, across the year end", () => {
+  assert.deepEqual(previousPeriod("month", "2026-12-02"), { start: "2026-11-01", end: "2026-11-30" })
+  assert.deepEqual(previousPeriod("month", "2027-01-15"), { start: "2026-12-01", end: "2026-12-31" })
+  assert.deepEqual(previousPeriod("quarter", "2026-12-02"), { start: "2026-07-01", end: "2026-09-30" })
+  assert.deepEqual(previousPeriod("quarter", "2027-02-10"), { start: "2026-10-01", end: "2026-12-31" })
 })

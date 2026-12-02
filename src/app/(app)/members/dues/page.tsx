@@ -22,7 +22,7 @@ import { contactName } from "@/app/(app)/contacts/fields"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { pageParam, param, withParams } from "@/lib/url"
-import { reminderScope } from "@/members/dues"
+import { previousPeriod, reminderScope } from "@/members/dues"
 import { addLevy, bulkDues, createSepaRun, generateDues, sendReminders, setRunStatus } from "../actions"
 import { DueBadge } from "../badges"
 import { matchWords } from "@/lib/search-words"
@@ -44,6 +44,10 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
   const now = today()
   const year = now.slice(0, 4)
   const sheet = canManage ? param(sp, "new") : undefined
+  // "Beiträge erzeugen": quick ranges (last month / last quarter / this year) fill the dates.
+  const RANGES = ["month", "quarter", "year"] as const
+  const range = RANGES.find((r) => r === param(sp, "range")) ?? "year"
+  const span = range === "year" ? { start: `${year}-01-01`, end: `${year}-12-31` } : previousPeriod(range, now)
 
   let query = ctx.supabase
     .from("member_dues")
@@ -272,12 +276,13 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
       )}
 
       {sheet === "generate" && (
-        <UrlSheet params={["new"]} title={t("membership.generate")}>
-          <form action={generateDues} className="grid gap-4">
+        <UrlSheet params={["new", "range"]} title={t("membership.generate")}>
+          <form key={range} action={generateDues} className="grid gap-4">
             <p className="text-sm text-muted-foreground">{t("membership.generateHint")}</p>
+            <Segments label={t("membership.generateRange")} className="md:justify-self-start" items={RANGES.map((r) => ({ href: withParams(sp, { range: r }), label: t(`membership.generateRanges.${r}`), current: r === range }))} />
             <div className="grid grid-cols-2 gap-3">
-              <DateField id="g-from" name="from" label={t("membership.from")} defaultValue={`${year}-01-01`} required />
-              <DateField id="g-to" name="to" label={t("membership.to")} defaultValue={`${year}-12-31`} required />
+              <DateField id="g-from" name="from" label={t("membership.from")} defaultValue={span.start} required />
+              <DateField id="g-to" name="to" label={t("membership.to")} defaultValue={span.end} required />
             </div>
             <SaveBar label={t("membership.generate")} always />
           </form>

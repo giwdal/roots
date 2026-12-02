@@ -5,12 +5,15 @@ export const PROVIDERS = {
   openai: { label: "ChatGPT", vendor: "OpenAI", logo: "/brands/openai.svg", tint: true },
   google: { label: "Gemini", vendor: "Google", logo: "/brands/gemini.svg", tint: true },
   xai: { label: "Grok", vendor: "xAI", logo: "/brands/xai.svg", tint: true },
+  roots: { label: "roots KI", vendor: "roots", logo: "/brands/roots.svg", tint: true }, // roots' own model (subscription), no own key
 } as const
+/** Providers a person can add an own key for (roots KI comes with the Sprout plan). */
+export const KEY_PROVIDERS = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).filter((p) => p !== "roots")
 export type Provider = keyof typeof PROVIDERS
 export type ModelInfo = { id: string; name: string }
 
 /** The provider of an API key by its prefix (Anthropic before OpenAI: both start with "sk-"). */
-export function detectProvider(key: string): Provider | null {
+export function detectProvider(key: string): Exclude<Provider, "roots"> | null {
   const k = key.trim()
   if (/^sk-ant-/.test(k)) return "anthropic"
   if (/^xai-/.test(k)) return "xai"

@@ -1,4 +1,4 @@
-import { BellIcon, BlocksIcon, BuildingIcon, KeyRoundIcon, MapPinIcon, PlugIcon, ShieldIcon, SlidersHorizontalIcon, SparklesIcon, SquareCodeIcon, TextCursorInputIcon, UserIcon, UsersIcon, type LucideIcon } from "lucide-react"
+import { BellIcon, BlocksIcon, BuildingIcon, CreditCardIcon, KeyRoundIcon, MapPinIcon, PlugIcon, ShieldIcon, SlidersHorizontalIcon, SparklesIcon, SquareCodeIcon, TextCursorInputIcon, UserIcon, UsersIcon, type LucideIcon } from "lucide-react"
 import { visibleNav } from "@/modules/nav"
 
 /** One settings page: /settings/<key>, label settings.tabs.<key>; `permission` = who may change it (only they see it). */
@@ -20,6 +20,7 @@ export const SETTINGS_GROUPS: { key: "me" | "org"; sections: SettingsSection[] }
     key: "org",
     sections: [
       { key: "general", icon: BuildingIcon, permission: "org.settings.manage" },
+      { key: "subscription", icon: CreditCardIcon, permission: "org.settings.manage" },
       { key: "team", icon: UsersIcon, permission: "org.members.manage" },
       { key: "roles", icon: ShieldIcon, permission: "org.members.manage" },
       { key: "modules", icon: BlocksIcon, permission: "org.settings.manage" },

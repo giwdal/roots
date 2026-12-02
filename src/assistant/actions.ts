@@ -1,5 +1,7 @@
 "use server"
 
+import { PROVIDERS } from "@/assistant/providers"
+import { meterStatus } from "@/billing/subscriptions"
 import type { UIMessage } from "ai"
 import { getContext } from "@/lib/context"
 import { newestGemini, type ModelInfo, type Provider } from "./providers"
@@ -16,7 +18,10 @@ export async function sproutSetup() {
     const list = Array.isArray(k.models) ? (k.models as ModelInfo[]) : []
     return (k.provider === "google" ? newestGemini(list) : list).map((m) => ({ provider: k.provider as Provider, id: m.id, name: m.name }))
   })
-  return { models, chats: chats ?? [], aiOff: org?.allow_ai === false, orgId: ctx.org.id, orgName: ctx.org.name }
+  // roots KI first when the org's plan includes it (no own key needed).
+  const roots = await meterStatus(ctx.org.id, "ai_tokens")
+  if (roots.available) models.unshift({ provider: "roots", id: "default", name: PROVIDERS.roots.label })
+  return { models, chats: chats ?? [], aiOff: org?.allow_ai === false, orgId: ctx.org.id, orgName: ctx.org.name, roots: { available: roots.available, allowed: roots.allowed, used: roots.used, included: roots.included } }
 }
 
 export async function loadChat(id: string) {

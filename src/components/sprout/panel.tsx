@@ -1,7 +1,7 @@
 "use client"
 
+import { UpgradeGate } from "@/components/upgrade-gate"
 import { useCallback, useEffect, useState, useTransition } from "react"
-import Link from "next/link"
 import type { UIMessage } from "ai"
 import { HistoryIcon, Maximize2Icon, Minimize2Icon, PlusIcon, StarIcon, Trash2Icon, XIcon } from "lucide-react"
 import { deleteChat, loadChat, sproutSetup, starChat } from "@/assistant/actions"
@@ -170,12 +170,25 @@ export function SproutPanel({ orgId }: { orgId: string }) {
       ) : setup.aiOff ? (
         <p className="m-4 text-sm text-muted-foreground">{t("sprout.aiOff")}</p>
       ) : !models.length ? (
-        <div className="m-4 grid gap-3 text-sm">
-          <p>{t("sprout.needKey")}</p>
-          <Button size="sm" className="justify-self-start" render={<Link href="/settings/ai" />} nativeButton={false}>
-            {t("sprout.addKeyLink")}
-          </Button>
-        </div>
+        // Neither roots KI (plan) nor an own key: what Sprout looks like, and the two ways to get it.
+        <UpgradeGate
+          title={t("sprout.gateTitle")}
+          text={t("sprout.gateText")}
+          actions={[
+            { href: "/settings/subscription", label: t("sprout.gateSubscribe"), primary: true },
+            { href: "/settings/ai", label: t("sprout.addKeyLink") },
+          ]}
+          preview={
+            <div className="grid gap-3 text-sm">
+              <p className="justify-self-end rounded-2xl bg-muted px-3 py-2">{t("sprout.gateQ1")}</p>
+              <p className="rounded-2xl border px-3 py-2">{t("sprout.gateA1")}</p>
+              <p className="justify-self-end rounded-2xl bg-muted px-3 py-2">{t("sprout.gateQ2")}</p>
+              <p className="rounded-2xl border px-3 py-2">{t("sprout.gateA2")}</p>
+            </div>
+          }
+        />
+      ) : setup.roots && !setup.roots.allowed && models.every((m) => m.provider === "roots") ? (
+        <p className="m-4 text-sm text-muted-foreground">{t("sprout.limitMonth")}</p>
       ) : (
         <ChatView
           key={chat.id}

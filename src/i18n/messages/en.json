@@ -283,7 +283,8 @@
       "domain": "Domain",
       "website": "Website",
       "security": "Security",
-      "ai": "AI assistant"
+      "ai": "AI assistant",
+      "subscription": "Subscription"
     },
     "areasIntro": "Settings that only concern one area open from the gear at the top of that area – or from here.",
     "areasNone": "None of your areas has settings you're allowed to change.",
@@ -1090,6 +1091,39 @@
       "deleted": "Planned price deleted.",
       "onlyFuture": "Prices can only be changed for coming months.",
       "invalidAmount": "Please enter valid amounts and numbers."
+    },
+    "plans": {
+      "title": "Plans",
+      "new": "New plan",
+      "intro": "What roots sells to organisations. Saving creates or updates the product and prices in Stripe.",
+      "introNoStripe": "What roots sells to organisations. Stripe isn't set up yet (STRIPE_SECRET_KEY): plans can be created and granted by hand, not subscribed to yet.",
+      "empty": "No plans yet.",
+      "name": "Plan",
+      "nameDe": "Name (German)",
+      "nameEn": "Name (English)",
+      "key": "Key",
+      "description": "Short description",
+      "price": "Price",
+      "interval": "Interval",
+      "modules": "Switches on modules",
+      "aiIncluded": "Included (million tokens per period)",
+      "aiOverage": "Beyond that (€ per million tokens)",
+      "aiHint": "Empty “beyond that” = Sprout pauses once the included amount is used.",
+      "active": "Offered",
+      "inactive": "not offered",
+      "notSynced": "not in Stripe",
+      "orgs": "Organisations",
+      "grantTo": "Grant without payment to",
+      "grant": "Grant",
+      "end": "End",
+      "confirmEnd": "End this grant? The plan's modules switch off.",
+      "invalid": "Name and key (2–40 characters: a–z, 0–9, - and _) are needed.",
+      "keyTaken": "Another plan has this key.",
+      "saved": "Plan saved and synced with Stripe.",
+      "savedNoStripe": "Plan saved (Stripe isn't set up yet).",
+      "stripeFailed": "Saved, but Stripe says: {reason}",
+      "granted": "Granted.",
+      "ended": "Ended."
     }
   },
   "account": {
@@ -6751,7 +6785,18 @@
       "thinking": "Sprout is thinking …",
       "waiting": "Sprout is waiting for you …"
     },
-    "key": "API key"
+    "key": "API key",
+    "notSubscribed": "roots KI comes with the Sprout plan. Subscribe under Settings → Subscription or add your own key.",
+    "limitMonth": "Your organisation's AI allowance for this period is used up. It refills with the next billing period.",
+    "limitMinute": "Too many requests in a minute. Try again in a moment.",
+    "limitDay": "Your personal daily AI limit is reached. It continues tomorrow.",
+    "gateTitle": "Sprout, your AI assistant",
+    "gateText": "Looks up contacts, events, tickets and more and does tasks for you, right in roots. Ready at once with the Sprout plan, or with your own AI key.",
+    "gateSubscribe": "Subscribe to Sprout",
+    "gateQ1": "How many tickets are sold for Friday?",
+    "gateA1": "For “Session #8” on Friday 142 tickets are sold, 58 still free.",
+    "gateQ2": "Send all trial members a reminder.",
+    "gateA2": "I prepared an email to 23 trial members. Shall I send it?"
   },
   "domains": {
     "intro": "Shows your public pages – events, ticket shop, forms, member portal – under your own address. Until then they're here: {url}",
@@ -7690,5 +7735,40 @@
     "listSearch": "Search the list",
     "close": "Close a window",
     "help": "This overview"
+  },
+  "billing": {
+    "current": "Your subscription",
+    "none": "No subscription yet.",
+    "granted": "enabled by roots",
+    "renewsOn": "renews on {date}",
+    "endsOn": "ends on {date}",
+    "manage": "Manage subscription (invoices, payment method, cancel)",
+    "usage": "Usage",
+    "usageSince": "In this period since {date}.",
+    "plans": "Plans",
+    "subscribe": "Subscribe",
+    "perPeriod": "per period",
+    "free": "free",
+    "tokens": "{n} tokens",
+    "interval": {
+      "month": "month",
+      "year": "year"
+    },
+    "status": {
+      "incomplete": "incomplete",
+      "trialing": "trial",
+      "active": "active",
+      "past_due": "payment due",
+      "canceled": "ended",
+      "unpaid": "unpaid"
+    },
+    "meters": {
+      "ai_tokens": "roots KI"
+    },
+    "notReady": "Subscriptions aren't set up yet.",
+    "noCustomer": "There's no subscription to manage yet.",
+    "thanks": "Thanks! Your subscription is active in a few seconds.",
+    "planUnavailable": "This plan isn't available any more.",
+    "planNotSynced": "This plan isn't set up in Stripe yet."
   }
 }

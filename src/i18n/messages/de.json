@@ -283,7 +283,8 @@
       "domain": "Domain",
       "website": "Website",
       "security": "Sicherheit",
-      "ai": "KI-Assistent"
+      "ai": "KI-Assistent",
+      "subscription": "Abo"
     },
     "areasIntro": "Einstellungen, die nur einen Bereich betreffen, öffnest du dort über das Zahnrad oben – oder hier gesammelt.",
     "areasNone": "Für deine Bereiche gibt es keine eigenen Einstellungen, die du ändern darfst.",
@@ -1090,6 +1091,39 @@
       "deleted": "Geplanter Preis gelöscht.",
       "onlyFuture": "Preise lassen sich nur für kommende Monate ändern.",
       "invalidAmount": "Bitte gültige Beträge und Zahlen eintragen."
+    },
+    "plans": {
+      "title": "Pläne",
+      "new": "Neuer Plan",
+      "intro": "Was roots den Organisationen verkauft. Beim Speichern werden Produkt und Preise in Stripe angelegt oder aktualisiert.",
+      "introNoStripe": "Was roots den Organisationen verkauft. Stripe ist noch nicht eingerichtet (STRIPE_SECRET_KEY): Pläne lassen sich anlegen und von Hand freischalten, aber noch nicht abonnieren.",
+      "empty": "Noch keine Pläne.",
+      "name": "Plan",
+      "nameDe": "Name (deutsch)",
+      "nameEn": "Name (englisch)",
+      "key": "Schlüssel",
+      "description": "Kurzbeschreibung",
+      "price": "Preis",
+      "interval": "Rhythmus",
+      "modules": "Schaltet Module frei",
+      "aiIncluded": "Inklusive (Mio. Tokens pro Zeitraum)",
+      "aiOverage": "Darüber hinaus (€ pro Mio. Tokens)",
+      "aiHint": "Leer bei „darüber hinaus“ = Sprout pausiert, wenn das Inklusive aufgebraucht ist.",
+      "active": "Wird angeboten",
+      "inactive": "nicht angeboten",
+      "notSynced": "nicht in Stripe",
+      "orgs": "Organisationen",
+      "grantTo": "Ohne Zahlung freischalten für",
+      "grant": "Freischalten",
+      "end": "Beenden",
+      "confirmEnd": "Freischaltung beenden? Die Module des Plans gehen aus.",
+      "invalid": "Name und Schlüssel (2–40 Zeichen: a–z, 0–9, - und _) sind nötig.",
+      "keyTaken": "Diesen Schlüssel hat schon ein anderer Plan.",
+      "saved": "Plan gespeichert und mit Stripe abgeglichen.",
+      "savedNoStripe": "Plan gespeichert (Stripe ist noch nicht eingerichtet).",
+      "stripeFailed": "Gespeichert, aber Stripe meldet: {reason}",
+      "granted": "Freigeschaltet.",
+      "ended": "Beendet."
     }
   },
   "account": {
@@ -6751,7 +6785,18 @@
       "thinking": "Sprout denkt nach …",
       "waiting": "Sprout wartet auf dich …"
     },
-    "key": "API-Schlüssel"
+    "key": "API-Schlüssel",
+    "notSubscribed": "roots KI gehört zum Sprout-Abo. Abonniere es unter Einstellungen → Abo oder hinterlege einen eigenen Schlüssel.",
+    "limitMonth": "Das KI-Kontingent eurer Organisation für diesen Zeitraum ist aufgebraucht. Es füllt sich mit dem nächsten Abrechnungszeitraum wieder auf.",
+    "limitMinute": "Kurz durchatmen: zu viele Anfragen in einer Minute. Versuch es gleich noch einmal.",
+    "limitDay": "Dein persönliches KI-Tageslimit ist erreicht. Morgen geht es weiter.",
+    "gateTitle": "Sprout, dein KI-Assistent",
+    "gateText": "Fragt Kontakte, Events, Tickets und mehr ab und erledigt Aufgaben für dich – direkt in roots. Mit dem Sprout-Abo sofort startklar, oder mit eigenem KI-Schlüssel.",
+    "gateSubscribe": "Sprout abonnieren",
+    "gateQ1": "Wie viele Tickets sind für Freitag verkauft?",
+    "gateA1": "Für „Session #8“ am Freitag sind 142 Tickets verkauft, 58 noch frei.",
+    "gateQ2": "Schick allen Trial-Mitgliedern eine Erinnerung.",
+    "gateA2": "Ich habe eine E-Mail an 23 Trial-Mitglieder vorbereitet. Soll ich sie senden?"
   },
   "domains": {
     "intro": "Zeigt eure öffentlichen Seiten – Events, Ticketshop, Formulare, Mitgliederportal – unter eurer eigenen Adresse. Bis dahin sind sie hier erreichbar: {url}",
@@ -7690,5 +7735,40 @@
     "listSearch": "In der Liste suchen",
     "close": "Fenster schließen",
     "help": "Diese Übersicht"
+  },
+  "billing": {
+    "current": "Dein Abo",
+    "none": "Noch kein Abo.",
+    "granted": "von roots freigeschaltet",
+    "renewsOn": "verlängert sich am {date}",
+    "endsOn": "endet am {date}",
+    "manage": "Abo verwalten (Rechnungen, Zahlungsart, Kündigen)",
+    "usage": "Verbrauch",
+    "usageSince": "In diesem Zeitraum seit {date}.",
+    "plans": "Pläne",
+    "subscribe": "Abonnieren",
+    "perPeriod": "pro Zeitraum",
+    "free": "kostenlos",
+    "tokens": "{n} Tokens",
+    "interval": {
+      "month": "Monat",
+      "year": "Jahr"
+    },
+    "status": {
+      "incomplete": "unvollständig",
+      "trialing": "Testphase",
+      "active": "aktiv",
+      "past_due": "Zahlung offen",
+      "canceled": "beendet",
+      "unpaid": "unbezahlt"
+    },
+    "meters": {
+      "ai_tokens": "roots KI"
+    },
+    "notReady": "Abos sind noch nicht eingerichtet.",
+    "noCustomer": "Es gibt noch kein Abo zum Verwalten.",
+    "thanks": "Danke! Dein Abo ist in wenigen Sekunden aktiv.",
+    "planUnavailable": "Diesen Plan gibt es nicht mehr.",
+    "planNotSynced": "Dieser Plan ist noch nicht bei Stripe angelegt."
   }
 }

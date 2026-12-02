@@ -7,7 +7,7 @@ import { createXai } from "@ai-sdk/xai"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { pickModels, type ModelInfo, type Provider } from "./providers"
 
-const MODEL_LISTS: Record<Provider, (key: string) => [string, RequestInit]> = {
+const MODEL_LISTS: Record<Exclude<Provider, "roots">, (key: string) => [string, RequestInit]> = {
   anthropic: (key) => ["https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }],
   openai: (key) => ["https://api.openai.com/v1/models", { headers: { authorization: `Bearer ${key}` } }],
   google: (key) => [`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`, {}],
@@ -15,7 +15,7 @@ const MODEL_LISTS: Record<Provider, (key: string) => [string, RequestInit]> = {
 }
 
 /** The key's chat models, or the provider's own reason when it rejects the key (wrong key, no credits …). */
-export async function fetchModels(provider: Provider, key: string): Promise<{ models: ModelInfo[] } | { error: string }> {
+export async function fetchModels(provider: Exclude<Provider, "roots">, key: string): Promise<{ models: ModelInfo[] } | { error: string }> {
   const [url, init] = MODEL_LISTS[provider](key.trim())
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }).catch(() => null)
   if (!res) return { error: "unreachable" }

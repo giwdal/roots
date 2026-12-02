@@ -1,4 +1,4 @@
-import { PROVIDERS, type Provider } from "@/assistant/providers"
+import { KEY_PROVIDERS, PROVIDERS } from "@/assistant/providers"
 import { Notice } from "@/components/notice"
 import { ProviderLogo } from "@/components/provider-logo"
 import { SaveBar } from "@/components/save-bar"
@@ -31,7 +31,7 @@ export default async function AiSettings({ searchParams }: PageProps<"/settings/
               <Label htmlFor="ai-key">{t("sprout.key")}</Label>
               <Input id="ai-key" name="key" type="password" autoComplete="off" required autoFocus placeholder="sk-ant-… · sk-… · AIza… · xai-…" className="font-mono" />
               <p className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
+                {KEY_PROVIDERS.map((p) => (
                   <span key={p} className="inline-flex items-center gap-1">
                     <ProviderLogo provider={p} className="size-3.5" /> {PROVIDERS[p].label}
                   </span>

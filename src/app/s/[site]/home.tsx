@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { PortalLoginForm } from "@/portal/login-form"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { Markdown } from "@/components/markdown"
 import { Picture } from "@/components/picture"
@@ -159,10 +160,8 @@ function BlockView({ b, t, slug, path, upcoming, picked, forms, wiki, products }
       return (
         <section className="grid gap-3 rounded-xl border p-5">
           {heading(t("site.portalDefault"))}
-          {b.text && <p className="whitespace-pre-line text-muted-foreground">{b.text}</p>}
-          <Button variant="outline" className="justify-self-start" render={<Link href={sitePath(slug, "/portal")} />} nativeButton={false}>
-            {t("site.toPortal")}
-          </Button>
+          {/* Sign in right here: email → login link (the same form as /portal). */}
+          <PortalLoginForm site={slug} id={`portal-email-${b.id}`} intro={b.text} />
         </section>
       )
     case "wiki":
@@ -243,7 +242,7 @@ async function HtmlHome({ slug, org, db, tagline, modules, forms, html, legal, t
     next: events[0] ?? null,
     forms: forms.map((f) => ({ title: f.title, intro: f.intro ?? "", url: sitePath(slug, `/f/${f.slug}`) })),
     form: Object.fromEntries(forms.map((f) => [f.slug, { title: f.title, url: sitePath(slug, `/f/${f.slug}`) }])),
-    portal: on.has("members") ? { url: sitePath(slug, "/portal") } : null,
+    portal: { url: sitePath(slug, "/portal") },
     wiki: wiki.map((p) => ({ title: p.title, url: sitePath(slug, `/wiki/${p.id}`) })),
     products: ((shop ?? []) as CatalogProduct[]).map((p) => ({
       name: p.name,

@@ -7,7 +7,7 @@ export const BLOCK_TYPES = [
   { type: "events", module: "events" },
   { type: "event", module: "events" },
   { type: "form", module: "forms" },
-  { type: "portal", module: "members" },
+  { type: "portal" }, // the member area serves members, ticket buyers, course participants, promoters
   { type: "wiki", module: "wiki" },
   { type: "shop", module: "shop" },
 ] as const

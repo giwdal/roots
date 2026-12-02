@@ -11,7 +11,7 @@ import { refreshPublicFromApi } from "@/lib/public-cache"
 import { toLocalInput } from "@/lib/time"
 import type { TablesUpdate } from "@/lib/supabase/types"
 import { DOOR_METHODS, readDoor } from "@/tickets/door-fields"
-import { grantAccess } from "@/events/access"
+import { grantAccess, inviteUntil } from "@/events/access"
 import { orgT } from "@/i18n/server"
 import { sendLoginLink } from "@/portal/login"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
@@ -322,7 +322,7 @@ export const endpoints: Endpoint[] = [
     permission: "events.manage",
     tag: "Events",
     summary: "Email the promoter their member-area login link",
-    description: "Sends the login link to the contact's email in the org's name; their events are under Events in the member area.",
+    description: "Sends the login link to the contact's email in the org's name, valid until the end of the day after the event; their events are under Events in the member area.",
     response: z.object({ sent: z.boolean() }),
     async handler({ db, orgId, params }) {
       const row = await promoterRow(db, orgId, params.id)
@@ -331,7 +331,8 @@ export const endpoints: Endpoint[] = [
         db.from("orgs").select("id, name, slug, site_domain").eq("id", orgId).single(),
       ])
       if (!c?.email) throw new ApiError(422, "no_email", "This contact has no email address.")
-      return { sent: await sendLoginLink(org!, org!.slug, c.email.toLowerCase(), await orgT(orgId)) }
+      const { data: ev } = await db.from("events").select("starts_at").eq("id", row.event_id).eq("org_id", orgId).single()
+      return { sent: await sendLoginLink(org!, org!.slug, c.email.toLowerCase(), await orgT(orgId), { until: ev ? inviteUntil(ev.starts_at) : undefined, tab: "events" }) }
     },
   }),
 

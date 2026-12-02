@@ -3974,14 +3974,15 @@
         "other": "{count} Namen"
       },
       "in": "drin",
-      "addGuests": "Namen hinzufügen (einer pro Zeile)",
+      "addGuests": "Namen hinzufügen (einer pro Zeile oder mit Komma getrennt)",
       "addGuestsPlaceholder": "Vorname Nachname",
       "stats": {
         "sold": "Tickets",
         "checkedIn": "Eingelassen",
         "guests": "Gästeliste"
       }
-    }
+    },
+    "mailNoteUntil": "Der Link gilt bis {date}. Danach kannst du dir auf der Seite des Mitgliederbereichs jederzeit einen neuen schicken."
   },
   "tags": {
     "remove": "{tag} entfernen",

@@ -201,7 +201,7 @@ export async function promoterRemoveSlot(fd: FormData) {
 }
 export async function promoterAddGuests(fd: FormData) {
   const p = await promoter(fd)
-  await promoterDone(p, () => addGuests(p.org.id, p.a, String(fd.get("names") ?? "").split(/\r?\n/), p.by))
+  await promoterDone(p, () => addGuests(p.org.id, p.a, String(fd.get("names") ?? "").split(/\r?\n|,/), p.by))
 }
 export async function promoterRemoveGuest(fd: FormData) {
   const p = await promoter(fd)

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { syncTickets } from "@/guestlists/server"
 import { replaceImage } from "@/lib/images"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { fromLocalInput } from "@/lib/time"
 import type { Database } from "@/lib/supabase/types"
 
 type Db = SupabaseClient<Database>
@@ -133,4 +134,11 @@ export async function removeGuest(orgId: string, a: Access, entryId: string) {
   if (!e || e.guest_checkins.length) throw new Error("errors.not_allowed")
   await db().from("guest_entries").delete().eq("id", entryId)
   await syncTickets(a.guest_list_id)
+}
+
+/** How long a promoter's invitation link works: to the end of the day after the event (Berlin); null = over already. */
+export function inviteUntil(startsAt: string) {
+  const day = new Date(new Date(startsAt).getTime() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  const until = fromLocalInput(`${day}T23:59`)
+  return until && until.getTime() > Date.now() ? until : undefined
 }

@@ -3974,14 +3974,15 @@
         "other": "{count} names"
       },
       "in": "in",
-      "addGuests": "Add names (one per line)",
+      "addGuests": "Add names (one per line or separated by commas)",
       "addGuestsPlaceholder": "First name Last name",
       "stats": {
         "sold": "Tickets",
         "checkedIn": "Checked in",
         "guests": "Guest list"
       }
-    }
+    },
+    "mailNoteUntil": "The link works until {date}. After that you can get a new one on the member area page any time."
   },
   "tags": {
     "remove": "Remove {tag}",

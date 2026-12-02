@@ -11,8 +11,9 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 const newToken = () => randomBytes(32).toString("base64url")
 const cookieName = (orgId: string) => `rp_${orgId.replace(/-/g, "").slice(0, 16)}`
 
-/** Login link token for the live contact with this email, or null (the caller answers the same either way). */
-export async function createLoginToken(orgId: string, email: string) {
+/** Login link token for the live contact with this email, or null (the caller answers the same either way). `until`: valid
+ * until then instead of 30 minutes (an invitation that is opened later). */
+export async function createLoginToken(orgId: string, email: string, until?: Date) {
   const db = createAdminClient()
   const { data: contact } = await db.from("contacts").select("id, first_name").eq("org_id", orgId).eq("email", email.trim().toLowerCase()).is("deleted_at", null).maybeSingle()
   if (!contact) return null
@@ -22,7 +23,7 @@ export async function createLoginToken(orgId: string, email: string) {
     contact_id: contact.id,
     token_hash: hash(token),
     kind: "login",
-    expires_at: new Date(Date.now() + LOGIN_MINUTES * 60_000).toISOString(),
+    expires_at: (until ?? new Date(Date.now() + LOGIN_MINUTES * 60_000)).toISOString(),
   })
   if (error) throw error
   return { token, firstName: contact.first_name }
@@ -38,7 +39,8 @@ export async function loginTokenForContact(orgId: string, contactId: string) {
   return token
 }
 
-/** Trade a login token for a session cookie. False if the link is unknown, used or expired. */
+/** Trade a login token for a session cookie. False if the link is unknown or expired. A link works until it expires (not
+ * once): mail scanners opening it in advance break nothing, and an invitation can be opened again. */
 export async function signIn(orgId: string, token: string) {
   const db = createAdminClient()
   const { data: login } = await db
@@ -47,7 +49,6 @@ export async function signIn(orgId: string, token: string) {
     .eq("token_hash", hash(token))
     .eq("org_id", orgId)
     .eq("kind", "login")
-    .is("used_at", null)
     .gt("expires_at", new Date().toISOString())
     .select("contact_id")
     .maybeSingle()

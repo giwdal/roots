@@ -228,29 +228,32 @@ export function ChatView({
               <TooltipContent>{t("sprout.dictate")}</TooltipContent>
             </Tooltip>
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="sm" className="min-w-0 text-muted-foreground" />}>
-              {current && <ProviderLogo provider={current.provider} className="size-3.5" />}
-              <span className="truncate">{current?.name ?? t("sprout.pickModel")}</span>
-              <ChevronDownIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
-              {[...new Set(models.map((m) => m.provider))].map((p) => (
-                <DropdownMenuGroup key={p}>
-                  <DropdownMenuLabel className="flex items-center gap-1.5">
-                    <ProviderLogo provider={p} className="size-3.5" /> {t.dynamic(`sprout.providers.${p}`)}
-                  </DropdownMenuLabel>
-                  {models
-                    .filter((m) => m.provider === p)
-                    .map((m) => (
-                      <DropdownMenuItem key={m.id} onClick={() => setModel(`${m.provider}:${m.id}`)} className={cn(`${m.provider}:${m.id}` === model && "font-medium")}>
-                        {m.name}
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuGroup>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* roots KI (plan): roots picks the model in the background, nothing to choose. */}
+          {!models.every((m) => m.provider === "roots") && (
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button type="button" variant="ghost" size="sm" className="min-w-0 text-muted-foreground" />}>
+                {current && <ProviderLogo provider={current.provider} className="size-3.5" />}
+                <span className="truncate">{current?.name ?? t("sprout.pickModel")}</span>
+                <ChevronDownIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+                {[...new Set(models.map((m) => m.provider))].map((p) => (
+                  <DropdownMenuGroup key={p}>
+                    <DropdownMenuLabel className="flex items-center gap-1.5">
+                      <ProviderLogo provider={p} className="size-3.5" /> {t.dynamic(`sprout.providers.${p}`)}
+                    </DropdownMenuLabel>
+                    {models
+                      .filter((m) => m.provider === p)
+                      .map((m) => (
+                        <DropdownMenuItem key={m.id} onClick={() => setModel(`${m.provider}:${m.id}`)} className={cn(`${m.provider}:${m.id}` === model && "font-medium")}>
+                          {m.name}
+                        </DropdownMenuItem>
+                      ))}
+                  </DropdownMenuGroup>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {busy ? (
             <Button type="button" size="icon-sm" variant="secondary" className="ml-auto" onClick={stop} aria-label={t("sprout.stop")}>
               <SquareIcon />

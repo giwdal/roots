@@ -18,10 +18,10 @@ export async function sproutSetup() {
     const list = Array.isArray(k.models) ? (k.models as ModelInfo[]) : []
     return (k.provider === "google" ? newestGemini(list) : list).map((m) => ({ provider: k.provider as Provider, id: m.id, name: m.name }))
   })
-  // roots KI first when the org's plan includes it (no own key needed).
   const roots = await meterStatus(ctx.org.id, "ai_tokens")
-  if (roots.available) models.unshift({ provider: "roots", id: "default", name: PROVIDERS.roots.label })
-  return { models, chats: chats ?? [], aiOff: org?.allow_ai === false, orgId: ctx.org.id, orgName: ctx.org.name, roots: { available: roots.available, allowed: roots.allowed, used: roots.used, included: roots.included } }
+  // With the plan, Sprout runs on roots KI only (roots picks the model; own keys aren't offered then).
+  const offered = roots.available ? [{ provider: "roots" as Provider, id: "default", name: PROVIDERS.roots.label }] : models
+  return { models: offered, chats: chats ?? [], aiOff: org?.allow_ai === false, orgId: ctx.org.id, orgName: ctx.org.name, roots: { available: roots.available, allowed: roots.allowed, used: roots.used, included: roots.included } }
 }
 
 export async function loadChat(id: string) {

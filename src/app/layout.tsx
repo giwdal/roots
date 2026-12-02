@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { messages } from "@/i18n/config";
@@ -51,7 +52,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning // the theme script sets class="dark" before React hydrates
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* next/script, not a raw <script>: React warns when the client re-renders a raw script tag */}
+        <Script id="theme" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         {/* ponytail: one boundary so every page may read the session/params at request time (Cache Components).

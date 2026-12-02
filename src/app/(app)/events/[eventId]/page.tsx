@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { CalendarClockIcon, CheckCircle2Icon, CircleIcon, ExternalLinkIcon, FolderKanbanIcon, ListChecksIcon, MailIcon, PlusIcon, ReceiptIcon, ScanLineIcon, WalletIcon, type LucideIcon } from "lucide-react"
+import { CalendarClockIcon, CheckCircle2Icon, ChevronDownIcon, CircleIcon, ExternalLinkIcon, FolderKanbanIcon, ListChecksIcon, MailIcon, PlusIcon, ReceiptIcon, ScanLineIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DetailList } from "@/components/detail-list"
 import { InfoTip } from "@/components/info-tip"
@@ -201,10 +201,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     ...(canManage ? customInlineItems(t, defs, ev.custom, patchEvent, ev.id) : customDetails(t, defs, ev.custom)),
   ]
 
-  // The checklist is the draft's next step: main column on desktop, before the properties on phones and tablets.
-  const stepsCard = (id: string) => (
-    <Section id={id} title={t("eventsPage.steps.title")} description={t("eventsPage.steps.text")}>
-      <ul className="grid gap-1">
+  // The checklist is the draft's next step: a framed card at the very top, on every device; it folds away (not stored).
+  const stepsCard = (
+    <details id="steps" open className="group scroll-mt-20 rounded-xl border bg-card p-4">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 select-none [&::-webkit-details-marker]:hidden">
+        <span className="grid gap-0.5">
+          <span className="text-sm font-medium">{t("eventsPage.steps.title")}</span>
+          <span className="text-xs text-muted-foreground">{t("eventsPage.steps.text")}</span>
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="mt-3 grid gap-1">
         {steps.map((s) => (
           <li key={s.label}>
             <Link href={s.href} scroll={false} className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted">
@@ -214,12 +221,13 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </li>
         ))}
       </ul>
-    </Section>
+    </details>
   )
 
   return (
     <>
       <Notice error={editing ? undefined : param(sp, "error")} ok={param(sp, "ok")} />
+      {steps.length > 0 && stepsCard}
       {tickets && (
         <Stats>
           <Stat
@@ -236,8 +244,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       <RecordLayout
         top={
           <>
-            {steps.length > 0 && <div className="lg:hidden">{stepsCard("steps-phone")}</div>}
-            <Section id="details" title={t("common.properties")} className={steps.length > 0 ? "lg:border-t-0 lg:pt-0" : undefined}>
+            <Section id="details" title={t("common.properties")}>
               <DetailList items={properties} phoneLimit={4} />
             </Section>
           </>
@@ -284,7 +291,6 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </>
         }
       >
-        {steps.length > 0 && <div className="max-lg:hidden">{stepsCard("steps")}</div>}
         {(ev.description || canManage) && (
           <Section id="about" title={t("eventsPage.description")}>
             {canManage ? (

@@ -14,7 +14,7 @@ import { TEMPLATES } from "@/documents/templates"
 import { NumberRangeFields } from "@/components/number-range-form"
 import { saveBilling } from "../actions"
 
-// Finanzen › Einstellungen (the gear): what is printed on documents, tax, bank, defaults, texts and number ranges –
+// Finanzen › Einstellungen (the gear): what is printed on documents, tax, bank, then invoice and quote settings (terms, texts, number range) –
 // one form, one SaveBar.
 
 export default async function InvoiceSettings({ searchParams }: PageProps<"/invoices/settings">) {
@@ -104,7 +104,21 @@ export default async function InvoiceSettings({ searchParams }: PageProps<"/invo
           </div>
         </FormCard>
 
-        <FormCard id="defaults" title={t("invoices.defaults")}>
+        <FormCard id="invoice" title={t("invoices.sectionInvoice")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <Label htmlFor="b-payment_days">{t("invoices.paymentDays")}</Label>
+              <TypedInput kind="number" id="b-payment_days" name="payment_days" min={0} max={365} defaultValue={String(b?.payment_days ?? 14)} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="b-template">{t("invoices.template")}</Label>
+              <Choice id="b-template" name="template" label={t("invoices.template")} required defaultValue={b?.template ?? "classic"} options={TEMPLATES.map((x) => ({ value: x, label: t.dynamic(`invoices.templates.${x}`) }))} />
+            </div>
+          </div>
+          {area("invoice_intro", t("invoices.invoiceIntro"), b?.invoice_intro)}
+          {area("invoice_outro", t("invoices.invoiceOutro"), b?.invoice_outro)}
+          <NumberRangeFields t={t} kind="invoice" suffix="_invoice" range={ranges?.find((x) => x.kind === "invoice")} label={t("invoices.numberRange")} />
+          <p className="-mt-1 text-xs text-muted-foreground">{t("invoices.numberHint")}</p>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="short_invoices" value="1" defaultChecked={b?.short_invoices ?? true} className="mt-0.5 size-4 accent-primary" />
             <span>
@@ -112,33 +126,17 @@ export default async function InvoiceSettings({ searchParams }: PageProps<"/invo
               <span className="block text-xs text-muted-foreground">{t("invoices.shortInvoicesHint")}</span>
             </span>
           </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid content-start gap-2">
-              <Label htmlFor="b-payment_days">{t("invoices.paymentDays")}</Label>
-              <TypedInput kind="number" id="b-payment_days" name="payment_days" min={0} max={365} defaultValue={String(b?.payment_days ?? 14)} />
-            </div>
-            <div className="grid content-start gap-2">
-              <Label htmlFor="b-quote_days">{t("invoices.quoteDays")}</Label>
-              <TypedInput kind="number" id="b-quote_days" name="quote_days" min={1} max={365} defaultValue={String(b?.quote_days ?? 30)} />
-            </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="b-template">{t("invoices.template")}</Label>
-            <Choice id="b-template" name="template" label={t("invoices.template")} required defaultValue={b?.template ?? "classic"} options={TEMPLATES.map((x) => ({ value: x, label: t.dynamic(`invoices.templates.${x}`) }))} />
-          </div>
         </FormCard>
 
-        <FormCard id="texts" title={t("invoices.texts")} description={t("invoices.textsHint")}>
-          {area("invoice_intro", t("invoices.invoiceIntro"), b?.invoice_intro)}
-          {area("invoice_outro", t("invoices.invoiceOutro"), b?.invoice_outro)}
+        <FormCard id="quote" title={t("invoices.sectionQuote")}>
+          <div className="grid gap-2 sm:max-w-xs">
+            <Label htmlFor="b-quote_days">{t("invoices.quoteDays")}</Label>
+            <TypedInput kind="number" id="b-quote_days" name="quote_days" min={1} max={365} defaultValue={String(b?.quote_days ?? 30)} />
+          </div>
           {area("quote_intro", t("invoices.quoteIntro"), b?.quote_intro)}
           {area("quote_outro", t("invoices.quoteOutro"), b?.quote_outro)}
-        </FormCard>
-
-        <FormCard id="numbers" title={t("invoices.numberRanges")} description={t("invoices.numberHint")}>
-          {(["invoice", "quote"] as const).map((kind) => (
-            <NumberRangeFields key={kind} t={t} kind={kind} suffix={`_${kind}`} range={ranges?.find((x) => x.kind === kind)} label={t.dynamic(`invoices.kinds.${kind}`)} />
-          ))}
+          <NumberRangeFields t={t} kind="quote" suffix="_quote" range={ranges?.find((x) => x.kind === "quote")} label={t("invoices.numberRange")} />
+          <p className="-mt-1 text-xs text-muted-foreground">{t("invoices.numberHint")}</p>
         </FormCard>
         <SaveBar />
       </form>

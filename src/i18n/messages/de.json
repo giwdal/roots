@@ -369,7 +369,7 @@
     "sendInvite": "Einladung senden"
   },
   "roles": {
-    "intro": "Rollen werden von der Plattform festgelegt. Hier siehst du, was jede Rolle darf.",
+    "intro": "Was jede Rolle darf. Neue Rollen und Berechtigungen legt ihr selbst fest; die Inhaber-Rolle darf immer alles.",
     "new": "Neue Rolle",
     "locked": "Nicht änderbar",
     "edit": "Bearbeiten",
@@ -406,7 +406,9 @@
     "whoHasIt": {
       "one": "{count} Person hat diese Rolle",
       "other": "{count} Personen haben diese Rolle"
-    }
+    },
+    "ownerFixed": "Die Inhaber-Rolle darf immer alles und lässt sich nicht ändern.",
+    "confirmDelete": "Rolle löschen? Das geht nur, wenn niemand sie mehr hat."
   },
   "modules": {
     "on": "Aktiv",

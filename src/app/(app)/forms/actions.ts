@@ -130,10 +130,9 @@ export async function createLink(fd: FormData) {
   const here = `${PATH}/${id}?new=link`
   const email = str(fd, "email", 320)
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back(here, { error: t("errors.invalid_email") })
-  let link: Awaited<ReturnType<typeof createFormLink>>
   try {
     const contact = str(fd, "contact_id", 36)
-    link = await createFormLink(ctx.supabase, ctx.org.id, id, { contact_id: contact && /^[0-9a-f-]{36}$/.test(contact) ? contact : null, email, first_name: str(fd, "first_name", 100), last_name: str(fd, "last_name", 100) })
+    await createFormLink(ctx.supabase, ctx.org.id, id, { contact_id: contact && /^[0-9a-f-]{36}$/.test(contact) ? contact : null, email, first_name: str(fd, "first_name", 100), last_name: str(fd, "last_name", 100) })
   } catch {
     back(here, { error: t("errors.not_allowed") })
   }

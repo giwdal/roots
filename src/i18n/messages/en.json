@@ -369,7 +369,7 @@
     "sendInvite": "Send invite"
   },
   "roles": {
-    "intro": "Roles are set by the platform. Here you can see what each role may do.",
+    "intro": "What each role may do. You define new roles and their permissions; the owner role can always do everything.",
     "new": "New role",
     "locked": "Can't be changed",
     "edit": "Edit",
@@ -406,7 +406,9 @@
     "whoHasIt": {
       "one": "{count} person has this role",
       "other": "{count} people have this role"
-    }
+    },
+    "ownerFixed": "The owner role can always do everything and can't be changed.",
+    "confirmDelete": "Delete this role? Only possible when nobody has it any more."
   },
   "modules": {
     "on": "On",

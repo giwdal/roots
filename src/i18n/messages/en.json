@@ -2687,7 +2687,11 @@
       "override": "Let in anyway",
       "visitsOf": "{count} of {limit} visits used",
       "notCounting": "Doesn't count as a visit",
-      "noMembership": "No membership"
+      "noMembership": "No membership",
+      "more": {
+        "one": "Show 1 more",
+        "other": "Show {count} more"
+      }
     },
     "sale": {
       "cashEntry": "Door sales: {event}",

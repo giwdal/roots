@@ -2687,7 +2687,11 @@
       "override": "Trotzdem einlassen",
       "visitsOf": "{count} von {limit} Besuchen genutzt",
       "notCounting": "Zählt nicht als Besuch",
-      "noMembership": "Keine Mitgliedschaft"
+      "noMembership": "Keine Mitgliedschaft",
+      "more": {
+        "one": "1 weiteren anzeigen",
+        "other": "{count} weitere anzeigen"
+      }
     },
     "sale": {
       "cashEntry": "Abendkasse: {event}",

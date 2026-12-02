@@ -117,8 +117,13 @@ export async function payAtDoor(orgId: string, orderId: string, method: DoorMeth
 /** A door order's state (asks the provider while a card/QR payment runs). */
 export async function doorSaleStatus(orgId: string, orderId: string) {
   const { data } = await db().from("pay_orders").select("id, metadata").eq("id", orderId).eq("org_id", orgId).maybeSingle()
-  if (!(data?.metadata as Record<string, unknown> | null)?.door) return null
-  return posStatus(orderId)
+  const meta = data?.metadata as Record<string, unknown> | null
+  if (!meta?.door) return null
+  const s = await posStatus(orderId)
+  // A door activation is "paid" for the door only once its membership exists (fulfil() runs after the webhook sets paid).
+  if (s !== "paid" || !meta.activate) return s
+  const { data: o } = await db().from("pay_orders").select("fulfilled_at").eq("id", orderId).single()
+  return o?.fulfilled_at ? s : "open"
 }
 
 export async function cancelDoorSale(orgId: string, orderId: string) {

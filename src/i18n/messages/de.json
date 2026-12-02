@@ -1108,7 +1108,7 @@
       "modules": "Schaltet Module frei",
       "aiIncluded": "Inklusive (Mio. Tokens pro Zeitraum)",
       "aiOverage": "Darüber hinaus (€ pro Mio. Tokens)",
-      "aiHint": "Leer bei „darüber hinaus“ = Sprout pausiert, wenn das Inklusive aufgebraucht ist.",
+      "aiHint": "Leer oder 0 bei „darüber hinaus“ = Sprout pausiert, wenn das Inklusive aufgebraucht ist. Gilt für die ganze Organisation; pro Person bremsen zusätzlich ein Tages- und ein Minutenlimit.",
       "active": "Wird angeboten",
       "inactive": "nicht angeboten",
       "notSynced": "nicht in Stripe",

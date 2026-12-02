@@ -22,7 +22,7 @@ export async function savePlan(fd: FormData) {
   if (!/^[a-z0-9_-]{2,40}$/.test(key) || !nameDe) back(retry, { error: t("admin.plans.invalid") })
   const known = new Set(modules.map((m) => m.key))
   const tokensIncluded = Math.max(0, Math.floor(Number(String(fd.get("ai_included_m") ?? "0").replace(",", ".")) * 1_000_000) || 0)
-  const overPerM = String(fd.get("ai_overage_per_m") ?? "").trim() // € per 1 M tokens beyond what's included (empty = blocked)
+  const overPerM = moneyCents(String(fd.get("ai_overage_per_m") ?? "").trim()) ?? 0 // cents per 1 M tokens beyond what's included; empty or 0 = blocked (never free unlimited)
   const row = {
     key,
     name: { de: nameDe, en: str(fd, "name_en", 80) || nameDe },
@@ -32,7 +32,7 @@ export async function savePlan(fd: FormData) {
     price_cents: moneyCents(String(fd.get("price") ?? "0")) ?? 0,
     modules: fd.getAll("modules").map(String).filter((m) => known.has(m)),
     included: tokensIncluded ? { ai_tokens: tokensIncluded } : {},
-    overage: overPerM ? { ai_tokens: { cents_per_unit: (moneyCents(overPerM) ?? 0) / 1_000_000 } } : {},
+    overage: overPerM > 0 ? { ai_tokens: { cents_per_unit: overPerM / 1_000_000 } } : {},
   }
   const { data, error } = id ? await supabase.from("plans").update(row).eq("id", id).select("id").single() : await supabase.from("plans").insert(row).select("id").single()
   if (error) back(retry, { error: error.code === "23505" ? t("admin.plans.keyTaken") : error.message })

@@ -7789,13 +7789,15 @@
     "modules": "Module",
     "fromPlan": "im Abo",
     "switch": "Wechseln (Abo verwalten)",
-    "lockTitle": "Euer roots-Abo fehlt",
-    "lockText": "Die Testphase ist vorbei oder das Abo wurde beendet. Schließt ein Abo ab, dann geht es sofort weiter – alle Daten sind noch da.",
-    "lockTextAsk": "Die Testphase ist vorbei oder das Abo wurde beendet. Eure Admins können unter Einstellungen → Abo ein Abo abschließen – alle Daten sind noch da.",
+    "lockTitle": "Euch fehlt ein roots-Abo",
+    "lockText": "Ohne Abo sind die Bereiche gesperrt. Schließt ein Abo ab, dann geht es sofort weiter – alle Daten bleiben erhalten.",
+    "lockTextAsk": "Ohne Abo sind die Bereiche gesperrt. Eure Admins können unter Einstellungen → Abo & Module ein Abo abschließen – alle Daten bleiben erhalten.",
     "lockCta": "Abo abschließen",
     "trialLeft": {
       "one": "Eure Testphase endet morgen.",
       "other": "Eure Testphase endet in {count} Tagen."
-    }
+    },
+    "lockedBadge": "Gesperrt",
+    "lockedHint": "Ohne Abo gesperrt. Mit einem Plan unten geht es sofort weiter."
   }
 }

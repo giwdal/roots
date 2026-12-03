@@ -7789,13 +7789,15 @@
     "modules": "Modules",
     "fromPlan": "in your plan",
     "switch": "Switch (manage subscription)",
-    "lockTitle": "Your roots subscription is missing",
-    "lockText": "The trial is over or the subscription ended. Subscribe and you can carry on right away – all data is still there.",
-    "lockTextAsk": "The trial is over or the subscription ended. Your admins can subscribe under Settings → Subscription – all data is still there.",
+    "lockTitle": "You need a roots subscription",
+    "lockText": "Without a subscription the areas are locked. Subscribe and you can carry on right away – all data stays.",
+    "lockTextAsk": "Without a subscription the areas are locked. Your admins can subscribe under Settings → Plan & modules – all data stays.",
     "lockCta": "Subscribe",
     "trialLeft": {
       "one": "Your trial ends tomorrow.",
       "other": "Your trial ends in {count} days."
-    }
+    },
+    "lockedBadge": "Locked",
+    "lockedHint": "Locked without a subscription. Pick a plan below to carry on right away."
   }
 }

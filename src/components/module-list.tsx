@@ -12,7 +12,7 @@ type Ctx = Awaited<ReturnType<typeof getContext>>
 
 // Every module with its state: on (from a plan or switched on by roots) or off; an active module opens its area.
 // Part of Organisation › Abo & Module.
-export async function ModuleList({ ctx, fromPlan }: { ctx: Ctx; fromPlan: Set<string> }) {
+export async function ModuleList({ ctx, fromPlan, locked = false }: { ctx: Ctx; fromPlan: Set<string>; locked?: boolean }) {
   const t = await getT()
   const name = (k: string) => t.dynamic(`modules.${k}.name`)
   const nav = visibleNav((m) => ctx.modules.has(m), ctx.can)
@@ -26,6 +26,7 @@ export async function ModuleList({ ctx, fromPlan }: { ctx: Ctx; fromPlan: Set<st
         const on = ctx.modules.has(m.key)
         const area = on ? areaOf(m.key) : undefined
         const icon = NAV.find((a) => a.key === area?.key)?.icon
+        const link = locked ? undefined : area // locked: the area pages only show the lock
         const needs = (m.requires?.modules ?? []).map((k) => name(getModule(k)?.key ?? k))
         const body = (
           <>
@@ -35,12 +36,12 @@ export async function ModuleList({ ctx, fromPlan }: { ctx: Ctx; fromPlan: Set<st
               <span className="text-xs text-muted-foreground">{t.dynamic(`modules.${m.key}.description`)}</span>
               {needs.length > 0 && <span className="text-xs text-muted-foreground">{t("modules.needs", { list: t.list(needs) })}</span>}
             </span>
-            {on && <span className="hidden text-xs text-muted-foreground sm:inline">{fromPlan.has(m.key) ? t("billing.fromPlan") : t("billing.granted")}</span>}
-            <Badge variant={on ? "success" : "secondary"}>{on ? t("modules.on") : t("modules.off")}</Badge>
+            {on && !locked && <span className="hidden text-xs text-muted-foreground sm:inline">{fromPlan.has(m.key) ? t("billing.fromPlan") : t("billing.granted")}</span>}
+            <Badge variant={on && !locked ? "success" : "secondary"}>{on && locked ? t("billing.lockedBadge") : on ? t("modules.on") : t("modules.off")}</Badge>
           </>
         )
-        return area ? (
-          <Link key={m.key} href={area.children[0].href} className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm hover:bg-muted active:bg-muted">
+        return link ? (
+          <Link key={m.key} href={link.children[0].href} className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm hover:bg-muted active:bg-muted">
             {body}
             <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>

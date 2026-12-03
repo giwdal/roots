@@ -1,3 +1,4 @@
+import { LockIcon } from "lucide-react"
 import { ModuleList } from "@/components/module-list"
 import { Notice } from "@/components/notice"
 import { RowGroup } from "@/components/section"
@@ -5,7 +6,7 @@ import { SubmitButton } from "@/components/submit-button"
 import { Badge } from "@/components/ui/badge"
 import { billingReady } from "@/billing/stripe-billing"
 import { METERS } from "@/billing/plans"
-import { LIVE, meterStatus } from "@/billing/subscriptions"
+import { LIVE, meterStatus, orgAccess } from "@/billing/subscriptions"
 import type { Meter } from "@/billing/plans"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
@@ -19,7 +20,8 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
   const t = await getT()
   const sp = await searchParams
   const meters = Object.keys(METERS) as Meter[]
-  const [{ data: subs }, { data: plans }, { data: org }, { data: mods }, ...status] = await Promise.all([
+  const [{ locked }, { data: subs }, { data: plans }, { data: org }, { data: mods }, ...status] = await Promise.all([
+    ctx.viaPlatform ? Promise.resolve({ locked: false }) : orgAccess(ctx.org.id),
     ctx.supabase.from("org_subscriptions").select("id, status, stripe_subscription_id, current_period_end, cancel_at_period_end, plan_id, plans(name, price_cents, interval, currency)").eq("org_id", ctx.org.id).order("created_at", { ascending: false }),
     ctx.supabase.from("plans").select("id, name, description, price_cents, interval, currency, modules, included, plan_group").eq("active", true).order("position").order("price_cents"),
     ctx.supabase.from("orgs").select("stripe_customer_id").eq("id", ctx.org.id).maybeSingle(),
@@ -37,6 +39,12 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
   return (
     <div className="grid gap-6">
       <Notice error={param(sp, "error")} ok={param(sp, "ok")} />
+      {locked && (
+        <p className="flex items-center gap-2 rounded-lg border bg-muted px-3 py-2 text-sm">
+          <LockIcon className="size-4 shrink-0 text-muted-foreground" />
+          {t("billing.lockedHint")}
+        </p>
+      )}
 
       <RowGroup id="current" title={t("billing.current")}>
         {live.length ? (
@@ -86,7 +94,6 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
         </RowGroup>
       )}
 
-      <ModuleList ctx={ctx} fromPlan={new Set((mods ?? []).filter((m) => m.granted_by).map((m) => m.module_key))} />
 
       {offer.length > 0 && (
         <RowGroup id="plans" title={t("billing.plans")}>
@@ -132,6 +139,8 @@ export default async function SubscriptionSettings({ searchParams }: PageProps<"
           })}
         </RowGroup>
       )}
+
+      <ModuleList ctx={ctx} locked={locked} fromPlan={new Set((mods ?? []).filter((m) => m.granted_by).map((m) => m.module_key))} />
     </div>
   )
 }

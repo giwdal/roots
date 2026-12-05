@@ -32,8 +32,8 @@ export function DocumentPage({ view, template }: { view: DocView; template: Temp
   return (
     <div style={page} className="document-page">
       {th.band && <div style={{ height: "6mm", margin: "0 -20mm 0 -25mm", background: th.accent }} />}
-      <Letterhead view={view} th={th} />
-      <AddressAndMeta view={view} th={th} />
+      {!view.plain && <Letterhead view={view} th={th} />}
+      {!view.plain && <AddressAndMeta view={view} th={th} />}
       {view.stamp && <p style={{ color: "#b91c1c", fontWeight: 700, letterSpacing: "0.1em", margin: "6mm 0 0", textTransform: "uppercase" }}>{view.stamp}</p>}
       <h1 style={{ fontSize: th.titleSize, fontWeight: 700, margin: "10mm 0 4mm", color: template === "modern" ? th.accent : "#111" }}>
         {view.title} {view.kind !== "letter" && view.meta[0]?.value && !view.draft ? view.meta[0].value : ""}

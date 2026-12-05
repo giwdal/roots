@@ -60,7 +60,7 @@ export type DocView = {
   notes: string[] // legal notes (e.g. § 19 UStG)
   footer: string[][] // columns of lines
   body?: string // letters: filled rich-text HTML instead of items + totals
-  plain?: boolean // letters without letterhead: no name/logo, sender line or footer
+  plain?: boolean // letters without letterhead (contracts): no name/logo, sender line, address window, date block or footer
   labels: { pos: string; description: string; quantity: string; unitPrice: string; tax: string; total: string; page: string }
 }
 
@@ -165,8 +165,9 @@ export function buildLetterView(l: { title: string; body: string; recipient: str
     logoUrl: l.plain ? null : logoUrl,
     seller,
     senderLine: l.plain ? "" : head.senderLine,
-    recipient: l.recipient.filter((x) => x.trim()),
-    meta: [{ label: t("letters.date"), value: l.date }],
+    // A contract names its parties in the text: no address window or date block, the title starts at the top.
+    recipient: l.plain ? [] : l.recipient.filter((x) => x.trim()),
+    meta: l.plain ? [] : [{ label: t("letters.date"), value: l.date }],
     intro: null,
     outro: null,
     items: [],

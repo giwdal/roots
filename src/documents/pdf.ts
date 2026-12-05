@@ -65,7 +65,7 @@ export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type:
   const newPage = (first: boolean) => {
     page = pdf.addPage([W, H])
     pages.push(page)
-    y = first ? H - mm(103.4) : H - mm(20)
+    y = first && !view.plain ? H - mm(103.4) : H - mm(20)
   }
   const need = (h: number) => {
     if (y - h < BOTTOM) newPage(false)

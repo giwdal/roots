@@ -47,4 +47,6 @@ test("htmlBlocks turns editor HTML into styled blocks", () => {
     ],
   )
   assert.deepEqual(htmlBlocks("plain text"), [{ kind: "p", runs: [{ text: "plain text" }] }])
+  // an empty item (optional placeholder left blank) is dropped without a gap in the numbering
+  assert.deepEqual(htmlBlocks("<ol><li>a</li><li><strong></strong></li><li>c</li></ol>").map((b) => b.marker), ["1.", "2."])
 })

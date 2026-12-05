@@ -4512,10 +4512,10 @@
       "other": "{count} Jahre"
     },
     "duration": {
-      "renew": "Es verlängert sich um jeweils {renew}, wenn es nicht mit einer Frist von {notice} zum Ende der Laufzeit schriftlich gekündigt wird.",
+      "renew": "Es verlängert sich um jeweils {renew}, wenn es nicht spätestens {notice} vor Ende der Laufzeit schriftlich gekündigt wird.",
       "renewNoNotice": "Es verlängert sich um jeweils {renew}, wenn es nicht zum Ende der Laufzeit schriftlich gekündigt wird.",
       "fixed": "Es ist befristet und endet am {end}.",
-      "open": "Es läuft auf unbestimmte Zeit und kann mit einer Frist von {notice} schriftlich gekündigt werden.",
+      "open": "Es läuft auf unbestimmte Zeit und kann schriftlich gekündigt werden; die Kündigungsfrist beträgt {notice}.",
       "openNoNotice": "Es läuft auf unbestimmte Zeit."
     },
     "duplicate": "Duplizieren",

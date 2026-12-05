@@ -17,8 +17,10 @@ export function htmlBlocks(html: string): Block[] {
   let italic = 0
   let quote = 0
   let cur: Block | null = null
+  let curList: { ordered: boolean; n: number } | null = null // the list of the open item, numbered only once it has text
   const flush = () => {
     if (cur && cur.runs.some((r) => r.text.trim())) {
+      if (cur.kind === "li" && curList) cur.marker = curList.ordered ? `${++curList.n}.` : "•"
       // Trim the block's outer whitespace, keep inner spacing.
       cur.runs[0].text = cur.runs[0].text.replace(/^\s+/, "")
       const last = cur.runs[cur.runs.length - 1]
@@ -26,6 +28,7 @@ export function htmlBlocks(html: string): Block[] {
       blocks.push(cur)
     }
     cur = null
+    curList = null
   }
   const inItem = () => (cur as Block | null)?.kind === "li" // (a closure assigns cur, so TS can't narrow it)
   const open = (kind: Block["kind"], extra: Partial<Block> = {}) => {
@@ -58,9 +61,8 @@ export function htmlBlocks(html: string): Block[] {
     } else if (tag === "li") {
       if (close) flush()
       else {
-        const list = lists[lists.length - 1] ?? { ordered: false, n: 0 }
-        list.n++
-        open("li", { marker: list.ordered ? `${list.n}.` : "•", depth: Math.max(0, lists.length - 1) })
+        open("li", { depth: Math.max(0, lists.length - 1) })
+        curList = lists[lists.length - 1] ?? { ordered: false, n: 0 }
       }
     } else if (tag === "blockquote") {
       quote += close ? -1 : 1

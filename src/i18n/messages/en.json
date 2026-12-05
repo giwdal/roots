@@ -4521,7 +4521,9 @@
     "duplicate": "Duplicate",
     "backToTemplates": "Back to templates",
     "confirmSend": "Send the letter by email?",
-    "confirmSendHint": "It goes as a PDF to the recipient's email address."
+    "confirmSendHint": "It goes as a PDF to the recipient's email address.",
+    "signPlace": "Place, date",
+    "signName": "Signature"
   },
   "search": {
     "askSprout": "Ask Sprout: “{q}”",

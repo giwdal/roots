@@ -56,6 +56,10 @@ export async function contactVars(ctx: Ctx, t: T, contactId: string, rentalId?: 
   const gross = r?.price_cents != null ? (tax?.tax_mode === "small_business" ? r.price_cents : Math.round(r.price_cents * 1.19)) : null
   const person = (p: { first_name: string | null; last_name: string | null; company: string | null } | null) => (p ? [p.first_name, p.last_name].filter(Boolean).join(" ") || p.company || "" : "")
   const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.company || ""
+  const mains = (r?.rental_contacts ?? []).filter((p) => p.role === "main").map((p) => person(p.contacts)).filter(Boolean)
+  // One signature block (name, place/date line, signature line) per main tenant, for contracts.
+  const line = "________________________________"
+  const signatures = mains.map((n) => `${n}\n\n\n${line}\n${t("letters.signPlace")}\n\n\n${line}\n${t("letters.signName")}`).join("\n\n\n")
   const place = [c.postal_code, c.city].filter(Boolean).join(" ")
   return {
     vars: {
@@ -80,7 +84,8 @@ export async function contactVars(ctx: Ctx, t: T, contactId: string, rentalId?: 
       rental_gross: gross != null ? t.money(gross) : "",
       rental_deposit: r?.deposit_cents != null ? t.money(r.deposit_cents) : "",
       rental_notice: r?.notice_months != null ? t("rentals.noticeMonthsText", { count: r.notice_months }) : "",
-      rental_people: (r?.rental_contacts ?? []).filter((p) => p.role === "main").map((p) => person(p.contacts)).filter(Boolean).join(", "),
+      rental_people: mains.join(", "),
+      rental_signatures: signatures,
     },
     recipient: [c.company && name !== c.company ? c.company : "", name, c.street ?? "", place],
     rentalId: rentalId && r?.id === rentalId ? rentalId : null,

@@ -4521,7 +4521,9 @@
     "duplicate": "Duplizieren",
     "backToTemplates": "Zurück zu den Vorlagen",
     "confirmSend": "Brief per E-Mail senden?",
-    "confirmSendHint": "Er geht als PDF an die E-Mail-Adresse der Empfängerin oder des Empfängers."
+    "confirmSendHint": "Er geht als PDF an die E-Mail-Adresse der Empfängerin oder des Empfängers.",
+    "signPlace": "Ort, Datum",
+    "signName": "Unterschrift"
   },
   "search": {
     "askSprout": "Sprout fragen: „{q}“",

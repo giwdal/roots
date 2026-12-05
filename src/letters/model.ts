@@ -30,6 +30,7 @@ export const PLACEHOLDERS = [
   "rental_deposit",
   "rental_notice",
   "rental_people",
+  "rental_signatures",
   "org",
   "today",
 ] as const

@@ -538,6 +538,7 @@ function Editor({ id, name: initialName, description: initialDescription, graph,
     setSelected(null)
     setTest(null)
     setDirty(true)
+    requestAnimationFrame(() => flowApi.fitView({ maxZoom: 1, padding: 0.2, duration: 200 }))
     toast.success(t("automations.importLoaded"))
   }
   const sel = nodes.find((n) => n.id === selected)

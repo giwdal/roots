@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test as it } from "node:test"
-import { calc, fill, layout, next, passes, test, validate, waitMs } from "./graph.ts"
+import { calc, fill, GraphInput, layout, next, passes, test, validate, waitMs } from "./graph.ts"
 
 const n = (id, type, data = {}) => ({ id, type, position: { x: 0, y: 0 }, data })
 const e = (source, target, sourceHandle) => ({ id: `${source}-${target}`, source, target, sourceHandle })
@@ -89,6 +89,8 @@ it("layout: missing positions by distance from the trigger, given ones kept", ()
     edges: [{ id: "1", source: "t", target: "c" }, { id: "2", source: "c", target: "a", sourceHandle: "yes" }, { id: "3", source: "c", target: "b", sourceHandle: "no" }],
   })
   assert.deepEqual(g.nodes.map((x) => x.position), [{ x: 0, y: 0 }, { x: 0, y: 140 }, { x: 0, y: 280 }, { x: 9, y: 9 }])
+  // Imports (API, editor, list) take files without positions through GraphInput.
+  assert.deepEqual(GraphInput.parse({ nodes: [{ id: "t", type: "trigger", data: {} }], edges: [] }).nodes[0].position, { x: 0, y: 0 })
 })
 
 it("for each: needs an object, limit at most 200", () => {

@@ -6,7 +6,7 @@ import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import type { Json } from "@/lib/supabase/types"
 import { back } from "@/lib/url"
-import { Graph, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
+import { Graph, GraphInput, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
 import { def, OBJECTS, objectsFor, parseRecordTrigger, type ObjectKey } from "@/automations/objects"
 import { contextForEvent, dataStep, scheduleNext } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -33,7 +33,7 @@ export async function createWorkflow(fd: FormData) {
     try {
       raw = JSON.parse(json)
     } catch {}
-    const parsed = Graph.safeParse(raw?.graph ?? raw)
+    const parsed = GraphInput.safeParse(raw?.graph ?? raw)
     if (!parsed.success) back("/automations?new=1", { error: t("automations.importInvalid") })
     graph = parsed.data
     name ||= typeof raw?.name === "string" ? raw.name.slice(0, 200) : ""

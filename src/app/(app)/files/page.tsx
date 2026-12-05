@@ -1,5 +1,7 @@
 import Link from "next/link"
 import { BulkBar } from "@/components/bulk-bar"
+import { SendFiles } from "@/components/send-files"
+import { orgSender } from "@/lib/org-email"
 import { ArchiveRestoreIcon, DownloadIcon, ExternalLinkIcon, FileIcon, FileTextIcon, FolderIcon, ImageIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
 import { FilterMenu } from "@/components/filter-menu"
@@ -71,6 +73,7 @@ export default async function FilesPage({ searchParams }: PageProps<"/files">) {
     editId ? ctx.supabase.from("files").select("*").eq("id", editId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
   const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const sender = canManage && !trash ? await orgSender(ctx.org.id) : null
   // Thumbnails (tiles) and the sheet's preview: short signed links, all in one call.
   const pictures = [...(grid ? rows.filter((r) => isImage(r.mime)) : []), ...(editing && isImage(editing.mime) ? [editing] : [])].map((r) => r.path)
   const { data: signed } = pictures.length ? await ctx.supabase.storage.from("files").createSignedUrls([...new Set(pictures)], 600) : { data: null }
@@ -259,6 +262,7 @@ export default async function FilesPage({ searchParams }: PageProps<"/files">) {
                 <form id="trash-file" action={trashFile} hidden>
                   <input type="hidden" name="id" value={editing.id} />
                   <input type="hidden" name="back" value={`/files${withParams(sp, { edit: undefined })}`} />
+          <SendFiles form="bulk-files" files={rows.map((r) => ({ id: r.id, name: r.name }))} from={sender} orgName={ctx.org.name} />
                 </form>
               )}
               <form action={updateFile} className="grid gap-4">

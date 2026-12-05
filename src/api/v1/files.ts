@@ -3,6 +3,7 @@ import { fill } from "@/email/render"
 import { defaultLocale, messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
 import { cleanHtml, FIELD_TYPES, readFields } from "@/letters/model"
+import { readRecipients, sendFiles } from "@/lib/send-files"
 import { fillLetter, letterFileName, letterPdf, loadTemplate, storeLetter, textHtml, type LetterCtx } from "@/letters/server"
 import { FILE_PATH, MAX_FILE_BYTES } from "@/lib/files"
 import { sendOrgEmail } from "@/lib/org-email"
@@ -175,6 +176,35 @@ export const endpoints: Endpoint[] = [
       const { data, error } = await db.storage.from("files").createSignedUploadUrl(`orgs/${orgId}/${crypto.randomUUID()}.${ext}`)
       if (error) throw new ApiError(500, "internal", "Storage error.")
       return { path: data.path, upload_url: data.signedUrl, token: data.token }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/files/send",
+    permission: "org.files.manage",
+    tag: "Files",
+    summary: "Send files by email",
+    description:
+      "Emails the given files (up to 50, together at most 20 MB) as attachments to up to 20 addresses, one mail per recipient (nobody sees the others), in the organisation's name through its email sending. `message` is the plain-text body. Each mail is logged under Email › Sent.",
+    body: z
+      .object({
+        file_ids: z.array(uuid).min(1).max(50),
+        to: z.array(z.string().email()).min(1).max(20),
+        subject: z.string().trim().min(1).max(200),
+        message: z.string().max(10000).default(""),
+      })
+      .strict(),
+    response: z.object({ sent: z.number().int() }),
+    async handler({ db, orgId, body }) {
+      const to = readRecipients(body.to)
+      if (!to) throw new ApiError(422, "invalid_input", "An email address is invalid.")
+      const res = await sendFiles(db, orgId, { fileIds: body.file_ids, to, subject: body.subject, message: body.message })
+      if ("error" in res) {
+        const status = res.error === "no_files" ? 404 : res.error === "too_large" ? 413 : 502
+        const text = { no_files: "No such files.", too_large: "Together too large for one email (20 MB).", no_provider: "No email sending set up for this organisation.", failed: "Not sent to every recipient; see the email log." }[res.error]
+        throw new ApiError(status, res.error, text)
+      }
+      return res
     },
   }),
   endpoint({

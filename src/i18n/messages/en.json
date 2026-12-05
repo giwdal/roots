@@ -3103,7 +3103,37 @@
     "pick": "Choose files",
     "orDrop": "or drop them here",
     "dropInto": "Drop into “{folder}”",
-    "dropHere": "Drop to upload"
+    "dropHere": "Drop to upload",
+    "send": "Send by email",
+    "sendFrom": "From",
+    "sendTo": "To",
+    "sendToPlaceholder": "Search contacts …",
+    "sendTyped": "Or type an email address (Enter)",
+    "sendSubjectLabel": "Subject",
+    "sendSubject": "Documents from {org}",
+    "sendMessage": "Message",
+    "sendAttached": {
+      "one": "{count} file attached",
+      "other": "{count} files attached"
+    },
+    "sendNow": "Send",
+    "sending": "Sending …",
+    "confirmSend": "Send the files to the recipients now?",
+    "sendNoRecipient": "Please add at least one recipient.",
+    "sendNoEmail": "This contact has no email address.",
+    "sendBadRecipient": "An email address is invalid (at most 20 recipients).",
+    "sendNoSubject": "Please enter a subject.",
+    "sent": {
+      "one": "Sent to {count} recipient.",
+      "other": "Sent to {count} recipients."
+    },
+    "sendError": {
+      "no_files": "No files selected.",
+      "too_large": "Too large for one email together (20 MB at most).",
+      "no_provider": "Could not send: no email sending set up (Settings › Integrations).",
+      "failed": "Not sent to every recipient. See Email › Sent."
+    },
+    "sendRemoveRecipient": "Remove recipient"
   },
   "membership": {
     "nav": "Members",
@@ -3860,7 +3890,8 @@
         "ticket": "Ticket",
         "guestlist": "Guest list",
         "waitlist": "Waiting list: place free"
-      }
+      },
+      "files": "Files"
     },
     "kind": "Kind",
     "logHint": "Every email sent in your name – campaigns, automations, shop, tickets, invoices. Without content; system mails are kept for 90 days.",

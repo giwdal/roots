@@ -22,6 +22,7 @@ const HREF: Record<string, (id: string) => string> = {
   events: (id) => `/events/${id}`,
   documents: (id) => `/invoices/${id}`,
   contacts: (id) => `/contacts/${id}`,
+  files: (id) => `/files/${id}`,
   forms: (id) => `/forms/${id}`,
   email_campaigns: (id) => `/email/${id}`,
   email_automations: (id) => `/email/automations?edit=${id}`,

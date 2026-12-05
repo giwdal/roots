@@ -1,5 +1,7 @@
 "use server"
 
+import { readRecipients, sendFiles } from "@/lib/send-files"
+
 import { pickedIds, trashMany } from "@/lib/bulk"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
@@ -77,4 +79,18 @@ export async function bulkTrashFiles(fd: FormData) {
   const ids = pickedIds(fd)
   const error = ids.length ? await trashMany(ctx, "public.files", ids) : null
   back(backTo(fd), error ? { error: dbError(t, error) } : { ok: t("common.bulkTrashed", { count: ids.length }) })
+}
+
+/** "Per E-Mail senden" from a file list: the files as attachments, one mail per recipient (src/lib/send-files.ts). */
+export async function sendFilesAction(input: { ids: string[]; to: string[]; subject: string; message: string }): Promise<{ ok: string } | { error: string }> {
+  const ctx = await getContext()
+  const t = await getT()
+  if (!ctx.can("org.files.manage")) return { error: t("errors.not_allowed") }
+  const to = readRecipients(Array.isArray(input.to) ? input.to.map(String) : [])
+  if (!to) return { error: t("files.sendBadRecipient") }
+  const subject = String(input.subject ?? "").trim().slice(0, 200)
+  if (!subject) return { error: t("files.sendNoSubject") }
+  const res = await sendFiles(ctx.supabase, ctx.org.id, { fileIds: Array.isArray(input.ids) ? input.ids.map(String) : [], to, subject, message: String(input.message ?? "").slice(0, 10000) })
+  if ("error" in res) return { error: t.dynamic(`files.sendError.${res.error}`) }
+  return { ok: t("files.sent", { count: res.sent }) }
 }

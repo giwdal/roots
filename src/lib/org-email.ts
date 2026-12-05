@@ -63,6 +63,22 @@ async function deliver(orgId: string, mail: OrgEmail): Promise<boolean> {
   return sendPlatformEmail(mail, org?.name)
 }
 
+/** Who an org's mails come from, for showing it ("Kulturverein <info@…>"); null = it can't send. Same order as deliver(). */
+export async function orgSender(orgId: string): Promise<string | null> {
+  const db = createAdminClient()
+  const [{ data: org }, { data: rows }] = await Promise.all([
+    db.from("orgs").select("name").eq("id", orgId).single(),
+    db.from("org_integrations").select("config").eq("org_id", orgId).in("provider", emailProviders().map((i) => i.key)).eq("status", "connected"),
+  ])
+  for (const row of rows ?? []) {
+    const from = senderOf((row.config ?? {}) as Record<string, unknown>)
+    if (from) return from
+  }
+  if (!platformProvider("orgs")) return null
+  const from = process.env.EMAIL_FROM ?? ""
+  return `${(org?.name ?? "").replace(/[<>"]/g, "")} <${from.match(/<([^>]+)>/)?.[1] ?? from}>`
+}
+
 /** Can this org send at all (own connected provider, or roots' account)? Lets callers say so before trying. */
 export async function emailReady(orgId: string) {
   if (platformProvider("orgs")) return true

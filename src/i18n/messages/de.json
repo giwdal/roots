@@ -3103,7 +3103,37 @@
     "pick": "Dateien auswählen",
     "orDrop": "oder hierher ziehen",
     "dropInto": "In „{folder}“ ablegen",
-    "dropHere": "Zum Hochladen loslassen"
+    "dropHere": "Zum Hochladen loslassen",
+    "send": "Per E-Mail senden",
+    "sendFrom": "Von",
+    "sendTo": "An",
+    "sendToPlaceholder": "Kontakt suchen …",
+    "sendTyped": "Oder E-Mail-Adresse eingeben (Enter)",
+    "sendSubjectLabel": "Betreff",
+    "sendSubject": "Dokumente von {org}",
+    "sendMessage": "Nachricht",
+    "sendAttached": {
+      "one": "{count} Datei im Anhang",
+      "other": "{count} Dateien im Anhang"
+    },
+    "sendNow": "Senden",
+    "sending": "Wird gesendet …",
+    "confirmSend": "Die Dateien jetzt an die Empfänger senden?",
+    "sendNoRecipient": "Bitte mindestens einen Empfänger angeben.",
+    "sendNoEmail": "Dieser Kontakt hat keine E-Mail-Adresse.",
+    "sendBadRecipient": "Eine E-Mail-Adresse ist ungültig (höchstens 20 Empfänger).",
+    "sendNoSubject": "Bitte einen Betreff angeben.",
+    "sent": {
+      "one": "An {count} Empfänger gesendet.",
+      "other": "An {count} Empfänger gesendet."
+    },
+    "sendError": {
+      "no_files": "Keine Dateien ausgewählt.",
+      "too_large": "Zusammen zu groß für eine E-Mail (höchstens 20 MB).",
+      "no_provider": "E-Mail konnte nicht gesendet werden: kein E-Mail-Versand eingerichtet (Einstellungen › Integrationen).",
+      "failed": "Nicht an alle Empfänger gesendet. Siehe E-Mail › Versand."
+    },
+    "sendRemoveRecipient": "Empfänger entfernen"
   },
   "membership": {
     "nav": "Mitglieder",
@@ -3860,7 +3890,8 @@
         "ticket": "Ticket",
         "guestlist": "Gästeliste",
         "waitlist": "Warteliste: Platz frei"
-      }
+      },
+      "files": "Dateien"
     },
     "kind": "Art",
     "logHint": "Alle E-Mails, die in eurem Namen rausgehen – Kampagnen, Automationen, Shop, Tickets, Rechnungen. Ohne Inhalt; System-Mails werden 90 Tage aufbewahrt.",

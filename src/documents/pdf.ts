@@ -71,7 +71,7 @@ export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type:
     if (y - h < BOTTOM) newPage(false)
   }
   // Styled runs (bold/italic) wrapped word by word into `width`, drawn from y down.
-  const runs = (list: Run[], x: number, width: number, size: number, o: { color?: typeof ink; bold?: boolean } = {}) => {
+  const runs = (list: Run[], x: number, width: number, size: number, o: { color?: typeof ink; bold?: boolean; keep?: boolean } = {}) => {
     const fontFor = (r: Run) => ((r.bold || o.bold) && r.italic ? boldItalic : r.bold || o.bold ? bold : r.italic ? italic : regular)
     const lines: { text: string; font: PDFFont }[][] = [[]]
     let w = 0
@@ -104,6 +104,8 @@ export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type:
       }
     }
     const lh = size * 1.4
+    // keep: a short block (a signature block, a few lines) moves to the next page whole instead of splitting
+    if (o.keep && lines.length <= 24) need(lines.length * lh)
     for (const line of lines) {
       need(lh)
       let xx = x
@@ -162,7 +164,9 @@ export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type:
       } else {
         const quote = b.kind === "quote"
         const top = y + 10
-        runs(b.runs, LEFT + (quote ? 10 : 0), RIGHT - LEFT - (quote ? 10 : 0), 10, { color: quote ? muted : ink })
+        // a one-line bold paragraph is a label for what follows ("Untermieter"): keep it with a few lines below it
+        if (b.runs.every((r) => r.bold || !r.text.trim()) && !b.runs.some((r) => r.text.includes("\n"))) need(70)
+        runs(b.runs, LEFT + (quote ? 10 : 0), RIGHT - LEFT - (quote ? 10 : 0), 10, { color: quote ? muted : ink, keep: true })
         if (quote) page.drawLine({ start: { x: LEFT + 2, y: top }, end: { x: LEFT + 2, y: y + 10 }, thickness: 0.75, color: line })
         y -= 6
       }

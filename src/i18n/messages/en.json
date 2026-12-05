@@ -4523,7 +4523,17 @@
     "confirmSend": "Send the letter by email?",
     "confirmSendHint": "It goes as a PDF to the recipient's email address.",
     "signPlace": "Place, date",
-    "signName": "Signature"
+    "signName": "Signature",
+    "sign": "Insert signature automatically",
+    "signHelp": "Places the organisation's signature at {signature} and place + date at {signed_on}. Without these placeholders in the text nothing appears.",
+    "signMissing": "No signature yet (Templates › ⋯ › Signature). Until then {signature} and {signed_on} stay empty.",
+    "signature": "Signature",
+    "signatureHint": "For templates with “Insert signature automatically”: the signature goes at {signature}, place and date (place from the organisation's address) at {signed_on}. A photo or scan on light paper is enough, the background is removed. Several signatures side by side as one image.",
+    "signatureReplace": "Replace",
+    "signatureRemove": "Remove signature",
+    "signatureSaved": "Signature saved.",
+    "signatureRemoved": "Signature removed.",
+    "confirmSignatureRemove": "Remove the signature? Templates with automatic signature then stay empty for signing by hand."
   },
   "search": {
     "askSprout": "Ask Sprout: “{q}”",

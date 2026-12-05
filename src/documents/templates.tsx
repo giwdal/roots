@@ -1,6 +1,7 @@
 // Document templates (A4, DIN 5008 address window). Every template renders the same DocView and shares the
 // letterhead, items table, totals and footer, so quotes and invoices look alike. Styles are inline on purpose:
 // a document is paper (light, fixed sizes), independent of the app theme, and portable to a server PDF renderer later.
+import { SIGNATURE_MARK } from "@/letters/model"
 import type { DocView } from "./model"
 
 export const TEMPLATES = ["classic", "modern", "minimal"] as const
@@ -40,7 +41,7 @@ export function DocumentPage({ view, template }: { view: DocView; template: Temp
       </h1>
       {view.intro && <p style={{ whiteSpace: "pre-line", margin: "0 0 6mm" }}>{view.intro}</p>}
       {view.body !== undefined ? (
-        <LetterBody html={view.body} th={th} />
+        <LetterBody html={view.body} th={th} signatureUrl={view.signatureUrl ?? null} />
       ) : (
         <>
           <Items view={view} th={th} />
@@ -182,12 +183,12 @@ function Footer({ view, th }: { view: DocView; th: Theme }) {
 
 // Letters: the filled template body (rich-text HTML, cleaned + escaped by src/letters/model.ts). Element styles via a
 // scoped <style>, since the HTML comes from the editor without inline styles.
-function LetterBody({ html, th }: { html: string; th: Theme }) {
-  const css = `.letter-body p{margin:0 0 3.5mm}.letter-body h1,.letter-body h2{font-size:13pt;margin:5mm 0 2mm}.letter-body h3{font-size:11pt;margin:4mm 0 2mm}.letter-body ul,.letter-body ol{margin:0 0 3.5mm;padding-left:6mm}.letter-body li p{margin:0}.letter-body blockquote{margin:0 0 3.5mm;padding-left:4mm;border-left:0.75pt solid ${th.line};color:${th.muted}}.letter-body hr{border:0;border-top:0.5pt solid ${th.line};margin:5mm 0}.letter-body img{display:none}`
+function LetterBody({ html, th, signatureUrl }: { html: string; th: Theme; signatureUrl: string | null }) {
+  const css = `.letter-body p{margin:0 0 3.5mm}.letter-body h1,.letter-body h2{font-size:13pt;margin:5mm 0 2mm}.letter-body h3{font-size:11pt;margin:4mm 0 2mm}.letter-body ul,.letter-body ol{margin:0 0 3.5mm;padding-left:6mm}.letter-body li p{margin:0}.letter-body blockquote{margin:0 0 3.5mm;padding-left:4mm;border-left:0.75pt solid ${th.line};color:${th.muted}}.letter-body hr{border:0;border-top:0.5pt solid ${th.line};margin:5mm 0}.letter-body img{display:none}.letter-body img.sig{display:inline-block;height:13mm;max-width:60mm;object-fit:contain;margin-top:-8mm;vertical-align:bottom}`
   return (
     <>
       <style>{css}</style>
-      <div className="letter-body" style={{ fontSize: "10pt", lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="letter-body" style={{ fontSize: "10pt", lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: html.replaceAll(SIGNATURE_MARK, signatureUrl ? `<img class="sig" src="${encodeURI(signatureUrl)}" alt="">` : "") }} />
     </>
   )
 }

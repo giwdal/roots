@@ -94,6 +94,7 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
         fields={fields}
         seller={head.seller}
         logoUrl={head.logoUrl}
+        signatureUrl={template.sign ? head.signatureUrl : null}
         orgName={head.seller.legal_name ?? ctx.org.name}
         initialContact={contact ? { id: contact.id, label: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || contact.email || "–", detail: contact.email ?? "" } : null}
         initialFilled={filled}
@@ -128,6 +129,13 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
               <p className="text-xs text-muted-foreground">{t("letters.fieldsHelp")}</p>
               <FieldsEditor name="fields" defaultValue={fields} />
             </fieldset>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox name="sign" defaultChecked={template.sign} className="mt-0.5" />
+              <span className="grid gap-0.5">
+                {t("letters.sign")}
+                <span className="text-xs text-muted-foreground">{t(head.signatureUrl ? "letters.signHelp" : "letters.signMissing")}</span>
+              </span>
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <Checkbox name="letterhead" defaultChecked={template.letterhead} className="mt-0.5" />
               <span className="grid gap-0.5">

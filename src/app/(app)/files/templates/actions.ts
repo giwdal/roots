@@ -2,7 +2,8 @@
 
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
-import { getContext } from "@/lib/context"
+import { getContext, requirePerm } from "@/lib/context"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { sendOrgEmail } from "@/lib/org-email"
 import { back } from "@/lib/url"
 import { cleanHtml, readFields } from "@/letters/model"
@@ -36,7 +37,7 @@ export async function saveTemplate(fd: FormData) {
   } catch {}
   const { error } = await ctx.supabase
     .from("letter_templates")
-    .update({ name, title: text(fd, "title").slice(0, 200), body: cleanHtml(String(fd.get("body") ?? "")).slice(0, 100000), fields: readFields(fields), letterhead: fd.get("letterhead") === "on" })
+    .update({ name, title: text(fd, "title").slice(0, 200), body: cleanHtml(String(fd.get("body") ?? "")).slice(0, 100000), fields: readFields(fields), letterhead: fd.get("letterhead") === "on", sign: fd.get("sign") === "on" })
     .eq("id", id)
     .eq("org_id", ctx.org.id)
   if (error) back(here, { error: dbError(t, error) })
@@ -58,6 +59,7 @@ export async function copyTemplate(fd: FormData) {
       body: src!.body,
       fields: readFields(src!.fields),
       letterhead: src!.letterhead,
+      sign: src!.sign,
     })
     .select("id")
     .single()
@@ -127,4 +129,36 @@ export async function sendLetter(fd: FormData): Promise<{ ok?: string; error?: s
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) }
   }
+}
+
+/**
+ * The org's signature for auto-signed letters (templates with "Unterschrift automatisch einsetzen"), stored on the org: any photo or scan
+ * of a signature on light paper becomes a transparent PNG (dark = ink), trimmed, in the images bucket. `remove` deletes it.
+ */
+export async function saveSignature(fd: FormData) {
+  const ctx = await requirePerm("org.files.manage")
+  const t = await getT()
+  const here = "/files/templates?edit=signature"
+  const admin = createAdminClient() // after the permission check: orgs and the images bucket are writable for org settings managers only
+  const { data: b } = await admin.from("orgs").select("signature_path").eq("id", ctx.org.id).single()
+  let signature_path: string | null = null
+  if (fd.get("remove") !== "1") {
+    const file = fd.get("file")
+    if (!(file instanceof File) || !file.size) back(here, { error: t("errors.image_missing") })
+    if ((file as File).size > 5_000_000) back(here, { error: t("errors.image_too_large") })
+    const sharp = (await import("sharp")).default
+    const { data, info } = await sharp(Buffer.from(await (file as File).arrayBuffer())).rotate().flatten({ background: "#ffffff" }).greyscale().resize({ width: 1200, withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true }).catch(() => ({ data: null, info: null }))
+    if (!data || !info) back(here, { error: t("errors.image_type") })
+    const rgba = Buffer.alloc(info!.width * info!.height * 4)
+    for (let i = 0; i < info!.width * info!.height; i++) rgba[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(((200 - data![i]) * 255) / 170)))
+    const png = await sharp(rgba, { raw: { width: info!.width, height: info!.height, channels: 4 } }).trim({ threshold: 1 }).png().toBuffer().catch(() => null)
+    if (!png) back(here, { error: t("errors.image_type") })
+    signature_path = `orgs/${ctx.org.id}/signature-${crypto.randomUUID()}.png`
+    const { error } = await admin.storage.from("images").upload(signature_path, png!, { contentType: "image/png", cacheControl: "31536000" })
+    if (error) back(here, { error: t("errors.not_allowed") })
+  }
+  const { error } = await admin.from("orgs").update({ signature_path }).eq("id", ctx.org.id)
+  if (error) back(here, { error: dbError(t, error) })
+  if (b?.signature_path) await admin.storage.from("images").remove([b.signature_path])
+  back(here, { ok: t(signature_path ? "letters.signatureSaved" : "letters.signatureRemoved") })
 }

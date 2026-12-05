@@ -3,6 +3,7 @@
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib"
 import type { DocView } from "./model"
 import { htmlBlocks, type Run } from "./rich.ts"
+import { SIGNATURE_MARK } from "../letters/model.ts"
 
 const mm = (v: number) => (v * 72) / 25.4
 const W = mm(210)
@@ -43,13 +44,14 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
   return out
 }
 
-export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type: "png" | "jpg" } | null) {
+export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type: "png" | "jpg" } | null, signature?: { bytes: Uint8Array; type: "png" | "jpg" } | null) {
   const pdf = await PDFDocument.create()
   pdf.setTitle(pdfText(view.kind === "letter" ? view.title : `${view.title} ${view.meta[0]?.value ?? ""}`.trim()))
   const regular = await pdf.embedFont(StandardFonts.Helvetica)
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
   const italic = await pdf.embedFont(StandardFonts.HelveticaOblique)
   const boldItalic = await pdf.embedFont(StandardFonts.HelveticaBoldOblique)
+  const sig = signature ? await (signature.type === "png" ? pdf.embedPng(signature.bytes) : pdf.embedJpg(signature.bytes)).catch(() => null) : null
   const image = logo ? await (logo.type === "png" ? pdf.embedPng(logo.bytes) : pdf.embedJpg(logo.bytes)).catch(() => null) : null
   const pages: PDFPage[] = []
   let page!: PDFPage
@@ -108,6 +110,15 @@ export async function renderPdf(view: DocView, logo?: { bytes: Uint8Array; type:
     if (o.keep && lines.length <= 24) need(lines.length * lh)
     for (const line of lines) {
       need(lh)
+      // the signature mark: the org's signature image, its foot on this line, reaching up into the blank line above
+      if (line.map((s) => s.text).join("").trim() === SIGNATURE_MARK) {
+        if (sig) {
+          const s = Math.min(mm(13) / sig.height, mm(60) / sig.width)
+          page.drawImage(sig, { x, y: y - 3, width: sig.width * s, height: sig.height * s })
+        }
+        y -= lh
+        continue
+      }
       let xx = x
       for (const seg of line) {
         page.drawText(seg.text, { x: xx, y, size, font: seg.font, color: o.color ?? ink })

@@ -1155,14 +1155,14 @@ isOneToOne: false
                   ]
                 },"letter_templates": {
                   Row: {
-                    "body": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"fields": NonNullable<Json>,"id": string,"letterhead": boolean,"name": string,"org_id": string | null,"title": string,"updated_at": string,"updated_by": string | null
+                    "body": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"fields": NonNullable<Json>,"id": string,"letterhead": boolean,"name": string,"org_id": string | null,"sign": boolean,"title": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name": string,"org_id"?: string | null,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name": string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name"?: string,"org_id"?: string | null,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name"?: string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1557,14 +1557,14 @@ isOneToOne: false
                   ]
                 },"orgs": {
                   Row: {
-                    "allow_ai": boolean,"billing_exempt": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"site_domain": string | null,"slug": string,"stripe_customer_id": string | null,"updated_at": string,"updated_by": string | null
+                    "allow_ai": boolean,"billing_exempt": boolean,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"logo_path": string | null,"name": string,"settings": NonNullable<Json>,"signature_path": string | null,"site_domain": string | null,"slug": string,"stripe_customer_id": string | null,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug": string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name": string,"settings"?: NonNullable<Json>,"signature_path"?: string | null,"site_domain"?: string | null,"slug": string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"site_domain"?: string | null,"slug"?: string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                    "allow_ai"?: boolean,"billing_exempt"?: boolean,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"settings"?: NonNullable<Json>,"signature_path"?: string | null,"site_domain"?: string | null,"slug"?: string,"stripe_customer_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

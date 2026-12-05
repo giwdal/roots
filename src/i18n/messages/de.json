@@ -4523,7 +4523,17 @@
     "confirmSend": "Brief per E-Mail senden?",
     "confirmSendHint": "Er geht als PDF an die E-Mail-Adresse der Empfängerin oder des Empfängers.",
     "signPlace": "Ort, Datum",
-    "signName": "Unterschrift"
+    "signName": "Unterschrift",
+    "sign": "Unterschrift automatisch einsetzen",
+    "signHelp": "Setzt die Unterschrift der Organisation an {signature} und Ort + Datum an {signed_on}. Ohne diese Platzhalter im Text erscheint nichts.",
+    "signMissing": "Noch keine Unterschrift hinterlegt (Vorlagen › ⋯ › Unterschrift). Bis dahin bleiben {signature} und {signed_on} leer.",
+    "signature": "Unterschrift",
+    "signatureHint": "Für Vorlagen mit „Unterschrift automatisch einsetzen“: die Unterschrift steht an {signature}, Ort und Datum (Ort aus der Adresse der Organisation) an {signed_on}. Foto oder Scan auf hellem Papier genügt, der Hintergrund wird entfernt. Mehrere Unterschriften nebeneinander als ein Bild.",
+    "signatureReplace": "Ersetzen",
+    "signatureRemove": "Unterschrift entfernen",
+    "signatureSaved": "Unterschrift gespeichert.",
+    "signatureRemoved": "Unterschrift entfernt.",
+    "confirmSignatureRemove": "Unterschrift entfernen? Vorlagen mit automatischer Unterschrift bleiben dann zum Unterschreiben von Hand leer."
   },
   "search": {
     "askSprout": "Sprout fragen: „{q}“",

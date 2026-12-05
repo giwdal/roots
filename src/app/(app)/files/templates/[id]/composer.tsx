@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { buildLetterView, type Seller } from "@/documents/model"
 import { DocumentPage } from "@/documents/templates"
 import { useT } from "@/i18n/client"
-import { fieldVars, fillHtml, fillText, type LetterField, type Vars } from "@/letters/model"
+import { fieldVars, fillHtml, fillText, signVars, type LetterField, type Vars } from "@/letters/model"
 import { letterContact, saveLetter, sendLetter } from "../actions"
 import { DateInput } from "@/components/date-input"
 
@@ -28,6 +28,7 @@ export function Composer({
   fields,
   seller,
   logoUrl,
+  signatureUrl = null,
   orgName,
   initialContact,
   initialFilled,
@@ -41,6 +42,7 @@ export function Composer({
   fields: LetterField[]
   seller: Seller
   logoUrl: string | null
+  signatureUrl?: string | null // the org's signature when this template signs
   orgName: string
   initialContact: Contact | null
   initialFilled: Filled | null
@@ -63,15 +65,15 @@ export function Composer({
   const longDate = (iso: string) => t.date(`${iso}T12:00:00Z`, { dateStyle: "long" })
   const view = useMemo(() => {
     const today = longDate(date)
-    const vars: Vars = { ...filled?.vars, org: orgName, today, ...fieldVars(fields, values, longDate) }
+    const vars: Vars = { ...filled?.vars, org: orgName, today, ...signVars(signatureUrl, seller.city, today), ...fieldVars(fields, values, longDate) }
     return buildLetterView(
-      { title: fillText(template.title, vars) || template.name, body: fillHtml(template.body, vars), recipient: filled?.recipient ?? [], date: today, plain: !template.letterhead },
+      { title: fillText(template.title, vars) || template.name, body: fillHtml(template.body, vars), recipient: filled?.recipient ?? [], date: today, plain: !template.letterhead, signatureUrl },
       seller,
       logoUrl,
       t,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- longDate only depends on t
-  }, [filled, values, date, template, fields, seller, logoUrl, orgName, t])
+  }, [filled, values, date, template, fields, seller, logoUrl, signatureUrl, orgName, t])
 
   const pickContact = (c: Contact | null) => {
     if (!c) return setFilled(null)

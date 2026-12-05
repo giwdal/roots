@@ -57,10 +57,11 @@ const Template = z.object({
   body: z.string().describe("Rich text (HTML) with {placeholders}"),
   fields: z.array(Field).describe("Own fields filled in per letter: {key} placeholders"),
   letterhead: z.boolean().describe("Logo, sender line and footer from the invoice settings"),
+  sign: z.boolean().describe("Places the org's signature (invoice settings) at {signature} and place + date at {signed_on}"),
   default: z.boolean().describe("roots' default template (read-only; copy it to adapt)"),
   updated_at: ts,
 })
-const TEMPLATE_COLS = "id, org_id, name, title, body, fields, letterhead, updated_at"
+const TEMPLATE_COLS = "id, org_id, name, title, body, fields, letterhead, sign, updated_at"
 const templateOut = ({ org_id, fields, ...t }: { org_id: string | null; fields: unknown } & Record<string, unknown>) => ({ ...t, fields: readFields(fields), default: org_id === null })
 const TemplateBody = z.object({
   name: z.string().trim().min(1).max(120),
@@ -68,6 +69,7 @@ const TemplateBody = z.object({
   body: z.string().max(100000).describe("HTML; cleaned like in the App"),
   fields: z.array(z.object({ key: z.string().max(40), label: z.string().max(100), type: z.enum(FIELD_TYPES) }).strict()).max(50),
   letterhead: z.boolean(),
+  sign: z.boolean().optional().describe("Auto signature at {signature} / {signed_on}"),
 })
 const LetterInput = z
   .object({
@@ -340,6 +342,7 @@ export const endpoints: Endpoint[] = [
           ...(body.body !== undefined ? { body: cleanHtml(body.body).slice(0, 100000) } : {}),
           ...(body.fields ? { fields: readFields(body.fields) } : {}),
           ...(body.letterhead !== undefined ? { letterhead: body.letterhead } : {}),
+          ...(body.sign !== undefined ? { sign: body.sign } : {}),
         })
         .select("id")
         .single()
@@ -389,6 +392,7 @@ export const endpoints: Endpoint[] = [
           body: src.body,
           fields: readFields(src.fields),
           letterhead: src.letterhead,
+          sign: src.sign,
         })
         .select("id")
         .single()

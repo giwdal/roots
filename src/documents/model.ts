@@ -60,6 +60,7 @@ export type DocView = {
   notes: string[] // legal notes (e.g. § 19 UStG)
   footer: string[][] // columns of lines
   body?: string // letters: filled rich-text HTML instead of items + totals
+  signatureUrl?: string | null // letters: the org's signature, drawn where the body has SIGNATURE_MARK
   plain?: boolean // letters without letterhead (contracts): no name/logo, sender line, address window, date block or footer
   labels: { pos: string; description: string; quantity: string; unitPrice: string; tax: string; total: string; page: string }
 }
@@ -155,7 +156,7 @@ const labels = (t: T): DocView["labels"] => ({
 })
 
 /** A letter (filled template) as DocView: letterhead from the invoice settings unless `plain`, body instead of items. */
-export function buildLetterView(l: { title: string; body: string; recipient: string[]; date: string; plain: boolean }, seller: Seller, logoUrl: string | null, t: T): DocView {
+export function buildLetterView(l: { title: string; body: string; recipient: string[]; date: string; plain: boolean; signatureUrl?: string | null }, seller: Seller, logoUrl: string | null, t: T): DocView {
   const head = letterhead(seller, t)
   return {
     kind: "letter",
@@ -176,6 +177,7 @@ export function buildLetterView(l: { title: string; body: string; recipient: str
     footer: l.plain ? [] : head.footer,
     body: l.body,
     plain: l.plain,
+    signatureUrl: l.signatureUrl ?? null,
     labels: labels(t),
   }
 }

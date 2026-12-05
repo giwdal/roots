@@ -389,6 +389,7 @@ export default async function RentalPage({ params, searchParams }: PageProps<"/r
             fields={readFields(composer.template.fields)}
             seller={composer.head.seller}
             logoUrl={composer.head.logoUrl}
+            signatureUrl={composer.template.sign ? composer.head.signatureUrl : null}
             orgName={composer.head.seller.legal_name ?? ctx.org.name}
             initialContact={null}
             initialFilled={composer.filled}

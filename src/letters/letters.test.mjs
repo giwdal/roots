@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fieldKey, fieldVars, fillHtml, fillText, readFields } from "./model.ts"
+import { fieldKey, fieldVars, fillHtml, fillText, readFields, signVars, SIGNATURE_MARK } from "./model.ts"
 import { htmlBlocks } from "../documents/rich.ts"
 
 test("readFields keeps valid, unique fields that don't shadow built-ins", () => {
@@ -49,4 +49,9 @@ test("htmlBlocks turns editor HTML into styled blocks", () => {
   assert.deepEqual(htmlBlocks("plain text"), [{ kind: "p", runs: [{ text: "plain text" }] }])
   // an empty item (optional placeholder left blank) is dropped without a gap in the numbering
   assert.deepEqual(htmlBlocks("<ol><li>a</li><li><strong></strong></li><li>c</li></ol>").map((b) => b.marker), ["1.", "2."])
+})
+
+test("signVars: signature mark + place and date only when signing", () => {
+  assert.deepEqual(signVars("https://x/sig.png", "Berlin", "5. Dezember 2026"), { signature: SIGNATURE_MARK, signed_on: "Berlin, 5. Dezember 2026" })
+  assert.deepEqual(signVars(null, "Berlin", "5. Dezember 2026"), { signature: "", signed_on: "" })
 })

@@ -6,6 +6,13 @@ export type FieldType = (typeof FIELD_TYPES)[number]
 export type LetterField = { key: string; label: string; type: FieldType }
 export type Vars = Record<string, string>
 
+/** Where the org's signature image goes in a filled body (drawn by the PDF and HTML renderers). */
+export const SIGNATURE_MARK = "[[roots:signature]]"
+
+/** {signature} + {signed_on} ("Berlin, 5. Dezember 2026") when the template signs and the org has a signature, else empty (room to sign by hand). */
+export const signVars = (signatureUrl: string | null, city: string | null | undefined, date: string): Vars =>
+  signatureUrl ? { signature: SIGNATURE_MARK, signed_on: [city, date].filter(Boolean).join(", ") } : { signature: "", signed_on: "" }
+
 /** Filled from the contact, their membership and the org; template fields can't reuse these keys. */
 export const PLACEHOLDERS = [
   "name",
@@ -33,6 +40,8 @@ export const PLACEHOLDERS = [
   "rental_signatures",
   "org",
   "today",
+  "signature",
+  "signed_on",
 ] as const
 
 const KEY = /^[a-z][a-z0-9_]{0,39}$/

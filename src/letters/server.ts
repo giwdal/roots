@@ -5,12 +5,12 @@ import { renderPdf } from "@/documents/pdf"
 import type { Db } from "@/documents/drafts"
 import type { T } from "@/i18n/translate"
 import { imageUrl } from "@/lib/images"
-import { fieldVars, fillHtml, fillText, readFields, type Vars } from "./model"
+import { fieldVars, fillHtml, fillText, readFields, signVars, type Vars } from "./model"
 
 // The App's context or the API's (key-scoped client + org): only what letters need.
 export type LetterCtx = { supabase: Db; org: { id: string; name: string; logo_path: string | null } }
 type Ctx = LetterCtx
-export type LetterTemplate = { id: string; org_id: string | null; name: string; title: string; body: string; fields: unknown; letterhead: boolean }
+export type LetterTemplate = { id: string; org_id: string | null; name: string; title: string; body: string; fields: unknown; letterhead: boolean; sign: boolean }
 
 const berlin = (ts: string) => new Date(ts).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 export const longDate = (t: T, iso: string) => t.date(`${iso}T12:00:00Z`, { dateStyle: "long" })
@@ -24,12 +24,16 @@ function durationText(t: T, r: { ends_at: string | null; renew_months: number | 
   return t(notice ? "letters.duration.open" : "letters.duration.openNoNotice", { notice: notice ?? "" })
 }
 
-/** Seller (invoice settings) + logo for the letterhead; falls back to the org's name. */
+/** Seller (invoice settings) + logo for the letterhead (falls back to the org's name) + the org's signature for auto-signed templates. */
 export async function letterhead(ctx: Ctx) {
-  const { data } = await ctx.supabase.from("org_billing").select("*").eq("org_id", ctx.org.id).maybeSingle()
+  const [{ data }, { data: org }] = await Promise.all([
+    ctx.supabase.from("org_billing").select("*").eq("org_id", ctx.org.id).maybeSingle(),
+    ctx.supabase.from("orgs").select("signature_path").eq("id", ctx.org.id).maybeSingle(),
+  ])
   const seller = (data ?? { legal_name: ctx.org.name, tax_mode: "standard" }) as Seller
   if (!seller.legal_name) seller.legal_name = ctx.org.name
-  return { seller, logoUrl: (ctx.org.logo_path && imageUrl(ctx.org.logo_path)) || null }
+  const signature = org?.signature_path
+  return { seller, logoUrl: (ctx.org.logo_path && imageUrl(ctx.org.logo_path)) || null, signatureUrl: (signature && imageUrl(signature)) || null }
 }
 
 /** Placeholder values + address lines for a contact of the active org (latest membership; `rentalId` = that rental of theirs, else their newest). */
@@ -95,7 +99,7 @@ export async function contactVars(ctx: Ctx, t: T, contactId: string, rentalId?: 
 /** Read a template the active org may use (its own or a default). */
 export async function loadTemplate(ctx: Ctx, id: string) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null
-  const { data } = await ctx.supabase.from("letter_templates").select("id, org_id, name, title, body, fields, letterhead").eq("id", id).is("deleted_at", null).maybeSingle()
+  const { data } = await ctx.supabase.from("letter_templates").select("id, org_id, name, title, body, fields, letterhead, sign").eq("id", id).is("deleted_at", null).maybeSingle()
   return data && (data.org_id === null || data.org_id === ctx.org.id) ? (data as LetterTemplate) : null
 }
 
@@ -115,14 +119,17 @@ export async function fillLetter(ctx: Ctx, t: T, template: LetterTemplate, input
   const values = Object.fromEntries(fields.map((f) => [f.key, input.values[f.key] ?? ""]))
   const iso = input.date ?? ""
   const date = longDate(t, /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : new Date().toISOString().slice(0, 10))
-  const vars: Vars = { ...contact?.vars, org: head.seller.legal_name ?? ctx.org.name, today: date, ...fieldVars(fields, values, (d) => longDate(t, d)) }
+  const vars: Vars = { ...contact?.vars, org: head.seller.legal_name ?? ctx.org.name, today: date, ...signVars(template.sign ? head.signatureUrl : null, head.seller.city, date), ...fieldVars(fields, values, (d) => longDate(t, d)) }
   const title = fillText(template.title, vars) || template.name
-  const view = buildLetterView({ title, body: fillHtml(template.body, vars), recipient: contact?.recipient ?? [], date, plain: !template.letterhead }, head.seller, head.logoUrl, t)
+  const view = buildLetterView({ title, body: fillHtml(template.body, vars), recipient: contact?.recipient ?? [], date, plain: !template.letterhead, signatureUrl: template.sign ? head.signatureUrl : null }, head.seller, head.logoUrl, t)
   return { template, view, title, vars, contactId: contact ? contactId : null, rentalId: contact?.rentalId ?? null, email: contact?.vars.email ?? "" }
 }
 export type Letter = NonNullable<Awaited<ReturnType<typeof fillLetter>>>
 
-export const letterPdf = async (letter: Letter) => renderPdf(letter.view, letter.view.plain ? null : await pdfLogo(letter.view.logoUrl))
+export const letterPdf = async (letter: Letter) => {
+  const [logo, signature] = await Promise.all([letter.view.plain ? null : pdfLogo(letter.view.logoUrl), pdfLogo(letter.view.signatureUrl ?? null)])
+  return renderPdf(letter.view, logo, signature)
+}
 
 /**
  * Stores the letter PDF in Dateien: attached to the contact (else in the given folder, "Briefe") and, for a rental's

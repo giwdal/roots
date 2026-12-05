@@ -1,4 +1,4 @@
-import { FileTextIcon, Trash2Icon } from "lucide-react"
+import { FileTextIcon, SignatureIcon, Trash2Icon } from "lucide-react"
 import { SaveBar } from "@/components/save-bar"
 import { ActionsMenu, MenuLink } from "@/components/actions-menu"
 import { Page, PageHeader } from "@/components/page"
@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
-import { createTemplate, restoreTemplate } from "./actions"
+import { createTemplate, restoreTemplate, saveSignature } from "./actions"
+import { imageUrl } from "@/lib/images"
 
 // Letter templates: roots' defaults (org_id null) + the org's own. Click → fill in (/files/templates/<id>).
 export default async function TemplatesPage({ searchParams }: PageProps<"/files/templates">) {
@@ -26,6 +27,9 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/files/
   const contact = param(sp, "contact")
   const rental = param(sp, "rental")
   const forContact = contact && /^[0-9a-f-]{36}$/.test(contact) ? `?contact=${contact}${rental && /^[0-9a-f-]{36}$/.test(rental) ? `&rental=${rental}` : ""}` : ""
+  const editingSignature = canManage && param(sp, "edit") === "signature"
+  const { data: org } = editingSignature ? await ctx.supabase.from("orgs").select("signature_path").eq("id", ctx.org.id).single() : { data: null }
+  const sigUrl = org?.signature_path ? imageUrl(org.signature_path) : null
   const cols = "id, org_id, name, updated_at"
   const { data } = trash
     ? await ctx.supabase.from("letter_templates").select(cols).eq("org_id", ctx.org.id).not("deleted_at", "is", null).order("deleted_at", { ascending: false })
@@ -41,6 +45,9 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/files/
         menu={
           canManage && (
             <ActionsMenu>
+              <MenuLink href={withParams(sp, { edit: "signature" })} icon={<SignatureIcon />}>
+                {t("letters.signature")}
+              </MenuLink>
               <MenuLink href={trash ? "/files/templates" : "/files/templates?trash=1"} icon={trash ? <FileTextIcon /> : <Trash2Icon />}>
                 {trash ? t("letters.backToTemplates") : t("letters.trash")}
               </MenuLink>
@@ -89,6 +96,31 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/files/
             </div>
             <SaveBar label={t("letters.create")} always />
           </form>
+        </UrlSheet>
+      )}
+      {editingSignature && (
+        <UrlSheet params={["edit"]} title={t("letters.signature")} description={t("letters.signatureHint")}>
+          <div className="grid gap-4">
+            {sigUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- the stored signature, shown as is
+              <img src={sigUrl} alt={t("letters.signature")} className="h-20 max-w-full justify-self-start rounded-md border bg-white object-contain p-2" />
+            )}
+            <form action={saveSignature} className="grid gap-2">
+              <Label htmlFor="sig-file">{sigUrl ? t("letters.signatureReplace") : t("letters.signature")}</Label>
+              <Input id="sig-file" type="file" name="file" accept="image/png,image/jpeg,image/webp" required />
+              <SubmitButton size="sm" className="justify-self-start">
+                {t("common.upload")}
+              </SubmitButton>
+            </form>
+            {sigUrl && (
+              <form action={saveSignature}>
+                <input type="hidden" name="remove" value="1" />
+                <SubmitButton size="sm" variant="ghost" className="text-destructive hover:text-destructive" data-confirm="letters.confirmSignatureRemove">
+                  {t("letters.signatureRemove")}
+                </SubmitButton>
+              </form>
+            )}
+          </div>
         </UrlSheet>
       )}
     </Page>

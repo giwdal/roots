@@ -79,7 +79,9 @@ export function ContentSheet({ onClose, onClosed, wide, compact, header, childre
                 </div>
               )}
             </div>
-            <div className={cn("flex w-full flex-1 flex-col", compact ? "max-w-xl" : wide ? "max-w-6xl" : "max-w-3xl")}>{children}</div>
+            {/* Drawer.Content: a mouse/pen press in the body never starts the swipe (its pointer capture swallowed clicks
+                on <summary> and other non-button elements, and text selection). Touch swipe and the title bar are unchanged. */}
+            <Drawer.Content className={cn("flex w-full flex-1 flex-col", compact ? "max-w-xl" : wide ? "max-w-6xl" : "max-w-3xl")}>{children}</Drawer.Content>
           </Drawer.Popup>
           </Drawer.Viewport>
         </Drawer.VirtualKeyboardProvider>

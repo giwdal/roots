@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { loadDocView, pdfLogo } from "@/documents/load"
 import { renderPdf } from "@/documents/pdf"
-import { getT } from "@/i18n/server"
+import { orgT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 
 // The document as a PDF file (server-rendered, same content as the print view).
@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/print/docume
   const { id } = await params
   const ctx = await requirePerm("invoices.view")
   if (!ctx.modules.has("invoices")) return new NextResponse("Not found", { status: 404 })
-  const loaded = await loadDocView(ctx, id, await getT())
+  const loaded = await loadDocView(ctx, id, await orgT(ctx.org.id))
   if (!loaded) return new NextResponse("Not found", { status: 404 })
   const { view, doc } = loaded
   const bytes = await renderPdf(view, await pdfLogo(view.logoUrl))

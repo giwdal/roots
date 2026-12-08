@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { orgT } from "@/i18n/server"
 import { TAX_RATES, UNITS } from "@/documents/calc"
 import { copyDocument, createDraft, issueDraft, validRangeFormat, VAT_ID, writeDraft, type DraftHeader, type DraftItem } from "@/documents/drafts"
 import { loadDocView, pdfLogo } from "@/documents/load"
@@ -6,8 +7,6 @@ import { renderPdf } from "@/documents/pdf"
 import { TEMPLATES } from "@/documents/templates"
 import { fill } from "@/email/render"
 import { deliverSoon } from "@/events/worker"
-import { defaultLocale, messages } from "@/i18n/config"
-import { createT } from "@/i18n/translate"
 import { textHtml } from "@/letters/server"
 import { sendOrgEmail } from "@/lib/org-email"
 import { refreshPublicFromApi } from "@/lib/public-cache"
@@ -16,7 +15,8 @@ import { day, ts, type Db } from "./shared"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
 // Documents are rendered in the org's document language (German for now), like the App's print view for German users.
-const docT = () => createT(defaultLocale, messages[defaultLocale])
+// Documents and mails to customers in the org's language, not the API caller's.
+const docT = (orgId: string) => orgT(orgId)
 
 const Invoice = z.object({
   id: uuid,
@@ -117,7 +117,7 @@ const Pdf = z.object({ filename: z.string(), content_type: z.literal("applicatio
 
 async function documentPdf(db: Db, orgId: string, id: string) {
   const { data: org } = await db.from("orgs").select("id, name, logo_path").eq("id", orgId).single()
-  const loaded = org && (await loadDocView({ supabase: db, org }, id, docT()))
+  const loaded = org && (await loadDocView({ supabase: db, org }, id, (await docT(orgId))))
   if (!loaded) throw notFound()
   const { view, doc } = loaded
   const bytes = await renderPdf(view, await pdfLogo(view.logoUrl))
@@ -363,7 +363,7 @@ export const endpoints: Endpoint[] = [
       const to = body.to ?? doc.recipient_email
       if (!to) throw new ApiError(422, "no_email", "The document has no recipient email; pass `to`.")
       const { org, title, filename, bytes } = await documentPdf(db, orgId, params.id)
-      const message = body.message ?? fill(docT()("letters.mailText"), { name: doc.recipient_name ?? "", document: title, org: org.name })
+      const message = body.message ?? fill((await docT(orgId))("letters.mailText"), { name: doc.recipient_name ?? "", document: title, org: org.name })
       const sent = await sendOrgEmail(orgId, { to, subject: body.subject ?? title, text: message, html: textHtml(message), attachments: [{ filename, content: bytes }] }, { kind: "invoice", entity: "documents", entityId: params.id }).catch((e) => {
         throw new ApiError(502, "email_failed", e instanceof Error ? e.message : "Sending failed.")
       })

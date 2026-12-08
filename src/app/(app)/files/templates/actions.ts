@@ -1,6 +1,6 @@
 "use server"
 
-import { getT } from "@/i18n/server"
+import { getT, orgT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { getContext, requirePerm } from "@/lib/context"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -86,13 +86,13 @@ export async function restoreTemplate(fd: FormData) {
 export async function letterContact(contactId: string, rentalId?: string | null) {
   const ctx = await getContext()
   if (!ctx.can("org.files.view") || !ctx.can("crm.view")) return null
-  return contactVars(ctx, await getT(), String(contactId), rentalId ? String(rentalId) : null)
+  return contactVars(ctx, await orgT(ctx.org.id), String(contactId), rentalId ? String(rentalId) : null)
 }
 
 async function pdfFromForm(fd: FormData) {
   const ctx = await getContext()
   const t = await getT()
-  const letter = await letterFromForm(ctx, t, fd)
+  const letter = await letterFromForm(ctx, await orgT(ctx.org.id), fd) // the document in the org's language
   if (!letter) return { ctx, t, letter: null, bytes: null }
   return { ctx, t, letter, bytes: await letterPdf(letter) }
 }
@@ -113,7 +113,7 @@ export async function sendLetter(fd: FormData): Promise<{ ok?: string; error?: s
   if (!ctx.can("org.files.manage")) return { error: t("errors.not_allowed") }
   if (!letter.contactId) return { error: t("letters.needContact") }
   if (!letter.email) return { error: t("letters.noEmail") }
-  const message = fill(t("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
+  const message = fill((await orgT(ctx.org.id))("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
   try {
     const sent = await sendOrgEmail(ctx.org.id, {
       to: letter.email,

@@ -1,6 +1,6 @@
 import { cache } from "react"
 import { cookies, headers } from "next/headers"
-import { defaultLocale, isLocale, messages, type Locale } from "./config"
+import { defaultLocale, isLocale, messages, type Locale, type Messages } from "./config"
 import { createT } from "./translate"
 
 export const LOCALE_COOKIE = "locale"
@@ -42,11 +42,23 @@ export const getT = cache(async () => {
   return createT(locale, messages[locale])
 })
 
-/** For mails to an org's buyers/guests (no request): the org's public language, else German. */
-export async function orgT(orgId: string) {
+/** The org's own language (Website › Marke), else German: for everything it sends or prints (documents, letters, mails). */
+export async function orgLocale(orgId: string) {
   const { createAdminClient } = await import("@/lib/supabase/admin")
   const { data } = await createAdminClient().from("org_sites").select("theme").eq("org_id", orgId).maybeSingle()
   const l = (data?.theme as { locale?: string } | null)?.locale
-  const locale = isLocale(l) ? l : defaultLocale
+  return isLocale(l) ? l : defaultLocale
+}
+
+/** What a document preview in the browser needs to render in the org's language (not the viewer's). */
+export async function docI18n(orgId: string) {
+  const locale = await orgLocale(orgId)
+  const m = messages[locale]
+  return { locale, messages: { invoices: m.invoices, letters: m.letters } as unknown as Messages }
+}
+
+/** For mails to an org's buyers/guests (no request): the org's public language, else German. */
+export async function orgT(orgId: string) {
+  const locale = await orgLocale(orgId)
   return createT(locale, messages[locale])
 }

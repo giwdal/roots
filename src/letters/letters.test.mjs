@@ -55,3 +55,9 @@ test("signVars: signature mark + place and date only when signing", () => {
   assert.deepEqual(signVars("https://x/sig.png", "Berlin", "5. Dezember 2026"), { signature: SIGNATURE_MARK, signed_on: "Berlin, 5. Dezember 2026" })
   assert.deepEqual(signVars(null, "Berlin", "5. Dezember 2026"), { signature: "", signed_on: "" })
 })
+
+test("fillHtml drops list points left empty by an optional field", () => {
+  const html = "<ol><li><p>a</p></li><li><p><strong>{opt}</strong></p></li><li><p>c</p></li></ol>"
+  assert.equal(fillHtml(html, {}), "<ol><li><p>a</p></li><li><p>c</p></li></ol>")
+  assert.equal(fillHtml(html, { opt: "b" }), "<ol><li><p>a</p></li><li><p><strong>b</strong></p></li><li><p>c</p></li></ol>")
+})

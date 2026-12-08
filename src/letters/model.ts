@@ -86,7 +86,11 @@ export function fieldVars(fields: LetterField[], values: Record<string, string>,
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Body HTML with {placeholders} replaced (escaped; line breaks from textarea fields become <br>). Unknown keys → "". */
-export const fillHtml = (html: string, vars: Vars) => cleanHtml(html).replace(/\{([a-z][a-z0-9_]*)\}/g, (_, k: string) => esc(vars[k] ?? "").replace(/\n/g, "<br>"))
+export const fillHtml = (html: string, vars: Vars) =>
+  cleanHtml(html)
+    .replace(/\{([a-z][a-z0-9_]*)\}/g, (_, k: string) => esc(vars[k] ?? "").replace(/\n/g, "<br>"))
+    // a list point whose only content was an optional placeholder left empty disappears (no blank "2.")
+    .replace(/<li>(?:\s|<\/?(?:p|strong|b|em|i)>|<br>)*<\/li>/g, "")
 
 /** Plain text (title, file name) with {placeholders} replaced. */
 export const fillText = (text: string, vars: Vars) =>

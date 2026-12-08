@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { getT } from "@/i18n/server"
+import { orgT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param } from "@/lib/url"
 import { loadDocView } from "@/documents/load"
@@ -13,7 +13,7 @@ export default async function PrintDocument({ params, searchParams }: PageProps<
   if (!ctx.modules.has("invoices")) notFound()
   const { id } = await params
   const sp = await searchParams
-  const loaded = await loadDocView(ctx, id, await getT())
+  const loaded = await loadDocView(ctx, id, await orgT(ctx.org.id))
   if (!loaded) notFound()
   const { doc, billing, view } = loaded
   const template = TEMPLATES.find((x) => x === param(sp, "template")) ?? TEMPLATES.find((x) => x === billing?.template) ?? "classic"

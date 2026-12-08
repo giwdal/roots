@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { getT } from "@/i18n/server"
+import { docI18n, getT, orgT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
 import { PLACEHOLDERS, readFields } from "@/letters/model"
@@ -30,13 +30,15 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
   const contactId = param(sp, "contact")
   const rentalId = param(sp, "rental")
   const canPickContact = ctx.can("crm.view")
-  const [template, head, filled, { data: contact }] = await Promise.all([
+  const dt = await orgT(ctx.org.id) // the letter's language = the org's
+  const [template, head, filled, { data: contact }, doc] = await Promise.all([
     loadTemplate(ctx, id),
     letterhead(ctx),
-    contactId && canPickContact ? contactVars(ctx, t, contactId, rentalId) : Promise.resolve(null),
+    contactId && canPickContact ? contactVars(ctx, dt, contactId, rentalId) : Promise.resolve(null),
     contactId && canPickContact
       ? ctx.supabase.from("contacts").select("id, first_name, last_name, company, email").eq("id", contactId).eq("org_id", ctx.org.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    docI18n(ctx.org.id),
   ])
   if (!template) notFound()
   const own = template.org_id !== null
@@ -95,6 +97,7 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
         seller={head.seller}
         logoUrl={head.logoUrl}
         signatureUrl={template.sign ? head.signatureUrl : null}
+        doc={doc}
         orgName={head.seller.legal_name ?? ctx.org.name}
         initialContact={contact ? { id: contact.id, label: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || contact.email || "–", detail: contact.email ?? "" } : null}
         initialFilled={filled}

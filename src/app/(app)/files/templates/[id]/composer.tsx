@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { buildLetterView, type Seller } from "@/documents/model"
 import { DocumentPage } from "@/documents/templates"
 import { useT } from "@/i18n/client"
+import { createT } from "@/i18n/translate"
+import type { Locale, Messages } from "@/i18n/config"
 import { fieldVars, fillHtml, fillText, signVars, type LetterField, type Vars } from "@/letters/model"
 import { letterContact, saveLetter, sendLetter } from "../actions"
 import { DateInput } from "@/components/date-input"
@@ -29,6 +31,7 @@ export function Composer({
   seller,
   logoUrl,
   signatureUrl = null,
+  doc,
   orgName,
   initialContact,
   initialFilled,
@@ -43,6 +46,7 @@ export function Composer({
   seller: Seller
   logoUrl: string | null
   signatureUrl?: string | null // the org's signature when this template signs
+  doc: { locale: Locale; messages: Messages } // the letter is in the org's language, the controls in the viewer's
   orgName: string
   initialContact: Contact | null
   initialFilled: Filled | null
@@ -62,7 +66,8 @@ export function Composer({
   const [busy, setBusy] = useState<"save" | "send" | null>(null)
   const [, startAction] = useTransition()
 
-  const longDate = (iso: string) => t.date(`${iso}T12:00:00Z`, { dateStyle: "long" })
+  const dt = useMemo(() => createT(doc.locale, doc.messages), [doc])
+  const longDate = (iso: string) => dt.date(`${iso}T12:00:00Z`, { dateStyle: "long" })
   const view = useMemo(() => {
     const today = longDate(date)
     const vars: Vars = { ...filled?.vars, org: orgName, today, ...signVars(signatureUrl, seller.city, today), ...fieldVars(fields, values, longDate) }
@@ -70,10 +75,10 @@ export function Composer({
       { title: fillText(template.title, vars) || template.name, body: fillHtml(template.body, vars), recipient: filled?.recipient ?? [], date: today, plain: !template.letterhead, signatureUrl },
       seller,
       logoUrl,
-      t,
+      dt,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- longDate only depends on t
-  }, [filled, values, date, template, fields, seller, logoUrl, signatureUrl, orgName, t])
+  }, [filled, values, date, template, fields, seller, logoUrl, signatureUrl, orgName, dt])
 
   const pickContact = (c: Contact | null) => {
     if (!c) return setFilled(null)

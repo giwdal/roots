@@ -1,7 +1,6 @@
 import { z } from "zod"
+import { orgT } from "@/i18n/server"
 import { fill } from "@/email/render"
-import { defaultLocale, messages } from "@/i18n/config"
-import { createT } from "@/i18n/translate"
 import { cleanHtml, FIELD_TYPES, readFields } from "@/letters/model"
 import { readRecipients, sendFiles } from "@/lib/send-files"
 import { fillLetter, letterFileName, letterPdf, loadTemplate, storeLetter, textHtml, type LetterCtx } from "@/letters/server"
@@ -49,7 +48,8 @@ const folderText = z.string().trim().max(200)
 
 // Letters --------------------------------------------------------------------------------------------------------
 // Rendered in the org's document language (German for now).
-const docT = () => createT(defaultLocale, messages[defaultLocale])
+// Documents and mails to customers in the org's language, not the API caller's.
+const docT = (orgId: string) => orgT(orgId)
 const Field = z.object({ key: z.string(), label: z.string(), type: z.enum(FIELD_TYPES) })
 const Template = z.object({
   id: uuid,
@@ -96,7 +96,7 @@ async function apiLetter(db: Db, orgId: string, templateId: string, input: z.inf
     const { data: can } = await db.rpc("has_perm", { p_org: orgId, p_perm: "crm.view" })
     if (!can) throw new ApiError(403, "forbidden", 'Filling in a contact needs the permission "crm.view".')
   }
-  const letter = await fillLetter(ctx, docT(), template, { contactId: input.contact_id, rentalId: input.rental_id, date: input.date, values: input.fields ?? {} })
+  const letter = await fillLetter(ctx, (await docT(orgId)), template, { contactId: input.contact_id, rentalId: input.rental_id, date: input.date, values: input.fields ?? {} })
   if (input.contact_id && !letter.contactId) throw new ApiError(422, "invalid_reference", "contact_id does not belong to this organisation.")
   return { ctx, letter, bytes: await letterPdf(letter) }
 }
@@ -417,7 +417,7 @@ export const endpoints: Endpoint[] = [
         .from("letter_templates")
         .insert({
           org_id: orgId,
-          name: src.org_id ? `${src.name} ${docT()("letters.copySuffix")}`.slice(0, 120) : src.name,
+          name: src.org_id ? `${src.name} ${(await docT(orgId))("letters.copySuffix")}`.slice(0, 120) : src.name,
           title: src.title,
           body: src.body,
           fields: readFields(src.fields),
@@ -485,7 +485,7 @@ export const endpoints: Endpoint[] = [
     status: 201,
     async handler({ db, orgId, params, body }) {
       const { ctx, letter, bytes } = await apiLetter(db, orgId, params.id, body)
-      const stored = await storeLetter(ctx, letter, bytes, docT()("letters.folder"))
+      const stored = await storeLetter(ctx, letter, bytes, (await docT(orgId))("letters.folder"))
       if (stored.error) throw "code" in stored.error ? dbError(stored.error) : new ApiError(500, "internal", "Storage error.")
       return getFile(db, orgId, stored.id!)
     },
@@ -502,7 +502,7 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { ctx, letter, bytes } = await apiLetter(db, orgId, params.id, body)
       if (!letter.email) throw new ApiError(422, "no_email", "The contact has no email address.")
-      const message = fill(docT()("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
+      const message = fill((await docT(orgId))("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
       const sent = await sendOrgEmail(orgId, {
         to: letter.email,
         subject: letter.title,

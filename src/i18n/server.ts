@@ -50,9 +50,9 @@ export async function orgLocale(orgId: string) {
   return isLocale(l) ? l : defaultLocale
 }
 
-/** What a document preview in the browser needs to render in the org's language (not the viewer's). */
-export async function docI18n(orgId: string) {
-  const locale = await orgLocale(orgId)
+/** What a letter preview in the browser needs to render in the template's language (not the viewer's). */
+export function docI18n(templateLocale: string) {
+  const locale = isLocale(templateLocale) ? templateLocale : defaultLocale
   const m = messages[locale]
   return { locale, messages: { invoices: m.invoices, letters: m.letters } as unknown as Messages }
 }

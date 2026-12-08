@@ -23,9 +23,9 @@ import { UrlSheet } from "@/components/url-sheet"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { docI18n, getT, orgT } from "@/i18n/server"
+import { docI18n, getT } from "@/i18n/server"
 import { readFields } from "@/letters/model"
-import { contactVars, letterhead, loadTemplate } from "@/letters/server"
+import { contactVars, letterhead, letterT, loadTemplate } from "@/letters/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
 import { formatMoney } from "@/lib/inputs"
@@ -77,7 +77,9 @@ export default async function RentalPage({ params, searchParams }: PageProps<"/r
   const templateId = param(sp, "new") === "contract" ? param(sp, "template") : undefined
   const [composer, { data: rates }, { data: projects }] = await Promise.all([
     templateId && mainId && ctx.can("org.files.view") && (contracts ?? []).some((c) => c.id === templateId)
-      ? Promise.all([loadTemplate(ctx, templateId), letterhead(ctx), orgT(ctx.org.id).then((dt) => contactVars(ctx, dt, mainId, id)), docI18n(ctx.org.id)]).then(([template, head, filled, doc]) => (template ? { template, head, filled, doc, contactId: mainId } : null))
+      ? Promise.all([loadTemplate(ctx, templateId), letterhead(ctx)]).then(async ([template, head]) =>
+          template ? { template, head, filled: await contactVars(ctx, letterT(template.locale), mainId, id), doc: docI18n(template.locale), contactId: mainId } : null,
+        )
       : Promise.resolve(null),
     ctx.supabase.from("rental_rates").select("id, name").eq("object_id", o.id).eq("org_id", ctx.org.id).order("position"),
     seesProjects ? ctx.supabase.from("project_links").select("projects(id, name)").eq("org_id", ctx.org.id).eq("entity", "rentals").eq("entity_id", id) : Promise.resolve({ data: [] }),

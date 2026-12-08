@@ -4564,7 +4564,9 @@
     "signatureRemove": "Unterschrift entfernen",
     "signatureSaved": "Unterschrift gespeichert.",
     "signatureRemoved": "Unterschrift entfernt.",
-    "confirmSignatureRemove": "Unterschrift entfernen? Vorlagen mit automatischer Unterschrift bleiben dann zum Unterschreiben von Hand leer."
+    "confirmSignatureRemove": "Unterschrift entfernen? Vorlagen mit automatischer Unterschrift bleiben dann zum Unterschreiben von Hand leer.",
+    "locale": "Sprache des Dokuments",
+    "localeHelp": "Daten, Beträge und Laufzeit-Sätze werden in dieser Sprache eingesetzt, egal in welcher Sprache die App gerade läuft."
   },
   "search": {
     "askSprout": "Sprout fragen: „{q}“",

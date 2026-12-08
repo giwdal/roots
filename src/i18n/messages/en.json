@@ -4564,7 +4564,9 @@
     "signatureRemove": "Remove signature",
     "signatureSaved": "Signature saved.",
     "signatureRemoved": "Signature removed.",
-    "confirmSignatureRemove": "Remove the signature? Templates with automatic signature then stay empty for signing by hand."
+    "confirmSignatureRemove": "Remove the signature? Templates with automatic signature then stay empty for signing by hand.",
+    "locale": "Document language",
+    "localeHelp": "Dates, amounts and term sentences are filled in this language, whatever language the App is in."
   },
   "search": {
     "askSprout": "Ask Sprout: “{q}”",

@@ -1155,14 +1155,14 @@ isOneToOne: false
                   ]
                 },"letter_templates": {
                   Row: {
-                    "body": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"fields": NonNullable<Json>,"id": string,"letterhead": boolean,"name": string,"org_id": string | null,"sign": boolean,"title": string,"updated_at": string,"updated_by": string | null
+                    "body": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"fields": NonNullable<Json>,"id": string,"letterhead": boolean,"locale": string,"name": string,"org_id": string | null,"sign": boolean,"title": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name": string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"locale"?: string,"name": string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"name"?: string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "body"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"fields"?: NonNullable<Json>,"id"?: string,"letterhead"?: boolean,"locale"?: string,"name"?: string,"org_id"?: string | null,"sign"?: boolean,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

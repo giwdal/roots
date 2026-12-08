@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { docI18n, getT, orgT } from "@/i18n/server"
+import { docI18n, getT } from "@/i18n/server"
+import { localeNames, locales } from "@/i18n/config"
+import { Choice } from "@/components/choice"
 import { requirePerm } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
 import { PLACEHOLDERS, readFields } from "@/letters/model"
-import { contactVars, letterhead, loadTemplate } from "@/letters/server"
+import { contactVars, letterhead, letterT, loadTemplate } from "@/letters/server"
 import { copyTemplate, saveTemplate, trashTemplate } from "../actions"
 import { Composer } from "./composer"
 import { FieldsEditor } from "./fields-editor"
@@ -30,17 +32,17 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
   const contactId = param(sp, "contact")
   const rentalId = param(sp, "rental")
   const canPickContact = ctx.can("crm.view")
-  const dt = await orgT(ctx.org.id) // the letter's language = the org's
-  const [template, head, filled, { data: contact }, doc] = await Promise.all([
+  const [template, head, { data: contact }] = await Promise.all([
     loadTemplate(ctx, id),
     letterhead(ctx),
-    contactId && canPickContact ? contactVars(ctx, dt, contactId, rentalId) : Promise.resolve(null),
     contactId && canPickContact
       ? ctx.supabase.from("contacts").select("id, first_name, last_name, company, email").eq("id", contactId).eq("org_id", ctx.org.id).maybeSingle()
       : Promise.resolve({ data: null }),
-    docI18n(ctx.org.id),
   ])
   if (!template) notFound()
+  // The letter is filled in the template's language, whoever looks at it.
+  const filled = contactId && canPickContact ? await contactVars(ctx, letterT(template.locale), contactId, rentalId) : null
+  const doc = docI18n(template.locale)
   const own = template.org_id !== null
   const canManage = ctx.can("org.files.manage")
   const editing = own && canManage && param(sp, "edit") === "1"
@@ -132,6 +134,11 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
               <p className="text-xs text-muted-foreground">{t("letters.fieldsHelp")}</p>
               <FieldsEditor name="fields" defaultValue={fields} />
             </fieldset>
+            <div className="grid gap-2">
+              <Label htmlFor="t-locale">{t("letters.locale")}</Label>
+              <Choice id="t-locale" name="locale" required label={t("letters.locale")} defaultValue={template.locale} options={locales.map((l) => ({ value: l, label: localeNames[l] }))} />
+              <p className="text-xs text-muted-foreground">{t("letters.localeHelp")}</p>
+            </div>
             <label className="flex items-start gap-2 text-sm">
               <Checkbox name="sign" defaultChecked={template.sign} className="mt-0.5" />
               <span className="grid gap-0.5">

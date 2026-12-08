@@ -3,14 +3,21 @@ import { pdfLogo } from "@/documents/load"
 import { buildLetterView, type Seller } from "@/documents/model"
 import { renderPdf } from "@/documents/pdf"
 import type { Db } from "@/documents/drafts"
-import type { T } from "@/i18n/translate"
+import { createT, type T } from "@/i18n/translate"
+import { defaultLocale, isLocale, messages } from "@/i18n/config"
 import { imageUrl } from "@/lib/images"
 import { fieldVars, fillHtml, fillText, readFields, signVars, type Vars } from "./model"
 
 // The App's context or the API's (key-scoped client + org): only what letters need.
 export type LetterCtx = { supabase: Db; org: { id: string; name: string; logo_path: string | null } }
 type Ctx = LetterCtx
-export type LetterTemplate = { id: string; org_id: string | null; name: string; title: string; body: string; fields: unknown; letterhead: boolean; sign: boolean }
+export type LetterTemplate = { id: string; org_id: string | null; name: string; title: string; body: string; fields: unknown; letterhead: boolean; sign: boolean; locale: string }
+
+/** A template's language: dates, amounts and term sentences in a letter follow it, never the viewer's language. */
+export const letterT = (locale: string) => {
+  const l = isLocale(locale) ? locale : defaultLocale
+  return createT(l, messages[l])
+}
 
 const berlin = (ts: string) => new Date(ts).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 export const longDate = (t: T, iso: string) => t.date(`${iso}T12:00:00Z`, { dateStyle: "long" })
@@ -99,20 +106,21 @@ export async function contactVars(ctx: Ctx, t: T, contactId: string, rentalId?: 
 /** Read a template the active org may use (its own or a default). */
 export async function loadTemplate(ctx: Ctx, id: string) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return null
-  const { data } = await ctx.supabase.from("letter_templates").select("id, org_id, name, title, body, fields, letterhead, sign").eq("id", id).is("deleted_at", null).maybeSingle()
+  const { data } = await ctx.supabase.from("letter_templates").select("id, org_id, name, title, body, fields, letterhead, sign, locale").eq("id", id).is("deleted_at", null).maybeSingle()
   return data && (data.org_id === null || data.org_id === ctx.org.id) ? (data as LetterTemplate) : null
 }
 
 /** The filled letter from a posted form (template id, contact, date, f.<key> values), everything re-read on the server. */
-export async function letterFromForm(ctx: Ctx, t: T, fd: FormData) {
+export async function letterFromForm(ctx: Ctx, fd: FormData) {
   const template = await loadTemplate(ctx, String(fd.get("template") ?? ""))
   if (!template) return null
   const values = Object.fromEntries(readFields(template.fields).map((f) => [f.key, String(fd.get(`f.${f.key}`) ?? "")]))
-  return fillLetter(ctx, t, template, { contactId: String(fd.get("contact") ?? ""), rentalId: String(fd.get("rental") ?? "") || null, date: String(fd.get("date") ?? ""), values })
+  return fillLetter(ctx, template, { contactId: String(fd.get("contact") ?? ""), rentalId: String(fd.get("rental") ?? "") || null, date: String(fd.get("date") ?? ""), values })
 }
 
 /** The filled letter: template + contact's placeholder values + date (YYYY-MM-DD, default today) + field values. */
-export async function fillLetter(ctx: Ctx, t: T, template: LetterTemplate, input: { contactId?: string | null; rentalId?: string | null; date?: string | null; values: Record<string, string> }) {
+export async function fillLetter(ctx: Ctx, template: LetterTemplate, input: { contactId?: string | null; rentalId?: string | null; date?: string | null; values: Record<string, string> }) {
+  const t = letterT(template.locale)
   const contactId = input.contactId ?? ""
   const [head, contact] = await Promise.all([letterhead(ctx), contactId ? contactVars(ctx, t, contactId, input.rentalId) : Promise.resolve(null)])
   const fields = readFields(template.fields)

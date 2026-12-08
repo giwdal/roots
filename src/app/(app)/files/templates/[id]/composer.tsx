@@ -82,7 +82,7 @@ export function Composer({
 
   const pickContact = (c: Contact | null) => {
     if (!c) return setFilled(null)
-    startLoading(async () => setFilled(await letterContact(c.id, rentalId)))
+    startLoading(async () => setFilled(await letterContact(c.id, rentalId, doc.locale)))
   }
   const run = (kind: "save" | "send") => {
     if (!form.current?.reportValidity()) return

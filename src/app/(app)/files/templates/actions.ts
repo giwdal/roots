@@ -1,13 +1,13 @@
 "use server"
 
-import { getT, orgT } from "@/i18n/server"
+import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { getContext, requirePerm } from "@/lib/context"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sendOrgEmail } from "@/lib/org-email"
 import { back } from "@/lib/url"
 import { cleanHtml, readFields } from "@/letters/model"
-import { contactVars, letterFileName, letterFromForm, letterPdf, loadTemplate, storeLetter, textHtml } from "@/letters/server"
+import { contactVars, letterFileName, letterFromForm, letterPdf, letterT, loadTemplate, storeLetter, textHtml } from "@/letters/server"
 import { fill } from "@/email/render"
 
 const PATH = "/files/templates"
@@ -37,7 +37,7 @@ export async function saveTemplate(fd: FormData) {
   } catch {}
   const { error } = await ctx.supabase
     .from("letter_templates")
-    .update({ name, title: text(fd, "title").slice(0, 200), body: cleanHtml(String(fd.get("body") ?? "")).slice(0, 100000), fields: readFields(fields), letterhead: fd.get("letterhead") === "on", sign: fd.get("sign") === "on" })
+    .update({ name, title: text(fd, "title").slice(0, 200), body: cleanHtml(String(fd.get("body") ?? "")).slice(0, 100000), fields: readFields(fields), letterhead: fd.get("letterhead") === "on", sign: fd.get("sign") === "on", locale: fd.get("locale") === "en" ? "en" : "de" })
     .eq("id", id)
     .eq("org_id", ctx.org.id)
   if (error) back(here, { error: dbError(t, error) })
@@ -60,6 +60,7 @@ export async function copyTemplate(fd: FormData) {
       fields: readFields(src!.fields),
       letterhead: src!.letterhead,
       sign: src!.sign,
+      locale: src!.locale,
     })
     .select("id")
     .single()
@@ -83,16 +84,16 @@ export async function restoreTemplate(fd: FormData) {
 }
 
 /** Placeholder values + address of a contact, for the live preview. */
-export async function letterContact(contactId: string, rentalId?: string | null) {
+export async function letterContact(contactId: string, rentalId?: string | null, locale = "de") {
   const ctx = await getContext()
   if (!ctx.can("org.files.view") || !ctx.can("crm.view")) return null
-  return contactVars(ctx, await orgT(ctx.org.id), String(contactId), rentalId ? String(rentalId) : null)
+  return contactVars(ctx, letterT(String(locale)), String(contactId), rentalId ? String(rentalId) : null)
 }
 
 async function pdfFromForm(fd: FormData) {
   const ctx = await getContext()
   const t = await getT()
-  const letter = await letterFromForm(ctx, await orgT(ctx.org.id), fd) // the document in the org's language
+  const letter = await letterFromForm(ctx, fd) // in the template's language
   if (!letter) return { ctx, t, letter: null, bytes: null }
   return { ctx, t, letter, bytes: await letterPdf(letter) }
 }
@@ -113,7 +114,7 @@ export async function sendLetter(fd: FormData): Promise<{ ok?: string; error?: s
   if (!ctx.can("org.files.manage")) return { error: t("errors.not_allowed") }
   if (!letter.contactId) return { error: t("letters.needContact") }
   if (!letter.email) return { error: t("letters.noEmail") }
-  const message = fill((await orgT(ctx.org.id))("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
+  const message = fill(letterT(letter.template.locale)("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
   try {
     const sent = await sendOrgEmail(ctx.org.id, {
       to: letter.email,

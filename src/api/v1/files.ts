@@ -3,7 +3,7 @@ import { orgT } from "@/i18n/server"
 import { fill } from "@/email/render"
 import { cleanHtml, FIELD_TYPES, readFields } from "@/letters/model"
 import { readRecipients, sendFiles } from "@/lib/send-files"
-import { fillLetter, letterFileName, letterPdf, loadTemplate, storeLetter, textHtml, type LetterCtx } from "@/letters/server"
+import { fillLetter, letterT, letterFileName, letterPdf, loadTemplate, storeLetter, textHtml, type LetterCtx } from "@/letters/server"
 import { FILE_PATH, MAX_FILE_BYTES } from "@/lib/files"
 import { sendOrgEmail } from "@/lib/org-email"
 import { uploadLink } from "../upload-link"
@@ -58,11 +58,12 @@ const Template = z.object({
   body: z.string().describe("Rich text (HTML) with {placeholders}"),
   fields: z.array(Field).describe("Own fields filled in per letter: {key} placeholders"),
   letterhead: z.boolean().describe("Logo, sender line and footer from the invoice settings"),
+  locale: z.enum(["de", "en"]).describe("The template's language: dates, amounts and term sentences are filled in it"),
   sign: z.boolean().describe("Places the org's signature (invoice settings) at {signature} and place + date at {signed_on}"),
   default: z.boolean().describe("roots' default template (read-only; copy it to adapt)"),
   updated_at: ts,
 })
-const TEMPLATE_COLS = "id, org_id, name, title, body, fields, letterhead, sign, updated_at"
+const TEMPLATE_COLS = "id, org_id, name, title, body, fields, letterhead, sign, locale, updated_at"
 const templateOut = ({ org_id, fields, ...t }: { org_id: string | null; fields: unknown } & Record<string, unknown>) => ({ ...t, fields: readFields(fields), default: org_id === null })
 const TemplateBody = z.object({
   name: z.string().trim().min(1).max(120),
@@ -71,6 +72,7 @@ const TemplateBody = z.object({
   fields: z.array(z.object({ key: z.string().max(40), label: z.string().max(100), type: z.enum(FIELD_TYPES) }).strict()).max(50),
   letterhead: z.boolean(),
   sign: z.boolean().optional().describe("Auto signature at {signature} / {signed_on}"),
+  locale: z.enum(["de", "en"]).optional().describe("The template's language (default de)"),
 })
 const LetterInput = z
   .object({
@@ -96,7 +98,7 @@ async function apiLetter(db: Db, orgId: string, templateId: string, input: z.inf
     const { data: can } = await db.rpc("has_perm", { p_org: orgId, p_perm: "crm.view" })
     if (!can) throw new ApiError(403, "forbidden", 'Filling in a contact needs the permission "crm.view".')
   }
-  const letter = await fillLetter(ctx, (await docT(orgId)), template, { contactId: input.contact_id, rentalId: input.rental_id, date: input.date, values: input.fields ?? {} })
+  const letter = await fillLetter(ctx, template, { contactId: input.contact_id, rentalId: input.rental_id, date: input.date, values: input.fields ?? {} })
   if (input.contact_id && !letter.contactId) throw new ApiError(422, "invalid_reference", "contact_id does not belong to this organisation.")
   return { ctx, letter, bytes: await letterPdf(letter) }
 }
@@ -373,6 +375,7 @@ export const endpoints: Endpoint[] = [
           ...(body.fields ? { fields: readFields(body.fields) } : {}),
           ...(body.letterhead !== undefined ? { letterhead: body.letterhead } : {}),
           ...(body.sign !== undefined ? { sign: body.sign } : {}),
+          ...(body.locale !== undefined ? { locale: body.locale } : {}),
         })
         .select("id")
         .single()
@@ -423,6 +426,7 @@ export const endpoints: Endpoint[] = [
           fields: readFields(src.fields),
           letterhead: src.letterhead,
           sign: src.sign,
+          locale: src.locale,
         })
         .select("id")
         .single()
@@ -502,7 +506,7 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { ctx, letter, bytes } = await apiLetter(db, orgId, params.id, body)
       if (!letter.email) throw new ApiError(422, "no_email", "The contact has no email address.")
-      const message = fill((await docT(orgId))("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
+      const message = fill(letterT(letter.template.locale)("letters.mailText"), { name: letter.vars.name || "", document: letter.title, org: ctx.org.name })
       const sent = await sendOrgEmail(orgId, {
         to: letter.email,
         subject: letter.title,

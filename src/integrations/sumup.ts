@@ -89,13 +89,15 @@ export const sumupIntegration: Integration = {
       url.search = new URLSearchParams({ response_type: "code", client_id: process.env.SUMUP_CLIENT_ID, redirect_uri: callbackUrl, scope: SCOPES.join(" "), state }).toString()
       return { url: url.toString() }
     },
-    async finish({ params, callbackUrl }) {
+    async finish({ params, callbackUrl, existing }) {
       if (params.has("error")) throw new Error("integrations.sumup.denied")
       const tokens = await tokenRequest({ grant_type: "authorization_code", code: params.get("code") ?? "", redirect_uri: callbackUrl })
       const m = await merchant(tokens.access_token)
       const scopes = (tokens.scope ?? "").split(/\s+/).filter(Boolean)
       return {
         config: {
+          ...existing, // a reconnect keeps the org's settings (service fee, affiliate key …)
+          via: "oauth",
           merchant_code: m?.merchant_code ?? "",
           merchant_name: m?.merchant_name ?? "",
           scopes,

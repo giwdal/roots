@@ -132,8 +132,8 @@ export async function updateMembership(db: Db, orgId: string, id: string, input:
 export async function endMembership(db: Db, orgId: string, id: string, endsOn: string | null): Promise<Fail | { endsOn: string }> {
   const { data: m } = await db.from("memberships").select("starts_on, types:membership_types(interval, notice_months)").eq("id", id).eq("org_id", orgId).maybeSingle()
   if (!m?.types) return fail("errors.not_allowed", { missing: true })
-  let end = endsOn ?? earliestEnd(today(), m.types.notice_months, m.types.interval as Interval)
-  if (end < m.starts_on) end = m.starts_on
+  const end = endsOn ?? earliestEnd(today(), m.types.notice_months, m.types.interval as Interval)
+  if (end < m.starts_on) return fail("membership.endBeforeStart")
   const { error } = await db.from("memberships").update({ ends_on: end }).eq("id", id).eq("org_id", orgId)
   return error ? dbFail(error) : { endsOn: end }
 }

@@ -12,6 +12,7 @@ import { useT } from "@/i18n/client"
 import { formatMoney, moneyCents } from "@/lib/inputs"
 import type { DoorLine, DoorMethod } from "@/tickets/door-fields"
 import { doorCancel, doorPay, doorSell, doorStatus, type DoorPay } from "./actions"
+import { CashStep } from "./cash-step"
 import { doorChanged } from "./door-stats"
 
 type Type = { id: string; name: string; price: number; left: number | null }
@@ -59,7 +60,6 @@ export function DoorSale({ eventId, types, methods, provider, left, currency, se
   // A custom amount = tickets of the main (first) type at that price; without types it's a plain amount.
   const mainType = types[0]
   const [buyer, setBuyer] = useState({ name: "", email: "" })
-  const [given, setGiven] = useState("")
   const [editing, setEditing] = useState<number | null>(null)
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
@@ -82,7 +82,6 @@ export function DoorSale({ eventId, types, methods, provider, left, currency, se
   const reset = () => {
     setLines([])
     setBuyer({ name: "", email: "" })
-    setGiven("")
     setError("")
     setPhase({ kind: "cart" })
     router.refresh() // summary below
@@ -240,35 +239,17 @@ export function DoorSale({ eventId, types, methods, provider, left, currency, se
       </div>
     )
 
-  if (phase.kind === "cash") {
-    const g = moneyCents(given)
-    const back = g !== null ? g - total : null
-    const quick = [...new Set([total, ...[500, 1000, 2000, 5000, 10000].map((n) => Math.ceil(total / n) * n)])].filter((n) => n >= total).slice(0, 4)
+  if (phase.kind === "cash")
     return (
-      <div className="grid gap-4 rounded-xl border p-5">
-        <p className="text-center text-3xl font-semibold tabular-nums">{money(total)}</p>
-        <div className="grid gap-2">
-          <Label htmlFor="door-given">{t("door.sale.given")}</Label>
-          <div className="grid grid-cols-4 gap-2">
-            {quick.map((n) => (
-              <Button key={n} variant="outline" className="h-12 tabular-nums" onClick={() => setGiven(formatMoney(n))}>
-                {money(n)}
-              </Button>
-            ))}
-          </div>
-          <TypedInput kind="money" id="door-given" value={given} onChange={(e) => setGiven(e.target.value)} className="h-12 text-lg" />
-        </div>
-        {back !== null && back >= 0 && <p className="text-center text-xl">{t("door.sale.change", { amount: money(back) })}</p>}
-        {error && <p className="text-center text-sm text-destructive">{error}</p>}
-        <Button size="lg" className="h-14 text-base" disabled={pending} onClick={payCash}>
-          <BanknoteIcon /> {pending ? t("door.sale.booking") : t("door.sale.cashReceived")}
-        </Button>
-        <Button variant="ghost" disabled={pending} onClick={() => (retryId ? start(async () => (await doorCancel(retryId), setRetryId(null), setPhase({ kind: "cart" }))) : setPhase({ kind: "cart" }))}>
-          {t("common.cancel")}
-        </Button>
-      </div>
+      <CashStep
+        total={total}
+        money={money}
+        pending={pending}
+        error={error}
+        onPaid={payCash}
+        onCancel={() => (retryId ? start(async () => (await doorCancel(retryId), setRetryId(null), setPhase({ kind: "cart" }))) : setPhase({ kind: "cart" }))}
+      />
     )
-  }
 
   return (
     <div className="grid gap-4">

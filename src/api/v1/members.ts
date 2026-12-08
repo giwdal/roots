@@ -469,7 +469,7 @@ export const endpoints: Endpoint[] = [
     permission: "members.manage",
     tag: "Members",
     summary: "Cancel a membership",
-    description: "Ends it on `ends_on`, or (without) on the earliest date the type's notice period allows. Never before the start. Emits `membership.ended`.",
+    description: "Ends it on `ends_on`, or (without) on the earliest date the type's notice period allows. An end before the start is rejected (`end_before_start`). Emits `membership.ended`.",
     body: z.object({ ends_on: day.optional() }).strict(),
     response: Membership,
     async handler({ db, orgId, params, body }) {

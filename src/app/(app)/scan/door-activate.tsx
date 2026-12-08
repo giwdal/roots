@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import type { DoorMethod } from "@/tickets/door-fields"
 import { admitMember, doorActivate, doorActivationFailed, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
+import { CashStep } from "./cash-step"
 import { doorChanged } from "./door-stats"
 
 type Option = { id: string; name: string; total: number }
-type Phase = { kind: "choose" } | { kind: "waiting"; orderId: string; qr?: string } | { kind: "done"; name: string } | { kind: "failed"; orderId?: string; error: string }
+type Phase = { kind: "choose" } | { kind: "cash"; orderId?: string } | { kind: "waiting"; orderId: string; qr?: string } | { kind: "done"; name: string } | { kind: "failed"; orderId?: string; error: string }
 
 const ICONS = { cash: BanknoteIcon, qr: QrCodeIcon, terminal: CreditCardIcon }
 
@@ -23,8 +24,9 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   const providerName = provider === "sumup" ? "SumUp" : provider === "stripe" ? "Stripe" : ""
   const methodLabel = (m: DoorMethod) => (m !== "cash" && providerName ? t.dynamic(`door.sale.via.${m}`, { provider: providerName }) : t.dynamic(`door.sale.method.${m}`))
   const money = (cents: number) => (cents ? t.money(cents) : t("door.activate.free"))
-  const [typeId, setTypeId] = useState(options[0]?.id ?? "")
-  const type = options.find((o) => o.id === typeId) ?? options[0]
+  // Several types: none picked, so nobody books the alphabetically first one by mistake.
+  const [typeId, setTypeId] = useState(options.length === 1 ? options[0].id : "")
+  const type = options.find((o) => o.id === typeId)
   const [phase, setPhase] = useState<Phase>({ kind: "choose" })
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
@@ -50,9 +52,11 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   }
   const pay = (method: DoorMethod) => {
     setError("")
-    start(async () => handle(await doorActivate(eventId, contactId, type.id, method)))
+    if (type) start(async () => handle(await doorActivate(eventId, contactId, type.id, method)))
   }
-  const retry = (orderId: string, method: DoorMethod) => start(async () => handle(await doorPay(orderId, method)))
+  // Cash (with money due) first asks what was given; only "Bar erhalten" books.
+  const choose = (method: DoorMethod) => (method === "cash" && type?.total ? (setError(""), setPhase({ kind: "cash" })) : pay(method))
+  const retry = (orderId: string, method: DoorMethod) => (method === "cash" ? setPhase({ kind: "cash", orderId }) : start(async () => handle(await doorPay(orderId, method))))
   const cancel = (orderId: string) => {
     waitingFor.current = null
     setPhase({ kind: "choose" })
@@ -78,7 +82,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
     }
   }, [phase, t]) // eslint-disable-line react-hooks/exhaustive-deps -- letIn only reads props
 
-  if (!type) return null
+  if (!options.length) return null
 
   if (phase.kind === "done")
     return (
@@ -88,7 +92,24 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       </div>
     )
 
-  if (phase.kind === "waiting")
+  if (phase.kind === "cash" && type)
+    return (
+      <CashStep
+        total={type.total}
+        money={money}
+        pending={pending}
+        error={error}
+        onPaid={() => {
+          const orderId = phase.orderId
+          if (!orderId) return pay("cash")
+          setError("")
+          start(async () => handle(await doorPay(orderId, "cash")))
+        }}
+        onCancel={() => (phase.orderId ? cancel(phase.orderId) : setPhase({ kind: "choose" }))}
+      />
+    )
+
+  if (phase.kind === "waiting" && type)
     return (
       <div className="grid justify-items-center gap-4 rounded-xl border p-6 text-center">
         <p className="text-3xl font-semibold tabular-nums">{money(type.total)}</p>
@@ -144,7 +165,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
     <div className="grid gap-4 rounded-xl border p-5">
       <div className="grid gap-1">
         <p className="text-xl font-semibold">{name}</p>
-        <p className="text-muted-foreground">{t("door.activate.action", { type: type.name, price: money(type.total) })}</p>
+        <p className="text-muted-foreground">{type ? t("door.activate.action", { type: type.name, price: money(type.total) }) : t("door.activate.pickFirst")}</p>
       </div>
       {options.length > 1 && (
         <SegmentGroup label={t("door.activate.pick")}>
@@ -156,11 +177,11 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-2 sm:grid-cols-3">
         {/* Free: one button; collect() marks a 0 € order paid with any method. */}
-        {(type.total ? methods : methods.slice(0, 1)).map((m) => {
+        {(!type || type.total ? methods : methods.slice(0, 1)).map((m) => {
           const Icon = ICONS[m]
           return (
-            <Button key={m} size="lg" className="h-12" disabled={pending} onClick={() => pay(m)}>
-              <Icon /> {type.total ? methodLabel(m) : t("door.activate.pay")}
+            <Button key={m} size="lg" className="h-12" disabled={pending || !type} onClick={() => choose(m)}>
+              <Icon /> {!type || type.total ? methodLabel(m) : t("door.activate.pay")}
             </Button>
           )
         })}

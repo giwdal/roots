@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { PDFDocument, StandardFonts } from "pdf-lib"
-import { cardLayout, cardLines, cardPdf, LABELS, LABEL_KEYS } from "./card-pdf.ts"
+import { asLabel, cardLayout, cardLines, cardPdf, labelText, LABELS, LABEL_KEYS } from "./card-pdf.ts"
+import { winAnsi } from "../tickets/pdf.ts"
 
 const MM = 72 / 25.4
 const DOT = 72 / 300
@@ -45,4 +46,16 @@ test("pdf: one page per card, exact label size", async () => {
   assert.equal(loaded.getPageCount(), 2)
   const { width, height } = loaded.getPage(0).getSize()
   assert.ok(Math.abs(width - 89 * MM) < 0.01 && Math.abs(height - 51 * MM) < 0.01)
+})
+
+test("winAnsi: one ? per emoji, umlauts stay", () => {
+  assert.equal(winAnsi("Jana 🌸"), "Jana ?")
+  assert.equal(winAnsi("Jürgen 👍🏽 Öz"), "Jürgen ?? Öz") // emoji + skin tone = two characters
+})
+
+test("asLabel / labelText", () => {
+  assert.equal(asLabel("s0722560"), "s0722560")
+  for (const bad of ["S0722560", "bogus", "", null, undefined, 1]) assert.equal(asLabel(bad), undefined)
+  assert.equal(labelText("s0929100"), "89 × 51 mm · S0929100")
+  assert.equal(labelText("s0929110"), "106 × 62 mm · S0929110")
 })

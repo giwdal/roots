@@ -3372,11 +3372,6 @@
     "cardLabelStandard": "{label} · default",
     "cardLabel": "Member card label",
     "cardLabelHint": "The roll usually in the Dymo LabelWriter. It is first in the “Print card” menu.",
-    "labels": {
-      "s0929100": "Dymo S0929100 · 89 × 51 mm",
-      "s0722560": "Dymo S0722560 · 89 × 41 mm",
-      "s0929110": "Dymo S0929110 · 106 × 62 mm"
-    },
     "feeOwn": "Fee",
     "feeOwnHint": "Leave empty = the membership type's fee and interval. For \"from X €\" types the own fee can't be lower.",
     "feeOfType": "As membership type",

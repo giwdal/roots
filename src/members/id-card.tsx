@@ -1,6 +1,6 @@
 import type { T } from "@/i18n/translate"
 import { qrSvg } from "@/tickets/server"
-import { DEFAULT_LABEL, LABEL_KEYS, LABELS, type LabelKey } from "./card-pdf"
+import { asLabel, DEFAULT_LABEL, LABEL_KEYS, labelText, type LabelKey } from "./card-pdf"
 import { CardPrintMenu } from "./print-menu"
 
 // The member card (Mitgliedskarte): credit-card size, shown in the portal (digital, after the email login) and in the
@@ -10,7 +10,7 @@ import { CardPrintMenu } from "./print-menu"
 // `large`: the member area's card view (as wide as the screen allows, centred, bigger text) to show at the door.
 export async function IdCard({ t, org, name, number, type, code, large, status, pdfHref, standard }: { t: T; org: string; name: string; number: string | null; type: string | null; code: string; large?: boolean; status?: string; pdfHref: string; standard?: string | null }) {
   const svg = await qrSvg(code)
-  const first = LABEL_KEYS.find((k) => k === standard) ?? DEFAULT_LABEL
+  const first = asLabel(standard) ?? DEFAULT_LABEL
   const labels: LabelKey[] = [first, ...LABEL_KEYS.filter((k) => k !== first)]
   return (
     <div className={`grid gap-3 ${large ? "justify-items-center" : "justify-items-start"}`}>
@@ -33,10 +33,7 @@ export async function IdCard({ t, org, name, number, type, code, large, status, 
         label={t("membership.cardPrint")}
         dymo={t("membership.cardPrintDymo")}
         normal={t("membership.cardPrintNormal")}
-        items={labels.map((k) => {
-          const label = `${LABELS[k].w} × ${LABELS[k].h} mm · ${k.toUpperCase()}`
-          return { href: `${pdfHref}?label=${k}`, label: k === first ? t("membership.cardLabelStandard", { label }) : label }
-        })}
+        items={labels.map((k) => ({ href: `${pdfHref}?label=${k}`, label: k === first ? t("membership.cardLabelStandard", { label: labelText(k) }) : labelText(k) }))}
       />
     </div>
   )

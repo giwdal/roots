@@ -10,6 +10,10 @@ export const LABELS = { s0929100: { w: 89, h: 51 }, s0722560: { w: 89, h: 41 }, 
 export type LabelKey = keyof typeof LABELS
 export const LABEL_KEYS = Object.keys(LABELS) as LabelKey[]
 export const DEFAULT_LABEL: LabelKey = "s0929100"
+/** A label key from untrusted input (form, query, DB), else undefined. */
+export const asLabel = (v: unknown) => LABEL_KEYS.find((k) => k === v)
+/** "89 × 51 mm · S0929100": the one way the App names a label (settings, print menu). */
+export const labelText = (k: LabelKey) => `${LABELS[k].w} × ${LABELS[k].h} mm · ${k.toUpperCase()}`
 
 /** `number` comes formatted ("Nr. 1042"). */
 export type PdfCard = { org: string; name: string; number: string | null; type: string | null; code: string }

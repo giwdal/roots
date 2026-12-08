@@ -4,7 +4,7 @@ import QRCode from "qrcode"
 
 export type PdfTicket = { code: string; event: string; when: string; venue: string | null; type: string; holder: string | null; org: string }
 
-export const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ€–—„“”‚‘’…•]/g, "?")
+export const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ€–—„“”‚‘’…•]/gu, "?")
 
 export async function ticketsPdf(tickets: PdfTicket[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create()

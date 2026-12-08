@@ -1,3 +1,5 @@
+import { FileTextIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import type { T } from "@/i18n/translate"
 import { qrSvg } from "@/tickets/server"
 import { PrintButton } from "./print-button"
@@ -5,8 +7,9 @@ import { PrintButton } from "./print-button"
 // The member card (Mitgliedskarte): credit-card size, shown in the portal (digital, after the email login) and in the
 // app; "Drucken" prints only the card. White paper with black text on purpose (printed cards, scanners need
 // dark-on-light). The QR holds the card code; the member number works at the door too.
+// `pdfHref`: "PDF für Dymo" opens the card as a label PDF in a new tab (src/members/card-pdf.ts).
 // `large`: the member area's card view (as wide as the screen allows, centred, bigger text) to show at the door.
-export async function IdCard({ t, org, name, number, type, code, large, status }: { t: T; org: string; name: string; number: string | null; type: string | null; code: string; large?: boolean; status?: string }) {
+export async function IdCard({ t, org, name, number, type, code, large, status, pdfHref }: { t: T; org: string; name: string; number: string | null; type: string | null; code: string; large?: boolean; status?: string; pdfHref?: string }) {
   const svg = await qrSvg(code)
   return (
     <div className={`grid gap-3 ${large ? "justify-items-center" : "justify-items-start"}`}>
@@ -25,7 +28,14 @@ export async function IdCard({ t, org, name, number, type, code, large, status }
           <span className="font-mono text-[0.65rem] tracking-wider opacity-60">{code}</span>
         </div>
       </div>
-      <PrintButton label={t("membership.cardPrint")} />
+      <div className="flex flex-wrap gap-2">
+        <PrintButton label={t("membership.cardPrint")} />
+        {pdfHref && (
+          <Button render={<a href={pdfHref} target="_blank" rel="noreferrer" />} nativeButton={false} size="sm" variant="outline">
+            <FileTextIcon /> {t("membership.cardPdf")}
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

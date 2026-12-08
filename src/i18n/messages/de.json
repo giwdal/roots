@@ -3367,6 +3367,7 @@
     "cardReset": "Neue Karte (alte wird ungültig)",
     "cardResetDone": "Neue Karte erstellt. Die alte gilt nicht mehr.",
     "cardPrint": "Karte drucken",
+    "cardPdf": "PDF für Dymo",
     "cardLabel": "Etikett für die Mitgliedskarte",
     "cardLabelHint": "Die Rolle im Dymo LabelWriter. Das PDF hat genau diese Größe.",
     "labels": {

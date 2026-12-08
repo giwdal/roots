@@ -14,6 +14,8 @@ import type { CustomValues } from "@/lib/custom-fields"
 import { billable, collectible, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
 import { IMPORT_FIELDS, readMember, type MemberRow } from "./fields"
 import { pain008 } from "./sepa"
+import { cardPdf, DEFAULT_LABEL, LABEL_KEYS, type LabelKey } from "./card-pdf"
+import { orgT } from "@/i18n/server"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
 type Db = SupabaseClient<Database>
@@ -419,4 +421,29 @@ export async function importMembers(db: Db, orgId: string, input: { rows: Record
     }
   } else skipped += existing.length
   return { inserted, updated, skipped, errors: errors.sort((a, b) => a.line - b.line) }
+}
+
+/** The member card as a Dymo label PDF (`cardPdf`), in the org's label format unless `label` is given. null: no such
+ * live membership in this org, or its contact has no member code. The caller checks who may see it. */
+export async function memberCardPdf(db: Db, orgId: string, membershipId: string, label?: LabelKey) {
+  const [{ data: m }, { data: org }, { data: settings }, t] = await Promise.all([
+    db
+      .from("memberships")
+      .select("member_no, ends_on, contact_id, contacts(first_name, last_name, company, email, member_code), membership_types(name)")
+      .eq("org_id", orgId)
+      .eq("id", membershipId)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    db.from("orgs").select("name").eq("id", orgId).maybeSingle(),
+    db.from("member_settings").select("card_label").eq("org_id", orgId).maybeSingle(),
+    orgT(orgId),
+  ])
+  const code = m?.contacts?.member_code
+  if (!m || !org || !code) return null
+  const format = label ?? LABEL_KEYS.find((k) => k === settings?.card_label) ?? DEFAULT_LABEL
+  const bytes = await cardPdf(
+    [{ org: org.name, name: contactName(m.contacts!), number: m.member_no ? t("membership.numberShort", { number: m.member_no }) : null, type: m.membership_types?.name ?? null, code }],
+    format,
+  )
+  return { filename: `mitgliedskarte-${(m.member_no ?? code).replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`, bytes, endsOn: m.ends_on, contactId: m.contact_id }
 }

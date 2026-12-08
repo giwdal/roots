@@ -13,7 +13,7 @@ import { DEFAULT_LABEL, LABEL_KEYS } from "@/members/card-pdf"
 import { compact, CREDITOR_ID, type Fail } from "@/members/server"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { ImportResult, trashRow } from "./contacts"
-import { berlinToday, Custom, day, ts, type Db } from "./shared"
+import { berlinToday, Custom, day, Pdf, ts, type Db } from "./shared"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
 const en = createT("en", messages.en) // API messages
@@ -397,6 +397,21 @@ export const endpoints: Endpoint[] = [
     summary: "Get a membership",
     response: Membership,
     handler: ({ db, orgId, params }) => getMembership(db, orgId, params.id),
+  }),
+  endpoint({
+    method: "GET",
+    path: "/members/{id}/card",
+    permission: "members.view",
+    tag: "Members",
+    summary: "Member card as PDF (Dymo label)",
+    description: "One page in the size of the label (member settings card_label, or ?label=). QR code with the member code, name, number, type. Pure black for thermal printers. 404 when the contact has no member code.",
+    query: z.object({ label: z.enum(LABEL_KEYS).optional() }),
+    response: Pdf,
+    async handler({ db, orgId, params, query }) {
+      const card = await members.memberCardPdf(db, orgId, params.id, query.label)
+      if (!card) throw notFound()
+      return { filename: card.filename, content_type: "application/pdf" as const, data: Buffer.from(card.bytes).toString("base64") }
+    },
   }),
   endpoint({
     method: "POST",

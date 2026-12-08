@@ -3367,6 +3367,7 @@
     "cardReset": "New card (old one stops working)",
     "cardResetDone": "New card created. The old one no longer works.",
     "cardPrint": "Print card",
+    "cardPdf": "PDF for Dymo",
     "cardLabel": "Member card label",
     "cardLabelHint": "The roll in the Dymo LabelWriter. The PDF has exactly this size.",
     "labels": {

@@ -1,10 +1,10 @@
 // Tickets as PDF: one A6 page per ticket with QR code. Standard fonts (WinAnsi): other characters become "?".
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib"
 import QRCode from "qrcode"
 
 export type PdfTicket = { code: string; event: string; when: string; venue: string | null; type: string; holder: string | null; org: string }
 
-const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ€–—„“”‚‘’…•]/g, "?")
+export const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ€–—„“”‚‘’…•]/g, "?")
 
 export async function ticketsPdf(tickets: PdfTicket[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
@@ -33,18 +33,19 @@ export async function ticketsPdf(tickets: PdfTicket[]): Promise<Uint8Array> {
     page.drawText(k.code, { x: (298 - mono.widthOfTextAtSize(k.code, 16)) / 2, y: 36, size: 16, font: mono })
   }
   return doc.save()
+}
 
-  function wrap(text: string, f: typeof font, size: number, max: number) {
-    const out: string[] = []
-    let cur = ""
-    for (const word of text.split(" ")) {
-      const next = cur ? `${cur} ${word}` : word
-      if (f.widthOfTextAtSize(next, size) > max && cur) {
-        out.push(cur)
-        cur = word
-      } else cur = next
-    }
-    if (cur) out.push(cur)
-    return out.slice(0, 3)
+/** Splits text into lines no wider than `max` (a single long word stays on its own line), at most `lines` lines. */
+export function wrap(text: string, f: PDFFont, size: number, max: number, lines = 3) {
+  const out: string[] = []
+  let cur = ""
+  for (const word of text.split(" ")) {
+    const next = cur ? `${cur} ${word}` : word
+    if (f.widthOfTextAtSize(next, size) > max && cur) {
+      out.push(cur)
+      cur = word
+    } else cur = next
   }
+  if (cur) out.push(cur)
+  return out.slice(0, lines)
 }

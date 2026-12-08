@@ -111,6 +111,23 @@ export async function savePaymentCosts(provider: string, formData: FormData) {
   back(PATH, error ? { error: dbError(t, error) } : { ok: t("integrations.costs.saved") })
 }
 
+/** The org's own SumUp affiliate key for reader checkouts (both empty = roots' key from the env). */
+export async function saveAffiliate(formData: FormData) {
+  const ctx = await getContext()
+  const t = await getT()
+  if (!ctx.can("org.integrations.manage")) back(PATH, { error: t("errors.not_allowed") })
+  const appId = String(formData.get("app_id") ?? "").trim()
+  const key = String(formData.get("key") ?? "").trim()
+  if (!!appId !== !!key || (appId && !/^[A-Za-z0-9._-]{1,200}$/.test(appId)) || (key && !/^[A-Za-z0-9-]{8,100}$/.test(key)))
+    back(PATH, { error: t("integrations.sumup.affiliate.invalid") })
+  const db = createAdminClient() // config only (no secret); permission checked above
+  const { data: row } = await db.from("org_integrations").select("config").eq("org_id", ctx.org.id).eq("provider", "sumup").maybeSingle()
+  if (!row) back(PATH, { error: t("errors.not_allowed") })
+  const config = { ...(row.config as Record<string, unknown>), affiliate_app_id: appId || null, affiliate_key: key || null }
+  const { error } = await db.from("org_integrations").update({ config: config as never }).eq("org_id", ctx.org.id).eq("provider", "sumup")
+  back(PATH, error ? { error: dbError(t, error) } : { ok: t("integrations.sumup.affiliate.saved") })
+}
+
 // SumUp card readers (Solo): pair with the code shown on the reader (Connections → API → Connect), or remove.
 export async function pairReader(formData: FormData) {
   const ctx = await getContext()

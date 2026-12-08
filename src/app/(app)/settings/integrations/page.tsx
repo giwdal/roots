@@ -12,7 +12,7 @@ import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param } from "@/lib/url"
 import { getIntegration, integrations } from "@/integrations/registry"
-import { checkStripe, connectIntegration, disconnectIntegration, pairReader, removeReader, savePaymentCosts } from "./actions"
+import { checkStripe, connectIntegration, disconnectIntegration, pairReader, removeReader, saveAffiliate, savePaymentCosts } from "./actions"
 import { sumupProvider } from "@/payments/providers/sumup"
 import { DEFAULT_COSTS } from "@/payments/fees"
 import { sender } from "@/integrations/brevo"
@@ -122,7 +122,7 @@ export default async function IntegrationsSettings({ searchParams }: PageProps<"
                     </form>
                   </details>
                 )}
-                {i.key === "sumup" && row?.status === "connected" && <SumUpReaders orgId={ctx.org.id} />}
+                {i.key === "sumup" && row?.status === "connected" && <SumUpReaders orgId={ctx.org.id} config={row.config as Record<string, unknown>} />}
                 {i.key === "telegram" && row && (
                   <p className="text-xs text-muted-foreground">
                     {t("integrations.telegram.bot", {
@@ -271,7 +271,7 @@ function fieldValue(config: Record<string, unknown> | undefined, key: string) {
 export const instant = false
 
 // Card terminals (SumUp Solo via the Cloud API): pair with the code the reader shows, remove. Used by the door.
-async function SumUpReaders({ orgId }: { orgId: string }) {
+async function SumUpReaders({ orgId, config }: { orgId: string; config: Record<string, unknown> }) {
   const t = await getT()
   const readers = await sumupProvider.terminal!.readers(orgId).catch(() => null)
   return (
@@ -313,6 +313,22 @@ async function SumUpReaders({ orgId }: { orgId: string }) {
           </SubmitButton>
         </form>
         <p className="text-xs text-muted-foreground">{t("integrations.sumup.readers.hint")}</p>
+        <form action={saveAffiliate} className="grid gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid gap-1">
+              <Label htmlFor="aff-app">{t("integrations.sumup.affiliate.appId")}</Label>
+              <Input id="aff-app" name="app_id" maxLength={200} autoComplete="off" spellCheck={false} defaultValue={String(config.affiliate_app_id ?? "")} placeholder="app.roots" className="w-40" />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="aff-key">{t("integrations.sumup.affiliate.key")}</Label>
+              <Input id="aff-key" name="key" maxLength={100} autoComplete="off" spellCheck={false} defaultValue={String(config.affiliate_key ?? "")} className="w-80 max-w-full font-mono" />
+            </div>
+            <SubmitButton size="sm" variant="outline">
+              {t("common.save")}
+            </SubmitButton>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("integrations.sumup.affiliate.hint")}</p>
+        </form>
       </div>
     </details>
   )

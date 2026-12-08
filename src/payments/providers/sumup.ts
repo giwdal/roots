@@ -9,14 +9,15 @@ async function config(orgId: string) {
     .eq("org_id", orgId)
     .eq("provider", "sumup")
     .maybeSingle()
-  return data?.status === "connected" ? ((data.config ?? {}) as { merchant_code?: string; can_take_payments?: boolean }) : null
+  return data?.status === "connected" ? ((data.config ?? {}) as { merchant_code?: string; can_take_payments?: boolean; affiliate_app_id?: string; affiliate_key?: string }) : null
 }
 
-// roots' affiliate key (SumUp Dashboard → For developers → Affiliate Keys): the Cloud API wants it on every reader checkout.
-const affiliate = () =>
-  process.env.SUMUP_AFFILIATE_KEY && process.env.SUMUP_APP_ID
-    ? { affiliate: { app_id: process.env.SUMUP_APP_ID, key: process.env.SUMUP_AFFILIATE_KEY } }
-    : {}
+// Affiliate key (SumUp Dashboard → For developers → Affiliate Keys): the Cloud API wants it on every reader checkout.
+// The org's own key (Kartenterminals on the SumUp card, e.g. a sandbox account) wins over roots' key from the env.
+function affiliate(c: { affiliate_app_id?: string; affiliate_key?: string }) {
+  const [app_id, key] = c.affiliate_key ? [c.affiliate_app_id, c.affiliate_key] : [process.env.SUMUP_APP_ID, process.env.SUMUP_AFFILIATE_KEY]
+  return app_id && key ? { affiliate: { app_id, key } } : {}
+}
 
 // SumUp Hosted Checkout on the org's own SumUp account.
 // ponytail: SumUp has no platform fee mechanism; roots' fee isn't collected on SumUp payments (bill it separately).
@@ -88,7 +89,7 @@ export const sumupProvider: PaymentProvider = {
           total_amount: { currency: o.currency.toUpperCase(), minor_unit: 2, value: o.amount },
           description: o.description.slice(0, 250),
           return_url: sumupWebhookUrl(o.orgId),
-          ...affiliate(),
+          ...affiliate(c),
         },
       })
       return { providerRef: `reader:${r.data.client_transaction_id}` }

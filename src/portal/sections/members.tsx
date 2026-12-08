@@ -8,6 +8,7 @@ import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { earliestEnd, type Interval } from "@/members/dues"
 import { IdCard } from "@/members/id-card"
+import { sitePath } from "@/lib/url"
 import type { SectionProps } from "../sections"
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
@@ -53,7 +54,7 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
   if (tab === "card")
     return card?.member_code && !ended ? (
       <section className="grid justify-items-center gap-4 pt-2 text-center" aria-label={t("membership.card")}>
-        <IdCard t={t} org={orgName} name={name} number={m.member_no} type={m.types?.name ?? null} code={card.member_code} large status={m.ends_on ? t("membership.state.ending", { date: t.date(m.ends_on) }) : t("membership.state.active")} />
+        <IdCard t={t} org={orgName} name={name} number={m.member_no} type={m.types?.name ?? null} code={card.member_code} pdfHref={sitePath(site, "/portal/card.pdf")} large status={m.ends_on ? t("membership.state.ending", { date: t.date(m.ends_on) }) : t("membership.state.active")} />
       </section>
     ) : (
       <p className="py-8 text-center text-muted-foreground">{ended ? t("membership.state.ended") : t("portal.noCard")}</p>

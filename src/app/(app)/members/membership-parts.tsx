@@ -14,8 +14,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { formatMoney } from "@/lib/inputs"
 import { type CustomValues, type FieldDef } from "@/lib/custom-fields"
 
-export type Type = Pick<Tables<"membership_types">, "id" | "name" | "fee_cents" | "fee_is_minimum" | "interval" | "notice_months" | "active">
-export const TYPE_COLS = "id, name, fee_cents, fee_is_minimum, interval, notice_months, active"
+export type Type = Pick<Tables<"membership_types">, "id" | "name" | "fee_cents" | "fee_is_minimum" | "interval" | "notice_months" | "active" | "entry_fee_cents">
+export const TYPE_COLS = "id, name, fee_cents, fee_is_minimum, interval, notice_months, active, entry_fee_cents"
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 
 export function Field({ id, label, ...props }: { id: string; label: string } & React.ComponentProps<typeof Input>) {
@@ -94,7 +94,7 @@ export function MembershipFields({ t, types, m, defs, optional }: { t: T; types:
             defaultValue={m?.type_id ?? types.find((x) => x.active)?.id ?? ""}
             options={types
               .filter((x) => x.active || x.id === m?.type_id)
-              .map((x) => ({ value: x.id, label: `${x.name} · ${x.fee_is_minimum ? t("membership.feeFrom", { fee: t.money(x.fee_cents) }) : t.money(x.fee_cents)} / ${t(`membership.intervals.${x.interval as Interval}`)}` }))}
+              .map((x) => ({ value: x.id, label: `${x.name} · ${x.fee_is_minimum ? t("membership.feeFrom", { fee: t.money(x.fee_cents) }) : t.money(x.fee_cents)} / ${t(`membership.intervals.${x.interval as Interval}`)}${!m && x.entry_fee_cents > 0 ? ` · ${t("membership.entryFeeShort", { fee: t.money(x.entry_fee_cents) })}` : ""}` }))}
           />
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-4">

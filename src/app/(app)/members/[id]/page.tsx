@@ -41,7 +41,7 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/B
 // button (mark the oldest open due paid, or collect it by direct debit). Then the dues with their row actions and the
 // membership's facts; editing, pausing and cancelling happen in sheets (?edit=details, ?new=pause, ?new=cancel).
 async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T; ctx: Ctx; m: Tables<"memberships"> & { contacts: Contact | null }; types: Type[]; defs: FieldDef[]; sp: SearchParams; canManage: boolean }) {
-  const [{ data: dues }, { data: others }] = await Promise.all([
+  const [{ data: dues }, { data: others }, { data: cardSettings }] = await Promise.all([
     ctx.supabase
       .from("member_dues")
       .select("id, kind, period_start, description, amount_cents, due_on, status, paid_on, run_id, failed_at, reminders, reminded_at")
@@ -50,6 +50,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
       .order("due_on", { ascending: false })
       .limit(100),
     ctx.supabase.from("memberships").select("id, starts_on, ends_on, paused_from, paused_until, member_no, membership_types(name)").eq("org_id", ctx.org.id).eq("contact_id", m.contact_id).neq("id", m.id).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10),
+    ctx.supabase.from("member_settings").select("card_label").eq("org_id", ctx.org.id).maybeSingle(),
   ])
   const now = today()
   const type = types.find((x) => x.id === m.type_id)
@@ -284,7 +285,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
             )}
             {m.contacts?.member_code && !m.deleted_at && (
               <Section id="card" title={<TitleTip tip={t("membership.cardHint")}>{t("membership.card")}</TitleTip>}>
-                <IdCard t={t} org={ctx.org.name} name={name} number={m.member_no} type={type?.name ?? null} code={m.contacts.member_code} pdfHref={`/members/${m.id}/card.pdf`} />
+                <IdCard t={t} org={ctx.org.name} name={name} number={m.member_no} type={type?.name ?? null} code={m.contacts.member_code} pdfHref={`/members/${m.id}/card.pdf`} standard={cardSettings?.card_label} />
               </Section>
             )}
             {!!others?.length && (

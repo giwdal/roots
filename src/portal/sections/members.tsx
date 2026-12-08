@@ -26,7 +26,7 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
       .order("starts_on", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    db.from("member_settings").select("creditor_name, creditor_id").eq("org_id", orgId).maybeSingle(),
+    db.from("member_settings").select("creditor_name, creditor_id, card_label").eq("org_id", orgId).maybeSingle(),
     db.from("contacts").select("member_code").eq("id", contact.id).eq("org_id", orgId).maybeSingle(),
   ])
   if (!m) return null
@@ -54,7 +54,7 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
   if (tab === "card")
     return card?.member_code && !ended ? (
       <section className="grid justify-items-center gap-4 pt-2 text-center" aria-label={t("membership.card")}>
-        <IdCard t={t} org={orgName} name={name} number={m.member_no} type={m.types?.name ?? null} code={card.member_code} pdfHref={sitePath(site, "/portal/card.pdf")} large status={m.ends_on ? t("membership.state.ending", { date: t.date(m.ends_on) }) : t("membership.state.active")} />
+        <IdCard t={t} org={orgName} name={name} number={m.member_no} type={m.types?.name ?? null} code={card.member_code} pdfHref={sitePath(site, "/portal/card.pdf")} standard={creditor?.card_label} large status={m.ends_on ? t("membership.state.ending", { date: t.date(m.ends_on) }) : t("membership.state.active")} />
       </section>
     ) : (
       <p className="py-8 text-center text-muted-foreground">{ended ? t("membership.state.ended") : t("portal.noCard")}</p>

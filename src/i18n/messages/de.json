@@ -3367,9 +3367,11 @@
     "cardReset": "Neue Karte (alte wird ungültig)",
     "cardResetDone": "Neue Karte erstellt. Die alte gilt nicht mehr.",
     "cardPrint": "Karte drucken",
-    "cardPdf": "PDF für Dymo",
+    "cardPrintDymo": "Dymo-Etikett",
+    "cardPrintNormal": "Normaler Drucker",
+    "cardLabelStandard": "{label} · Standard",
     "cardLabel": "Etikett für die Mitgliedskarte",
-    "cardLabelHint": "Die Rolle im Dymo LabelWriter. Das PDF hat genau diese Größe.",
+    "cardLabelHint": "Die Rolle, die meistens im Dymo LabelWriter liegt. Sie steht im Menü „Karte drucken“ ganz oben.",
     "labels": {
       "s0929100": "Dymo S0929100 · 89 × 51 mm",
       "s0722560": "Dymo S0722560 · 89 × 41 mm",

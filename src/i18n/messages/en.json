@@ -3367,9 +3367,11 @@
     "cardReset": "New card (old one stops working)",
     "cardResetDone": "New card created. The old one no longer works.",
     "cardPrint": "Print card",
-    "cardPdf": "PDF for Dymo",
+    "cardPrintDymo": "Dymo label",
+    "cardPrintNormal": "Regular printer",
+    "cardLabelStandard": "{label} · default",
     "cardLabel": "Member card label",
-    "cardLabelHint": "The roll in the Dymo LabelWriter. The PDF has exactly this size.",
+    "cardLabelHint": "The roll usually in the Dymo LabelWriter. It is first in the “Print card” menu.",
     "labels": {
       "s0929100": "Dymo S0929100 · 89 × 51 mm",
       "s0722560": "Dymo S0722560 · 89 × 41 mm",

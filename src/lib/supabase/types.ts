@@ -1247,14 +1247,14 @@ isOneToOne: false
                   ]
                 },"member_settings": {
                   Row: {
-                    "bic": string | null,"created_at": string,"created_by": string | null,"creditor_id": string | null,"creditor_name": string | null,"due_day": number,"iban": string | null,"id": string,"number_format": string,"number_start": number,"org_id": string,"updated_at": string,"updated_by": string | null
+                    "bic": string | null,"card_label": string,"created_at": string,"created_by": string | null,"creditor_id": string | null,"creditor_name": string | null,"due_day": number,"iban": string | null,"id": string,"number_format": string,"number_start": number,"org_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bic"?: string | null,"created_at"?: string,"created_by"?: string | null,"creditor_id"?: string | null,"creditor_name"?: string | null,"due_day"?: number,"iban"?: string | null,"id"?: string,"number_format"?: string,"number_start"?: number,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "bic"?: string | null,"card_label"?: string,"created_at"?: string,"created_by"?: string | null,"creditor_id"?: string | null,"creditor_name"?: string | null,"due_day"?: number,"iban"?: string | null,"id"?: string,"number_format"?: string,"number_start"?: number,"org_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "bic"?: string | null,"created_at"?: string,"created_by"?: string | null,"creditor_id"?: string | null,"creditor_name"?: string | null,"due_day"?: number,"iban"?: string | null,"id"?: string,"number_format"?: string,"number_start"?: number,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "bic"?: string | null,"card_label"?: string,"created_at"?: string,"created_by"?: string | null,"creditor_id"?: string | null,"creditor_name"?: string | null,"due_day"?: number,"iban"?: string | null,"id"?: string,"number_format"?: string,"number_start"?: number,"org_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

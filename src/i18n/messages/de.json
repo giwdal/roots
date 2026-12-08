@@ -3367,6 +3367,13 @@
     "cardReset": "Neue Karte (alte wird ungültig)",
     "cardResetDone": "Neue Karte erstellt. Die alte gilt nicht mehr.",
     "cardPrint": "Karte drucken",
+    "cardLabel": "Etikett für die Mitgliedskarte",
+    "cardLabelHint": "Die Rolle im Dymo LabelWriter. Das PDF hat genau diese Größe.",
+    "labels": {
+      "s0929100": "Dymo S0929100 · 89 × 51 mm",
+      "s0722560": "Dymo S0722560 · 89 × 41 mm",
+      "s0929110": "Dymo S0929110 · 106 × 62 mm"
+    },
     "feeOwn": "Beitrag",
     "feeOwnHint": "Leer lassen = Beitrag und Intervall der Mitgliedsart. Bei „ab X €“-Arten darf der eigene Beitrag nicht darunter liegen.",
     "feeOfType": "Wie Mitgliedsart",

@@ -21,6 +21,7 @@ import { formatMoney } from "@/lib/inputs"
 import type { Tables } from "@/lib/supabase/types"
 import { param, siteUrl, withParams } from "@/lib/url"
 import { INTERVALS, PRORATE_BY, type Interval } from "@/members/dues"
+import { DEFAULT_LABEL, LABEL_KEYS } from "@/members/card-pdf"
 import { deleteType, saveSettings, saveType } from "../actions"
 import { Field } from "../membership-parts"
 
@@ -107,6 +108,9 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
         </FormCard>
         <FormCard id="numbers" title={t("membership.numberRange")} description={t("membership.numberRangeHint")}>
           <NumberRangeFields t={t} kind="member" range={range} label={t("membership.numberFormat")} />
+        </FormCard>
+        <FormCard id="card" title={t("membership.cardLabel")} description={t("membership.cardLabelHint")}>
+          <Choice name="card_label" dropdown options={LABEL_KEYS.map((k) => ({ value: k, label: t.dynamic(`membership.labels.${k}`) }))} defaultValue={settings?.card_label ?? DEFAULT_LABEL} label={t("membership.cardLabel")} />
         </FormCard>
         <SaveBar />
       </form>

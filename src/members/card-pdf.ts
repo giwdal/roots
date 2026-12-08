@@ -25,13 +25,13 @@ export function cardLayout(label: LabelKey, modules: number) {
   const pageW = w * MM
   const pageH = h * MM
   const dots = Math.floor((pageH - 2 * MARGIN) / (modules + 2 * QUIET) / DOT)
-  const module = dots * DOT
-  const box = (modules + 2 * QUIET) * module
+  const mod = dots * DOT
+  const box = (modules + 2 * QUIET) * mod
   // QR corner on the 300 dpi grid, so module edges fall on printer dot edges.
-  const qrX = Math.ceil((MARGIN + QUIET * module) / DOT) * DOT
-  const qrY = Math.round(((pageH - box) / 2 + QUIET * module) / DOT) * DOT
-  const textX = qrX + (modules + QUIET) * module
-  return { pageW, pageH, dots, module, qrX, qrY, textX, textW: pageW - textX - MARGIN }
+  const qrX = Math.ceil((MARGIN + QUIET * mod) / DOT) * DOT
+  const qrY = Math.round(((pageH - box) / 2 + QUIET * mod) / DOT) * DOT
+  const textX = qrX + (modules + QUIET) * mod
+  return { pageW, pageH, dots, module: mod, qrX, qrY, textX, textW: pageW - textX - MARGIN }
 }
 
 export type CardLine = { text: string; size: number; font: "regular" | "bold" | "mono"; x: number; y: number }

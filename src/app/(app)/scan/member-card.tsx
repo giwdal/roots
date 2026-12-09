@@ -1,5 +1,6 @@
 import { CheckIcon, UserIcon, UsersIcon, XIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { DetailList } from "@/components/detail-list"
 import type { T } from "@/i18n/translate"
 import { visitLimitReached, type MemberAtDoor } from "@/members/door"
 import { DoorPanel, PanelPerson, type Tone } from "./door-panel"
@@ -28,32 +29,37 @@ export function MemberCard({ t, m, actions, close, children }: { t: T; m: Member
                 ? ["bad", <XIcon key="i" />, t("door.screen.denied"), t.dynamic(`door.member.state.${m.state === "none" ? "ended" : m.state}`)]
                 : null
   // A running membership: the person is the headline (name, then type · number), no extra "Mitglied" title.
-  const meta = [m.type, m.member_no].filter(Boolean).join(" · ") || undefined
+  const meta = [m.membership_id && t("door.member.member"), m.type, m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ") || undefined
   const named = !status
   const [tn, icn, ttl, sub] = status ?? []
-  const lastVisit = m.last_visit ? t("door.member.lastVisit", { date: t.date(m.last_visit, { dateStyle: "medium" }) }) : undefined
+  // What needs attention (badges), then the facts as label · value rows.
+  const warnings = [
+    m.state && m.state !== "none" && m.state !== "active" && <Badge key="state" variant="destructive">{t.dynamic(`door.member.state.${m.state}`)}</Badge>,
+    m.state === "active" && m.ends_on && <Badge key="ends" variant="outline">{t("membership.state.ending", { date: t.date(m.ends_on) })}</Badge>,
+    m.paused && <Badge key="paused" variant="destructive">{m.paused_until ? t("membership.state.pausedUntil", { date: t.date(m.paused_until) }) : t("membership.state.paused")}</Badge>,
+    !!m.overdue_count && <Badge key="dues" variant="destructive">{t("door.member.overdue", { count: m.overdue_count, amount: t.money(m.overdue_cents ?? 0) })}</Badge>,
+    m.full && m.result === "member" && <Badge key="full" variant="destructive">{t("door.member.full")}</Badge>,
+    m.membership_id && m.result !== "limit" && visitLimitReached(m) && <Badge key="limit" variant="destructive">{t("door.member.limit")}</Badge>,
+  ].filter(Boolean)
+  const facts: [string, string][] = [
+    ...(m.checked_in_at ? [[t("door.member.factIn"), time(m.checked_in_at)] as [string, string]] : []),
+    ...(m.membership_id
+      ? [[t("door.member.factVisits"), [m.visit_limit ? t("door.member.visitOf", { count: m.visits ?? 0, limit: m.visit_limit }) : t("door.member.visits", { count: m.visits ?? 0 }), m.event_counts === false && t("door.member.notCounting")].filter(Boolean).join(" · ")] as [string, string]]
+      : []),
+    ...(m.last_visit && m.result === "member" ? [[t("door.member.factLast"), t.date(m.last_visit, { dateStyle: "medium" })] as [string, string]] : []),
+  ]
   return (
     <DoorPanel
       tone={named ? (memberClear(m) ? "idle" : "warn") : tn!}
       icon={named ? <UserIcon /> : icn}
       title={named ? (m.name ?? "–") : ttl!}
-      subtitle={named ? [meta, memberClear(m) ? lastVisit : t("door.screen.decide")].filter(Boolean).join(" · ") : sub}
+      subtitle={named ? [meta, !memberClear(m) && t("door.screen.decide")].filter(Boolean).join(" · ") : sub}
       close={close}
       actions={actions}
     >
-      <PanelPerson name={named ? undefined : (m.name ?? "–")} meta={named ? undefined : meta}>
-        {m.state && m.state !== "none" && m.state !== "active" && <Badge variant="destructive">{t.dynamic(`door.member.state.${m.state}`)}</Badge>}
-        {m.state === "active" && m.ends_on && <Badge variant="outline">{t("membership.state.ending", { date: t.date(m.ends_on) })}</Badge>}
-        {m.paused && <Badge variant="destructive">{m.paused_until ? t("membership.state.pausedUntil", { date: t.date(m.paused_until) }) : t("membership.state.paused")}</Badge>}
-        {!!m.overdue_count && <Badge variant="destructive">{t("door.member.overdue", { count: m.overdue_count, amount: t.money(m.overdue_cents ?? 0) })}</Badge>}
-        {m.full && m.result === "member" && <Badge variant="destructive">{t("door.member.full")}</Badge>}
-        {m.membership_id && (
-          <Badge variant={visitLimitReached(m) ? "destructive" : "secondary"}>
-            {m.visit_limit ? t("door.member.visitsOf", { count: m.visits ?? 0, limit: m.visit_limit }) : t("door.member.visits", { count: m.visits ?? 0 })}
-          </Badge>
-        )}
-        {m.membership_id && m.event_counts === false && <Badge variant="outline">{t("door.member.notCounting")}</Badge>}
-      </PanelPerson>
+      {!named && <PanelPerson name={m.name ?? "–"} meta={meta} />}
+      {warnings.length > 0 && <div className="flex flex-wrap gap-1.5">{warnings}</div>}
+      {facts.length > 0 && <DetailList className="rounded-xl border p-4" items={facts.map(([label, value]) => ({ label, value }))} />}
       {children}
     </DoorPanel>
   )

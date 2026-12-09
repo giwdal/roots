@@ -2766,7 +2766,11 @@
         "one": "1 weiteren anzeigen",
         "other": "{count} weitere anzeigen"
       },
-      "next": "OK"
+      "next": "OK",
+      "factIn": "Eingecheckt",
+      "factVisits": "Besuche",
+      "factLast": "Zuletzt da",
+      "visitOf": "{count} von {limit}"
     },
     "sale": {
       "cashEntry": "Abendkasse: {event}",
@@ -2904,7 +2908,8 @@
       "soldOut": "ausverkauft",
       "freeAmountHint": "Spende, Getränk …",
       "saleUnavailable": "Für dieses Event ist kein Verkauf möglich (abgesagt oder gelöscht).",
-      "printCard": "Karte drucken"
+      "printCard": "Karte drucken",
+      "details": "Details · Kontakt & Verlauf"
     }
   },
   "shifts": {

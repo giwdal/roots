@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorActivationTypes, doorHistory } from "@/members/door-activate"
@@ -475,7 +475,13 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
           <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
         ))}
       {history && (
-        <div className="grid gap-2 text-sm">
+        // Contact + history: open for people without a membership (the box office decides), folded for members.
+        <details open={!running} className="group grid gap-2 rounded-xl bg-background/60 p-4 text-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+            {t("door.screen.details")}
+            <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-2 grid gap-2">
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             {history.email && <a className="link" href={`mailto:${history.email}`}>{history.email}</a>}
             {history.phone && <a className="link" href={`tel:${history.phone}`}>{history.phone}</a>}
@@ -502,7 +508,8 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
               ))}
             </ul>
           )}
-        </div>
+          </div>
+        </details>
       )}
     </MemberCard>
   )

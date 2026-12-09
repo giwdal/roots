@@ -2766,7 +2766,11 @@
         "one": "Show 1 more",
         "other": "Show {count} more"
       },
-      "next": "OK"
+      "next": "OK",
+      "factIn": "Checked in",
+      "factVisits": "Visits",
+      "factLast": "Last visit",
+      "visitOf": "{count} of {limit}"
     },
     "sale": {
       "cashEntry": "Door sales: {event}",
@@ -2904,7 +2908,8 @@
       "soldOut": "sold out",
       "freeAmountHint": "Donation, drink …",
       "saleUnavailable": "No sales for this event (cancelled or deleted).",
-      "printCard": "Print card"
+      "printCard": "Print card",
+      "details": "Details · contact & history"
     }
   },
   "shifts": {

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation"
 import { formGate, nextUrl } from "@/forms/links"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getPortalContact } from "@/portal/session"
+import { reconcileOrder } from "@/payments/server"
 import { getT } from "@/i18n/server"
 import { param } from "@/lib/url"
 import { cachedForm } from "@/lib/public-cache"
@@ -36,6 +37,8 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
   // the page has something to say (mail failed, pay in cash, payment cancelled).
   const moveOn = param(sp, "confirmed") === "1" || (param(sp, "done") === "1" && !param(sp, "unpaid") && !param(sp, "cash"))
   if (moveOn) {
+    const paid = param(sp, "o")
+    if (paid && /^[0-9a-f-]{36}$/.test(paid)) await reconcileOrder(paid).catch(() => null)
     const [{ data: f }, me] = await Promise.all([createAdminClient().from("forms").select("settings").eq("id", form.id).single(), getPortalContact(s.org.id)])
     const to = await nextUrl(s.org.id, site, f?.settings, me && { id: me.contact.id, email: me.contact.email })
     if (to) redirect(to)

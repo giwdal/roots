@@ -10,7 +10,7 @@ import { imageUrlOn } from "@/lib/images"
 import { siteUrl } from "@/lib/url"
 import { formGate, markLinkUsed } from "@/forms/links"
 import { membershipFromSubmission, upsertContact } from "@/forms/server"
-import { firstPayment, type Interval } from "@/members/dues"
+import { activationDues, firstPayment, type Interval } from "@/members/dues"
 import { periodLabel } from "@/members/server"
 import { createOrder, startCheckout } from "@/payments/server"
 import type { T } from "@/i18n/translate"
@@ -89,7 +89,34 @@ export async function submitPublicForm(
   if (gate.link) await markLinkUsed(gate.link.id, row.id)
   let payUrl: string | undefined
   let cash: number | undefined
-  if (direct) {
+  if (direct && r.data.payment === "online" && urls) {
+    // Online payment: like the door, the membership only comes into being once the money is in (activate_membership
+    // via the order's metadata.activate); an abandoned payment leaves a contact and an unaccepted submission, no member.
+    try {
+      contactId = await upsertContact(db, org.id, r.data, tags)
+      await db.from("form_submissions").update({ contact_id: contactId }).eq("id", row.id)
+      const type = form.types.find((x) => x.id === r.data.membership!.type_id)!
+      const startsOn = r.data.membership!.starts_on && r.data.membership!.starts_on > today ? r.data.membership!.starts_on : today
+      const dues = activationDues(type, startsOn).map((d) => ({
+        ...d,
+        description: (d.kind === "entry" ? t("membership.entryFeeText", { type: type.name }) : `${type.name} ${periodLabel(type.interval as Interval, d.period_start!)}`).slice(0, 140),
+      }))
+      const memberNo = (await db.rpc("reserve_member_no", { p_org: org.id, p_contact: contactId, p_day: startsOn })).data ?? null
+      const name = [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ")
+      const order = await createOrder({
+        orgId: org.id,
+        sourceModule: "members",
+        customerEmail: r.data.contact.email ?? undefined,
+        customerName: name || undefined,
+        metadata: { pos_label: [name, memberNo].filter(Boolean).join(" · "), activate: { contact_id: contactId, type_id: type.id, starts_on: startsOn, dues, member_no: memberNo, submission_id: row.id } },
+        items: dues.length ? dues.map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents })) : [{ description: type.name, quantity: 1, unitAmount: 0 }],
+      })
+      // o=: the page asks the provider directly if the webhook isn't in yet (the member area needs the membership).
+      payUrl = await startCheckout(order, { successUrl: `${urls.done}&o=${order}`, cancelUrl: urls.unpaid })
+    } catch (e) {
+      console.error("form activation", e)
+    }
+  } else if (direct) {
     try {
       const m = await membershipFromSubmission(db, org.id, r.data, row.created_at, tags, (type) => t("membership.entryFeeText", { type }))
       await db.from("form_submissions").update({ status: "accepted", contact_id: m.contactId, membership_id: m.membershipId }).eq("id", row.id)
@@ -97,18 +124,6 @@ export async function submitPublicForm(
       if (r.data.payment) {
         const due = await firstDues(db, org.id, m.membershipId, form, r.data.membership!.type_id)
         if (due.total > 0 && r.data.payment === "cash") cash = due.total
-        if (due.total > 0 && r.data.payment === "online" && urls) {
-          const order = await createOrder({
-            orgId: org.id,
-            sourceModule: "members",
-            sourceId: m.membershipId,
-            customerEmail: r.data.contact.email ?? undefined,
-            customerName: [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ") || undefined,
-            metadata: { due_ids: due.ids },
-            items: due.lines,
-          })
-          payUrl = await startCheckout(order, { successUrl: urls.done, cancelUrl: urls.unpaid })
-        }
       }
     } catch (e) {
       // The submission is stored either way; the board can still accept it by hand under Einsendungen.

@@ -15,7 +15,7 @@ import { back } from "@/lib/url"
 import { checkEvent, EVENT_STATUSES, insertEvent } from "./fields"
 import { readEventType } from "./type-fields"
 import { readEventLinks } from "@/site/blocks"
-import { cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
+import { applyToFollowing, scoped, cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
 
 const PATH = "/events"
 const SETTINGS = "/events/settings"
@@ -49,6 +49,10 @@ function readEvent(fd: FormData) {
     description: text(fd, "description")?.slice(0, 20000) ?? null,
     capacity: capRaw ? Number(capRaw) : null,
     links: readEventLinks([0, 1, 2].map((i) => ({ label: fd.get(`link_label_${i}`), url: fd.get(`link_url_${i}`) }))) as never,
+    // Shown on the public page: only when the form has the switches (unticked = off).
+    ...(fd.has("display_present") && { listed: fd.get("listed") === "on", show_lineup: fd.get("show_lineup") === "on", show_times: fd.get("show_times") === "on" }),
+    // New events: „Gleich veröffentlichen“ (the series' further dates follow it).
+    ...(fd.get("publish") === "on" && { status: "published" as const }),
     // Only in the form when the org has event types; otherwise left as it is.
     ...(fd.has("event_type") && { event_type_id: /^[0-9a-f-]{36}$/.test(String(fd.get("event_type"))) ? String(fd.get("event_type")) : null }),
     // Only in the form for people who see the email templates; otherwise left as it is.
@@ -88,7 +92,7 @@ export async function createEvent(fd: FormData) {
   if (res.error) back(`${PATH}/new`, { error: res.error.code === "23505" ? t("errors.slug_taken") : dbError(t, res.error) })
   const id = res.data!.id
   // "Wiederholen" on the new form: more dates as one series (the event itself is already stored).
-  const rep = await repeatNew(ctx.supabase, ctx.org.id, id, String(fd.get("starts_at")), String(fd.get("every") ?? ""), Number(fd.get("total")))
+  const rep = await repeatNew(ctx.supabase, ctx.org.id, id, String(fd.get("starts_at")), String(fd.get("every") ?? ""), Number(fd.get("total")), fd.get("publish") === "on")
   refreshPublic(ctx.org.id) // public pages show this
   if ("error" in rep) back(`${PATH}/${id}`, { error: rep.db ? dbError(t, rep.db) : t.dynamic(rep.error) })
   back(`${PATH}/${id}`, { ok: rep.ids.length ? t("eventsPage.series.created", { count: rep.ids.length + 1 }) : t("eventsPage.created") })
@@ -103,9 +107,15 @@ export async function updateEvent(fd: FormData) {
   if ("error" in r) back(retry, { error: t.dynamic(r.error!) })
   const c = await readEventCustom(ctx, fd)
   if ("error" in c) back(retry, { error: `${c.field}: ${t.dynamic(c.error)}` })
+  const row = await newPlace(ctx, fd, r.row!)
+  if (fd.get("scope") === "following") {
+    // Every field of the form (each date keeps its own address slug); times move by the same amount.
+    const f = await applyToFollowing(ctx.supabase, ctx.org.id, id, { ...row, custom: c.custom })
+    if ("error" in f) back(retry, { error: typeof f.error === "string" ? t("errors.not_allowed") : dbError(t, f.error as never) })
+  }
   const { error, count } = await ctx.supabase
     .from("events")
-    .update({ ...(await newPlace(ctx, fd, r.row!)), custom: c.custom, ...(r.slug ? { slug: r.slug } : {}) }, { count: "exact" })
+    .update({ ...row, custom: c.custom, ...(r.slug ? { slug: r.slug } : {}) }, { count: "exact" })
     .eq("id", id)
     .eq("org_id", ctx.org.id)
   if (error || !count)
@@ -161,6 +171,10 @@ export async function patchEvent(fd: FormData): Promise<{ error?: string }> {
     const error = checkEvent({ title: ev.title, starts_at: ev.starts_at, ends_at: ev.ends_at, capacity: ev.capacity, ...(update as object) } as Parameters<typeof checkEvent>[0])
     if (error) return { error: t.dynamic(error) }
   } else return { error: t("errors.invalid_input") }
+  if (fd.get("scope") === "following") {
+    const r = await applyToFollowing(ctx.supabase, ctx.org.id, id, update as Record<string, unknown>, field.startsWith("custom.") ? field.slice(7) : undefined)
+    if ("error" in r) return { error: typeof r.error === "string" ? t("errors.not_allowed") : dbError(t, r.error as never) }
+  }
   const { error } = await ctx.supabase.from("events").update(update).eq("id", id).eq("org_id", ctx.org.id)
   if (error) return { error: dbError(t, error) }
   deliverSoon()
@@ -177,6 +191,10 @@ export async function setEventStatus(fd: FormData) {
   const from = String(fd.get("back") ?? "")
   const here = from === `${PATH}/${id}` || from.startsWith(`${PATH}/${id}/`) ? from : `${PATH}/${id}`
   if (!EVENT_STATUSES.includes(status)) back(here, { error: t("errors.invalid_input") })
+  if (fd.get("scope") === "following") {
+    const r = await applyToFollowing(ctx.supabase, ctx.org.id, id, { status })
+    if ("error" in r) back(here, { error: typeof r.error === "string" ? t("errors.not_allowed") : dbError(t, r.error as never) })
+  }
   const { error, count } = await ctx.supabase.from("events").update({ status }, { count: "exact" }).eq("id", id).eq("org_id", ctx.org.id)
   if (error || !count) back(here, { error: error ? dbError(t, error) : t("errors.not_allowed") })
   deliverSoon()
@@ -189,7 +207,10 @@ export async function setEventStatus(fd: FormData) {
 export async function trashEvent(fd: FormData) {
   const { ctx, t } = await manager()
   const id = idOf(fd)
-  const { error } = await ctx.supabase.rpc("soft_delete", { p_table: "public.events", p_id: id })
+  // „Dieses und alle folgenden“ on a series date: the later dates go to the trash too.
+  const ids = fd.get("scope") === "following" ? ((await scoped(ctx.supabase, ctx.org.id, id, true)) ?? []).map((r) => r.id) : [id]
+  const results = await Promise.all(ids.map((x) => ctx.supabase.rpc("soft_delete", { p_table: "public.events", p_id: x })))
+  const error = results.find((r) => r.error)?.error
   if (error) back(`${PATH}/${id}`, { error: dbError(t, error) })
   refreshPublic(ctx.org.id) // public pages show this
   back(PATH, { ok: t("eventsPage.trashed") })

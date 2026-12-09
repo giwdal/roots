@@ -9,6 +9,7 @@ import { DateInput } from "@/components/date-input"
 import { TypedInput, type InputKind } from "@/components/typed-input"
 import { useT } from "@/i18n/client"
 import { cn } from "@/lib/utils"
+import { useSeriesScope } from "@/components/series-scope"
 
 /** Server action for one field: gets `id`, `field` and `value`, validates like the full form, returns an error text. */
 export type PatchAction = (form: FormData) => Promise<{ error?: string } | void>
@@ -57,6 +58,7 @@ export function InlineField({
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState("")
   const box = useRef<HTMLDivElement>(null)
+  const askScope = useSeriesScope() // inside a series: this date or all following ones
 
   // Date + time: each part saves when it is set; the editor closes on a tap outside it (and its calendar) or Esc.
   useEffect(() => {
@@ -71,12 +73,17 @@ export function InlineField({
     return () => (document.removeEventListener("pointerdown", outside), document.removeEventListener("keydown", esc))
   }, [kind, editing])
 
-  const save = (next: string, revert?: () => void) => {
+  const save = async (next: string, revert?: () => void) => {
     if (next === (value ?? "")) return
     const data = new FormData()
     data.set("id", id)
     data.set("field", field)
     data.set("value", next)
+    if (askScope) {
+      const scope = await askScope()
+      if (!scope) return void (revert?.(), router.refresh())
+      data.set("scope", scope)
+    }
     start(async () => {
       const r = await action(data)
       if (r?.error) {

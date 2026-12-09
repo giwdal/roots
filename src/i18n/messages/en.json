@@ -1552,7 +1552,9 @@
         "shifts": "Shift plan (without assigned people)",
         "lineup": "Line-up",
         "promoters": "Promoters"
-      }
+      },
+      "onlyThis": "Only this one",
+      "scopeText": "This event belongs to a series. Should the change also apply to all following dates?"
     },
     "venueNameShort": "Venue",
     "venueAddressShort": "Address",
@@ -1714,7 +1716,8 @@
     "confirmPublishMany": {
       "one": "Publish this event? It will be public.",
       "other": "Publish these {count} events? Drafts become public, cancelled ones stay cancelled."
-    }
+    },
+    "publishNow": "Publish right away (otherwise as a draft)"
   },
   "contacts": {
     "editAll": "Edit all details",

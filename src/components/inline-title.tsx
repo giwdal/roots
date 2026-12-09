@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import type { PatchAction } from "@/components/inline-field"
+import { useSeriesScope } from "@/components/series-scope"
 
 /** A record's name as the page title, edited in place like every property (`patch<Entity>`): saves on blur or Enter, Escape resets. */
 export function InlineTitle({ action, id, field = "name", name, label, disabled }: { action: PatchAction; id: string; field?: string; name: string; label: string; disabled?: boolean }) {
@@ -11,13 +12,17 @@ export function InlineTitle({ action, id, field = "name", name, label, disabled 
   const input = useRef<HTMLInputElement>(null)
   const [pending, start] = useTransition()
   const [text, setText] = useState(name)
-  const save = () => {
+  const askScope = useSeriesScope() // inside a series: this date or all following ones
+  const save = async () => {
     const el = input.current
     if (!el) return
     const next = el.value.trim()
     if (!next || next === name) return void setText(name)
+    const scope = askScope ? await askScope() : "one"
+    if (!scope) return void setText(name)
     start(async () => {
       const fd = new FormData()
+      fd.set("scope", scope)
       fd.set("id", id)
       fd.set("field", field)
       fd.set("value", next)

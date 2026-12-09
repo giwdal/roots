@@ -9,6 +9,7 @@ import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { siteUrl } from "@/lib/url"
 import { InlineTitle } from "@/components/inline-title"
+import { SeriesScope } from "@/components/series-scope"
 import { patchEvent, restoreEvent, setEventStatus, trashEvent } from "../actions"
 import { HereInput } from "@/components/here-input"
 import { StatusBadge } from "../event-form"
@@ -24,7 +25,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const t = await getT()
   const { data: ev } = await ctx.supabase
     .from("events")
-    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, locations(name), event_types(name, color)")
+    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, series_id, locations(name), event_types(name, color)")
     .eq("id", eventId)
     .eq("org_id", ctx.org.id)
     .maybeSingle()
@@ -40,7 +41,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const when = `${t.date(ev.starts_at, full)}${ev.ends_at ? ` – ${t.date(ev.ends_at, sameDay ? { hour: "2-digit", minute: "2-digit" } : full)}` : ""}`
   const place = ev.venue_name ?? ev.locations?.name
   const statusForm = (status: string) => (
-    <form id={`ev-status-${status}`} action={setEventStatus} hidden>
+    <form id={`ev-status-${status}`} action={setEventStatus} hidden data-series={ev.series_id ? "" : undefined}>
       <input type="hidden" name="id" value={ev.id} />
       <input type="hidden" name="status" value={status} />
       <HereInput />
@@ -53,7 +54,7 @@ export default async function EventLayout({ children, params }: { children: Reac
     ...(on("guestlists", "guestlists.view") ? [{ href: `${base}/guestlists`, label: t("guestlists.title") }] : []),
   ]
 
-  return (
+  const page = (
     <Page size="record">
       <PageHeader
         crumbs={[{ href: "/events", label: t("eventsPage.nav") }, { label: ev.title }]}
@@ -147,7 +148,7 @@ export default async function EventLayout({ children, params }: { children: Reac
             )
           ) : ev.status === "draft" ? (
             canManage && (
-              <form action={setEventStatus}>
+              <form action={setEventStatus} data-series={ev.series_id ? "" : undefined}>
                 <input type="hidden" name="id" value={ev.id} />
                 <input type="hidden" name="status" value="published" />
                 <HereInput />
@@ -165,7 +166,7 @@ export default async function EventLayout({ children, params }: { children: Reac
         <>
           {statusForm("draft")}
           {statusForm("cancelled")}
-          <form id="trash-event" action={trashEvent} hidden>
+          <form id="trash-event" action={trashEvent} hidden data-series={ev.series_id ? "" : undefined}>
             <input type="hidden" name="id" value={ev.id} />
           </form>
         </>
@@ -174,6 +175,8 @@ export default async function EventLayout({ children, params }: { children: Reac
       {children}
     </Page>
   )
+  // A series date: every change (properties, title, the edit form, publish/draft) asks „Nur dieses / alle folgenden“.
+  return ev.series_id && live && canManage ? <SeriesScope>{page}</SeriesScope> : page
 }
 
 export const instant = false

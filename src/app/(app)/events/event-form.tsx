@@ -59,6 +59,13 @@ export async function EventForm({ t, action, ev, disabled, initialType, start }:
                 <Input id="ev-slug" name="slug" defaultValue={ev?.slug} placeholder="sommerfest-2026" pattern="[a-z0-9][a-z0-9\-]{0,78}[a-z0-9]" />
               </div>
             </div>
+            <input type="hidden" name="display_present" value="1" />
+            {(["listed", "show_lineup", "show_times"] as const).map((k) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name={k} defaultChecked={ev ? ev[k] : true} className="size-4 accent-primary" />
+                {t(`eventsPage.display.${k}`)}
+              </label>
+            ))}
           </FormCard>
           {mails && !!templates?.length && (
             <FormCard id="emails" title={t("eventsPage.emails")} description={t("eventsPage.emailsHint", { fallback: fallback?.name ?? t("eventsPage.builtInMail") })}>
@@ -71,7 +78,7 @@ export async function EventForm({ t, action, ev, disabled, initialType, start }:
     </>
   )
   return (
-    <form action={action} className="grid gap-6">
+    <form action={action} className="grid gap-6" data-series={ev?.series_id ? "" : undefined}>
       {ev && <input type="hidden" name="id" value={ev.id} />}
       <fieldset disabled={disabled} className="grid gap-6">
         <FormCard id="when" title={t("eventsPage.basics")}>
@@ -98,6 +105,12 @@ export async function EventForm({ t, action, ev, disabled, initialType, start }:
           {/* New events only: an existing event repeats via ⋯ → Duplizieren / Wiederholen. */}
           {!ev && (
             <RepeatFields anchor="starts_at" countName="total" min={2} noneLabel={t("eventsPage.series.never")} />
+          )}
+          {!ev && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="publish" className="size-4 accent-primary" />
+              {t("eventsPage.publishNow")}
+            </label>
           )}
         </FormCard>
 

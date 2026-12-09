@@ -1552,7 +1552,9 @@
         "shifts": "Schichtplan (ohne eingeteilte Personen)",
         "lineup": "Line-up",
         "promoters": "Promoter"
-      }
+      },
+      "onlyThis": "Nur dieses",
+      "scopeText": "Dieses Event gehört zu einer Serie. Soll die Änderung auch für alle folgenden Termine gelten?"
     },
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",
@@ -1714,7 +1716,8 @@
     "confirmPublishMany": {
       "one": "Dieses Event veröffentlichen? Es ist dann öffentlich sichtbar.",
       "other": "Diese {count} Events veröffentlichen? Entwürfe werden öffentlich sichtbar, abgesagte bleiben abgesagt."
-    }
+    },
+    "publishNow": "Gleich veröffentlichen (sonst als Entwurf)"
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

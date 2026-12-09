@@ -59,7 +59,7 @@ export async function formGate(formId: string, token: string | null | undefined)
   const [{ data: f }, { data: link }] = await Promise.all([
     db.from("forms").select("settings").eq("id", formId).single(),
     tok
-      ? db.from("form_links").select("id, email, first_name, last_name").eq("form_id", formId).eq("token", tok).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle()
+      ? db.from("form_links").select("id, email, first_name, last_name, contact_id").eq("form_id", formId).eq("token", tok).is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle()
       : Promise.resolve({ data: null }),
   ])
   return { open: accessOf(f?.settings) === "public" || !!link, link: link ?? null }
@@ -109,4 +109,17 @@ export async function nextUrl(orgId: string, site: string, settings: unknown, co
   const { data: open } = await db.from("form_links").select("token").eq("form_id", f.id).eq("contact_id", contact.id).is("used_at", null).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle()
   const token = open?.token ?? (await createFormLink(db, orgId, f.id, { contact_id: contact.id })).token
   return siteActionPath(site, `/f/${f.slug}?l=${token}`)
+}
+
+/** What a form can prefill for a known contact (a personal link to them, or signed in to the member area): every
+ * contact field the form may ask for and its custom fields, as the form's input names. */
+export async function prefillFor(orgId: string, contactId: string): Promise<Record<string, string>> {
+  const { CONTACT_INPUTS } = await import("@/forms/elements")
+  const { data: c } = await createAdminClient().from("contacts").select("*").eq("id", contactId).eq("org_id", orgId).is("deleted_at", null).maybeSingle()
+  if (!c) return {}
+  const row = c as unknown as Record<string, unknown>
+  const out: Record<string, string> = {}
+  for (const k of Object.keys(CONTACT_INPUTS)) if (row[k] != null && row[k] !== "") out[k] = String(row[k])
+  for (const [k, v] of Object.entries((c.custom ?? {}) as Record<string, unknown>)) if (v != null && v !== "") out[`custom.${k}`] = String(v)
+  return out
 }

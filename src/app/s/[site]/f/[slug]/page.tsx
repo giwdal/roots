@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
-import { formGate, nextUrl } from "@/forms/links"
+import { formGate, nextUrl, prefillFor } from "@/forms/links"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getPortalContact } from "@/portal/session"
 import { reconcileOrder } from "@/payments/server"
@@ -31,8 +31,13 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
   if (!data) notFound()
   const form = data as unknown as PublicForm
   const [t, gate] = await Promise.all([getT(), formGate(form.id, param(sp, "l"))])
-  // A personal link prefills the person; a link-only form without a live link says so.
-  const initial = gate.link ? Object.fromEntries(Object.entries({ email: gate.link.email, first_name: gate.link.first_name, last_name: gate.link.last_name }).filter(([, v]) => v)) as Record<string, string> : {}
+  // A personal link prefills the person (everything the contact has); signed in to the member area does too. A
+  // link-only form without a live link says so.
+  const known = gate.link?.contact_id ?? (gate.open ? (await getPortalContact(s.org.id))?.contact.id : null)
+  const initial = {
+    ...(known ? await prefillFor(s.org.id, known) : {}),
+    ...(gate.link ? (Object.fromEntries(Object.entries({ email: gate.link.email, first_name: gate.link.first_name, last_name: gate.link.last_name }).filter(([, v]) => v)) as Record<string, string>) : {}),
+  }
   // Done (submitted / paid) or confirmed: on to the form's next step (another form, a page, the member area). Not when
   // the page has something to say (mail failed, pay in cash, payment cancelled).
   const moveOn = param(sp, "confirmed") === "1" || (param(sp, "done") === "1" && !param(sp, "unpaid") && !param(sp, "cash"))

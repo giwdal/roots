@@ -11,7 +11,7 @@ const doc = await PDFDocument.create()
 const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), mono: await doc.embedFont(StandardFonts.Courier) }
 
 test("layout: module is whole printer dots, quiet zone 4, 3 mm margin", () => {
-  for (const [key, dots] of [["s0929100", 18], ["s0722560", 14], ["s0929110", 22]]) {
+  for (const [key, dots] of [["s0929100", 18], ["s0722560", 14], ["s0929110", 22], ["s0722540", 10]]) {
     const l = cardLayout(key, 21)
     assert.equal(l.dots, dots)
     assert.ok(Math.abs(l.module - dots * DOT) < 1e-9)
@@ -58,4 +58,5 @@ test("asLabel / labelText", () => {
   for (const bad of ["S0722560", "bogus", "", null, undefined, 1]) assert.equal(asLabel(bad), undefined)
   assert.equal(labelText("s0929100"), "89 × 51 mm · S0929100")
   assert.equal(labelText("s0929110"), "106 × 62 mm · S0929110")
+  assert.equal(labelText("s0722540"), "57 × 32 mm · S0722540")
 })

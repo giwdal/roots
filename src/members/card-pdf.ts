@@ -6,10 +6,10 @@ import QRCode from "qrcode"
 import { winAnsi, wrap } from "../tickets/pdf.ts"
 
 /** Dymo rolls (label side), width × height in mm as the PDF page (landscape). */
-export const LABELS = { s0929100: { w: 89, h: 51 }, s0722560: { w: 89, h: 41 }, s0929110: { w: 106, h: 62 } } as const
+export const LABELS = { s0722540: { w: 57, h: 32 }, s0929100: { w: 89, h: 51 }, s0722560: { w: 89, h: 41 }, s0929110: { w: 106, h: 62 } } as const
 export type LabelKey = keyof typeof LABELS
 export const LABEL_KEYS = Object.keys(LABELS) as LabelKey[]
-export const DEFAULT_LABEL: LabelKey = "s0929100"
+export const DEFAULT_LABEL: LabelKey = "s0722540"
 /** A label key from untrusted input (form, query, DB), else undefined. */
 export const asLabel = (v: unknown) => LABEL_KEYS.find((k) => k === v)
 /** "89 × 51 mm · S0929100": the one way the App names a label (settings, print menu). */
@@ -43,19 +43,24 @@ type Layout = ReturnType<typeof cardLayout>
 
 /** The text lines, vertically centred right of the QR: each field shrinks (1 pt steps, never below 7 pt) until it fits, else is cut with "…". */
 export function cardLines(card: PdfCard, layout: Layout, fonts: Record<CardLine["font"], PDFFont>): CardLine[] {
-  const fields: { text: string | null; font: CardLine["font"]; size: number; lines: number; gap: number }[] = [
-    { text: card.org, font: "regular", size: 8, lines: 1, gap: 3 },
-    { text: card.name, font: "bold", size: 12, lines: 2, gap: 3 },
-    { text: card.number, font: "regular", size: 9, lines: 1, gap: 1 },
-    { text: card.type, font: "regular", size: 9, lines: 1, gap: 3 },
-    { text: card.code, font: "mono", size: 9, lines: 1, gap: 0 },
-  ]
   const max = layout.textW
-  const blocks = fields
-    .filter((f) => f.text?.trim())
-    .map((f) => ({ ...f, ...fit(winAnsi(f.text!.trim()), fonts[f.font], f.size, f.lines) }))
   const lead = (size: number) => size * 1.25
-  const height = blocks.reduce((s, b) => s + b.out.length * lead(b.fit) + b.gap, 0) - (blocks.at(-1)?.gap ?? 0)
+  const build = (nameLines: number) => {
+    const fields: { text: string | null; font: CardLine["font"]; size: number; lines: number; gap: number }[] = [
+      { text: card.org, font: "regular", size: 8, lines: 1, gap: 3 },
+      { text: card.name, font: "bold", size: 12, lines: nameLines, gap: 3 },
+      { text: card.number, font: "regular", size: 9, lines: 1, gap: 1 },
+      { text: card.type, font: "regular", size: 9, lines: 1, gap: 3 },
+      { text: card.code, font: "mono", size: 9, lines: 1, gap: 0 },
+    ]
+    const blocks = fields
+      .filter((f) => f.text?.trim())
+      .map((f) => ({ ...f, ...fit(winAnsi(f.text!.trim()), fonts[f.font], f.size, f.lines) }))
+    return { blocks, height: blocks.reduce((s, b) => s + b.out.length * lead(b.fit) + b.gap, 0) - (blocks.at(-1)?.gap ?? 0) }
+  }
+  // Low labels (57 × 32 mm) have no room for a two-line name.
+  let { blocks, height } = build(2)
+  if (height > layout.pageH - 2 * MARGIN) ({ blocks, height } = build(1))
   let top = (layout.pageH + height) / 2
   const out: CardLine[] = []
   for (const b of blocks) {

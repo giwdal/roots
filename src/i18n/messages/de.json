@@ -2748,7 +2748,7 @@
         "one": "1 weiteren anzeigen",
         "other": "{count} weitere anzeigen"
       },
-      "next": "OK – nächste Person"
+      "next": "OK"
     },
     "sale": {
       "cashEntry": "Abendkasse: {event}",

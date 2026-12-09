@@ -113,6 +113,7 @@ export async function startCheckout(orderId: string, urls?: { successUrl?: strin
     items: order.pay_order_items.map((i) => ({ description: i.description, quantity: i.quantity, unitAmount: i.unit_amount })),
     applicationFee: order.application_fee,
     customerEmail: order.customer_email,
+    label: (order.metadata as { pos_label?: string } | null)?.pos_label,
     successUrl,
     cancelUrl,
     expiresAt,

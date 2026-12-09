@@ -6,6 +6,7 @@ export type CheckoutInput = {
   items: { description: string; quantity: number; unitAmount: number }[]
   applicationFee: number
   customerEmail?: string | null
+  label?: string | null // who/what it is for (name, member number), shown with the payment where the provider can
   successUrl: string
   cancelUrl: string
   expiresAt: Date

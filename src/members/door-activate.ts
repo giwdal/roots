@@ -25,9 +25,15 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
 
   // An earlier try for this person (QR left open, page reloaded, second device, API retry) is stopped first, so they
   // can't pay twice for one membership.
-  const { data: earlier } = await db().from("pay_orders").select("id").eq("org_id", a.orgId).eq("source_module", "members")
+  const { data: earlier } = await db().from("pay_orders").select("id, metadata").eq("org_id", a.orgId).eq("source_module", "members")
     .in("status", ["open", "failed", "expired"]).eq("metadata->activate->>contact_id", contact.id)
   for (const o of earlier ?? []) await cancelCollect(o.id)
+
+  // The member number is fixed now, so it goes to the payment provider with the payment (found there later); an
+  // earlier try's number is reused.
+  const reserved = (earlier ?? []).map((o) => (o.metadata as { activate?: { member_no?: string } } | null)?.activate?.member_no).find(Boolean)
+  const memberNo = reserved ?? (await db().rpc("reserve_member_no", { p_org: a.orgId, p_contact: contact.id, p_day: day })).data ?? null
+  const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ")
 
   const t = await orgT(a.orgId)
   const dues = activationDues(type, day).map((d) => ({
@@ -39,8 +45,9 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
     sourceModule: "members",
     sourceId: a.eventId, // payAtDoor() reads the event (methods, cash book) from here
     customerEmail: contact.email ?? undefined,
-    customerName: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || undefined,
-    metadata: { door: true, sold_by: a.soldBy, activate: { contact_id: contact.id, type_id: type.id, starts_on: day, dues } },
+    customerName: name || undefined,
+    // pos_label: added to what the provider shows for the payment (SumUp's transaction description).
+    metadata: { door: true, sold_by: a.soldBy, pos_label: [name, memberNo].filter(Boolean).join(" · "), activate: { contact_id: contact.id, type_id: type.id, starts_on: day, dues, member_no: memberNo } },
     // A free type still gets a (0 €) order: collect() marks it paid at once, so there is one way to a membership.
     items: dues.length ? dues.map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents })) : [{ description: type.name, quantity: 1, unitAmount: 0 }],
   })

@@ -45,7 +45,8 @@ export async function collect(orderId: string, method: PosMethod, o: { readerId?
 
   const p = await providerFor(order.org_id)
   if (!p?.terminal || !o.readerId) throw new Error("payments.noTerminal")
-  const description = order.pay_order_items.map((i) => `${i.quantity}× ${i.description}`).join(", ")
+  const label = (order.metadata as { pos_label?: string } | null)?.pos_label
+  const description = [order.pay_order_items.map((i) => `${i.quantity}× ${i.description}`).join(", "), label].filter(Boolean).join(" · ")
   const { providerRef } = await p.terminal.charge({ orgId: order.org_id, readerId: o.readerId, orderId, amount: order.amount_total, currency: order.currency, description })
   await db().from("pay_payments").insert({ org_id: order.org_id, order_id: orderId, provider: p.key, provider_ref: providerRef, amount: order.amount_total, application_fee: order.application_fee })
   await db().from("pay_orders").update({ provider: p.key, metadata: { ...meta, reader_id: o.readerId } as never }).eq("id", orderId)

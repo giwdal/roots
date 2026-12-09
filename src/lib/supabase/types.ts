@@ -1287,14 +1287,14 @@ isOneToOne: false
                   ]
                 },"memberships": {
                   Row: {
-                    "account_holder": string | null,"bic": string | null,"contact_id": string,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"ends_on": string | null,"fee_cents": number | null,"has_mandate": boolean | null,"fee_free_until": string | null,"fee_interval": string | null,"iban": string | null,"id": string,"mandate_ref": string | null,"mandate_signed_on": string | null,"member_no": string | null,"meta": NonNullable<Json>,"note": string | null,"number": number | null,"org_id": string,"pause_reason": string | null,"paused_from": string | null,"paused_until": string | null,"payment_method": string | null,"starts_on": string,"type_id": string,"updated_at": string,"updated_by": string | null
+                    "account_holder": string | null,"bic": string | null,"contact_id": string,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"ends_on": string | null,"fee_cents": number | null,"fee_free_until": string | null,"fee_interval": string | null,"has_mandate": boolean | null,"iban": string | null,"id": string,"mandate_ref": string | null,"mandate_signed_on": string | null,"member_no": string | null,"meta": NonNullable<Json>,"note": string | null,"number": number | null,"org_id": string,"pause_reason": string | null,"paused_from": string | null,"paused_until": string | null,"payment_method": string | null,"starts_on": string,"type_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_holder"?: string | null,"bic"?: string | null,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"has_mandate"?: never,"fee_free_until"?: string | null,"fee_interval"?: string | null,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id": string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "account_holder"?: string | null,"bic"?: string | null,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id": string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "account_holder"?: string | null,"bic"?: string | null,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"has_mandate"?: never,"fee_free_until"?: string | null,"fee_interval"?: string | null,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id"?: string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "account_holder"?: string | null,"bic"?: string | null,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id"?: string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -3029,13 +3029,13 @@ isOneToOne: false
               "active_type": string,"contact_id": string,"member_no": string,"name": string,"tags": (string)[]
             }[]
                            },
-"membership_bank":
-{ Args: { "p_ids": string[] }; Returns: {
-              "account_holder": string,"bic": string,"iban": string,"id": string
-            }[]
-                           },
 "members_with_perm":
 { Args: { "p_org": string,"p_perm": string }; Returns: string[]
+                           },
+"membership_bank":
+{ Args: { "p_ids": (string)[] }; Returns: {
+              "account_holder": string,"bic": string,"iban": string,"id": string
+            }[]
                            },
 "merge_contacts":
 { Args: { "p_drop": string,"p_keep": string,"p_note"?: string,"p_take"?: (string)[] }; Returns: string
@@ -3129,6 +3129,9 @@ isOneToOne: false
       } },
 "request_org":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"reserve_member_no":
+{ Args: { "p_contact": string,"p_day": string,"p_org": string }; Returns: string
                            },
 "reserve_tickets":
 { Args: { "p_code"?: string,"p_event": string,"p_items": Json,"p_member"?: boolean,"p_minutes": number,"p_order": string,"p_waitlist"?: string }; Returns: {

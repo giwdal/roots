@@ -1703,7 +1703,8 @@
       "show_lineup": "Line-up zeigen",
       "show_times": "Timetable anzeigen"
     },
-    "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“)."
+    "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“).",
+    "savePlaces": "Gespeicherte Orte (Name, Adresse, Kapazität) zum Auswählen anlegen"
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

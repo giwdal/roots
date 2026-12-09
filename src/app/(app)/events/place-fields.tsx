@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useRef } from "react"
 import { Choice } from "@/components/choice"
 import { Input } from "@/components/ui/input"
@@ -25,6 +26,11 @@ export function PlaceFields({ places, ev }: { places: Place[]; ev?: Values }) {
   }
   return (
     <>
+      {!places.length && (
+        <Link href="/settings/locations" className="text-sm text-[var(--link)] hover:underline">
+          {t("eventsPage.savePlaces")}
+        </Link>
+      )}
       {places.length > 0 && (
         <div
           className="grid gap-2"

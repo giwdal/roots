@@ -1706,8 +1706,7 @@
     "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“).",
     "placeSearch": "Ort suchen oder neu eingeben",
     "placeType": "Ort eingeben",
-    "placeCreate": "„{name}“ als Ort anlegen",
-    "placeNewHint": "Wird beim Speichern als Ort gespeichert, mit Adresse und Kapazität von hier."
+    "placeCreate": "„{name}“ als Ort anlegen"
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

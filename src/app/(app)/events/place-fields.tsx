@@ -84,7 +84,6 @@ export function PlaceFields({ places, ev }: { places: Place[]; ev?: Values }) {
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
-          {loc === "new" && <p className="text-xs text-muted-foreground">{t("eventsPage.placeNewHint")}</p>}
         </div>
         <div className="grid gap-2">
           <Label htmlFor="ev-address">{t("eventsPage.venueAddressShort")}</Label>

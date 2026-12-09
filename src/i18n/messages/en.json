@@ -3557,7 +3557,11 @@
     "confirmDeleteType": "Delete this membership type?",
     "confirmDeleteTypeHint": "Only possible while no membership uses it; otherwise set it inactive.",
     "createType": "Create membership type",
-    "countAll": "All event types"
+    "countAll": "All event types",
+    "trashedMany": {
+      "one": "Membership moved to the trash.",
+      "other": "{count} memberships moved to the trash."
+    }
   },
   "forms": {
     "offered": "Offered in this form",

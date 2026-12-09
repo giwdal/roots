@@ -3557,7 +3557,11 @@
     "confirmDeleteType": "Mitgliedsart löschen?",
     "confirmDeleteTypeHint": "Geht nur, solange keine Mitgliedschaft sie nutzt; sonst auf inaktiv setzen.",
     "createType": "Mitgliedsart anlegen",
-    "countAll": "Alle Event-Typen"
+    "countAll": "Alle Event-Typen",
+    "trashedMany": {
+      "one": "Mitgliedschaft im Papierkorb.",
+      "other": "{count} Mitgliedschaften im Papierkorb."
+    }
   },
   "forms": {
     "offered": "Angeboten in diesem Formular",

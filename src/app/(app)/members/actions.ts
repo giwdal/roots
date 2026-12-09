@@ -1,6 +1,7 @@
 "use server"
 
 import { deliverSoon } from "@/events/worker"
+import { pickedIds } from "@/lib/bulk"
 import { getT } from "@/i18n/server"
 import { dbError, type T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
@@ -207,6 +208,15 @@ export async function trashMembership(fd: FormData) {
   const { error } = await ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })
   if (error) back(`${PATH}/${id}`, { error: dbError(t, error) })
   back(PATH, { ok: t("membership.trashed") })
+}
+
+/** Bulk bar on the list: the ticked memberships to the trash (restorable for 30 days; dues stay). */
+export async function bulkTrashMemberships(fd: FormData) {
+  const { ctx, t } = await manager()
+  const ids = pickedIds(fd)
+  const results = await Promise.all(ids.map((id) => ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })))
+  const error = results.find((r) => r.error)?.error
+  back(PATH, error ? { error: dbError(t, error) } : { ok: t("membership.trashedMany", { count: ids.length }) })
 }
 
 export async function restoreMembership(fd: FormData) {

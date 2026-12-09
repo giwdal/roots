@@ -14,6 +14,8 @@ import { contactName } from "@/app/(app)/contacts/fields"
 import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
 import { Segments } from "@/components/segments"
 import { Notice } from "@/components/notice"
+import { SubmitButton } from "@/components/submit-button"
+import { bulkTrashMemberships } from "./actions"
 import { Badge } from "@/components/ui/badge"
 import { MemberStateBadge } from "./badges"
 import { getT } from "@/i18n/server"
@@ -212,6 +214,11 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
           <Button type="submit" size="sm" variant="outline" formAction="/export/members" formMethod="get" name="format" value="xlsx">
             <DownloadIcon /> {t("common.exportSelected")}
           </Button>
+          {canManage && (
+            <SubmitButton size="sm" variant="ghost" formAction={bulkTrashMemberships} data-confirm="common.confirmTrashMany" className="text-destructive hover:text-destructive">
+              <Trash2Icon /> {t("common.toTrash")}
+            </SubmitButton>
+          )}
         </BulkBar>
       )}
       {canManage && param(sp, "import") === "1" && (

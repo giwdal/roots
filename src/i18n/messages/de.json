@@ -3247,6 +3247,7 @@
     "newContact": "– Neue Person anlegen –",
     "newContactHint": "Oder neue Person: Name und/oder E-Mail eintragen, sie wird als Kontakt angelegt.",
     "mandate": "SEPA-Lastschriftmandat",
+    "mandateOnFile": "Mandat vorhanden",
     "accountHolder": "Kontoinhaber:in (falls abweichend)",
     "bicOptional": "BIC (optional)",
     "mandateRef": "Mandatsreferenz",

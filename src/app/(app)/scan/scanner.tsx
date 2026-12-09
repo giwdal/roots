@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import { cn } from "@/lib/utils"
 import { localAdmit, queuedMember, visitLimitReached, type MemberAtDoor } from "@/members/door"
+import { codeHash, pruneScanData } from "@/lib/door-device"
 import { admitMember, checkIn, lookupCode, scanList, scanMembers, syncCheckIns, undoScan, type ScanEntry, type ScanResult } from "./actions"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel, PanelPerson } from "./door-panel"
@@ -19,7 +20,7 @@ type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string;
 // Camera QR scanning: native BarcodeDetector (Chrome/Android) or jsQR (Safari/iPhone), plus typing the code.
 // Offline: the ticket list is kept on the device (localStorage); without connection codes are checked against it and
 // check-ins queue up until the device is online again. Members (card code or member number) work the same way: their
-// list is kept too, letting one in offline queues "member:<contact id>". ponytail: two offline devices can both let in the same ticket
+// list is kept too (with a hash of the card code, not the code), letting one in offline queues "member:<contact id>". ponytail: two offline devices can both let in the same ticket
 // (reported as conflict on sync); the page must stay open (no service worker yet).
 type Store = { list: Record<string, ScanEntry>; members?: MemberAtDoor[]; at: string; queue: string[] }
 const KEY = (eventId: string) => `roots-scan-${eventId}`
@@ -120,6 +121,7 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
   useEffect(() => {
     const on = () => sync().then(refresh)
     window.addEventListener("online", on)
+    pruneScanData(eventId) // other events' lists don't stay on the device
     Promise.resolve().then(() => setStore(load(eventId))).then(on) // device list first, then server
     const timer = setInterval(() => navigator.onLine && on(), 60_000)
     return () => {
@@ -130,24 +132,29 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
   }, [eventId])
 
   // No connection: look the code up in the device list (no check-in yet).
-  function peekLocally(code: string): ScanResult {
+  async function findMember(clean: string) {
+    const hash = await codeHash(clean)
+    return load(eventId).members?.find((x) => (hash && x.code_hash === hash) || x.number === clean)
+  }
+
+  async function peekLocally(code: string): Promise<ScanResult> {
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
     const cur = load(eventId)
     const e = cur.list[clean]
     if (!e) {
-      const m = cur.members?.find((x) => x.code === clean || x.number === clean)
+      const m = await findMember(clean)
       return m ? { result: "ok", member: { ...m, result: m.checked_in_at ? "already" : "member" } } : { result: "invalid" }
     }
     return { result: e.status === "used" ? "used" : "valid", holder: e.holder, type: e.type }
   }
 
   // No connection: decide on the device and queue the check-in.
-  function checkLocally(code: string): ScanResult {
+  async function checkLocally(code: string): Promise<ScanResult> {
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
     const cur = load(eventId)
     const e = cur.list[clean]
     if (!e) {
-      const m = cur.members?.find((x) => x.code === clean || x.number === clean)
+      const m = await findMember(clean)
       return m ? { result: "ok", member: { ...m, result: m.checked_in_at ? "already" : visitLimitReached(m) ? "limit" : "member" } } : { result: "invalid" }
     }
     if (e.status === "used") return { result: "used", holder: e.holder, type: e.type }
@@ -159,10 +166,10 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
   async function doCheckIn(code: string): Promise<ScanResult> {
     let r: ScanResult
     try {
-      r = navigator.onLine ? await checkIn(eventId, code) : checkLocally(code)
-      if (r.result === "error" && !navigator.onLine) r = checkLocally(code)
+      r = navigator.onLine ? await checkIn(eventId, code) : await checkLocally(code)
+      if (r.result === "error" && !navigator.onLine) r = await checkLocally(code)
     } catch {
-      r = checkLocally(code)
+      r = await checkLocally(code)
     }
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
     const cur = load(eventId)
@@ -211,10 +218,10 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
     start(async () => {
       let r: ScanResult
       try {
-        r = navigator.onLine ? await lookupCode(eventId, code) : peekLocally(code)
-        if (r.result === "error" && !navigator.onLine) r = peekLocally(code)
+        r = navigator.onLine ? await lookupCode(eventId, code) : await peekLocally(code)
+        if (r.result === "error" && !navigator.onLine) r = await peekLocally(code)
       } catch {
-        r = peekLocally(code) // request failed (bad venue Wi-Fi): fall back to the device list
+        r = await peekLocally(code) // request failed (bad venue Wi-Fi): fall back to the device list
       }
       if (r.result === "valid") r = await doCheckIn(code)
       else if (r.member && memberClear(r.member) && r.member.contact_id) {

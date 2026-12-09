@@ -1697,5 +1697,49 @@ begin
   assert public.custom_text('{"nr":"TA-90","n":7,"ok":true}') = '7 TA-90', 'custom_text keeps text + numbers, drops booleans';
   assert public.custom_text('[]') is null and public.custom_text('{"ok":true}') is null, 'custom_text: nothing to search';
 
+  -- Bank data, card codes, door list (#37): bank columns only through membership_bank() with members.manage, the contact
+  -- history hides card codes, the door's offline list carries a hash instead of the card code
+  insert into public.org_modules (org_id, module_key) values (org_a, 'members'), (org_a, 'tickets'), (org_a, 'crm') on conflict do nothing;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  update public.roles set permissions = '{members.view,crm.view,tickets.scan}' where org_id = org_a and name ->> 'en' = 'Member'; -- C: may look, not manage
+  declare v_ty uuid; v_c uuid; v_m uuid; v_e uuid; v_j jsonb;
+  begin
+    insert into public.membership_types (org_id, name) values (org_a, 'Bank') returning id into v_ty;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Bank', 'bank@x.de') returning id into v_c;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, iban, account_holder) values (org_a, v_c, v_ty, current_date - 1, 'DE02120300000000202051', 'Bank Holder') returning id into v_m;
+    update public.contacts set member_code = 'BCDEFGHJKLMN' where id = v_c;
+    insert into public.events (org_id, title, slug, starts_at) values (org_a, 'Bank', 'bank-37', now()) returning id into v_e;
+    assert not has_column_privilege('authenticated', 'public.memberships', 'iban', 'select'), 'nobody reads memberships.iban directly';
+    assert not has_column_privilege('authenticated', 'public.memberships', 'bic', 'select'), 'nobody reads memberships.bic directly';
+    assert not has_column_privilege('authenticated', 'public.memberships', 'account_holder', 'select'), 'nobody reads memberships.account_holder directly';
+    assert has_column_privilege('authenticated', 'public.memberships', 'has_mandate', 'select'), 'has_mandate stays readable';
+    assert not has_function_privilege('anon', 'public.membership_bank(uuid[])', 'execute'), 'anon must not run membership_bank';
+
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.memberships where id = v_m and has_mandate;   assert n = 1, 'members.view sees that a mandate exists';
+    begin
+      perform iban from public.memberships where id = v_m;
+      assert false, 'members.view read an IBAN';
+    exception when insufficient_privilege then null; end;
+    select count(*) into n from public.membership_bank(array[v_m]);                   assert n = 0, 'members.view gets no bank data';
+    select count(*) into n from public.contact_changes(v_c);                          assert n >= 1, 'the card code change is in the history';
+    select count(*) into n from public.contact_changes(v_c) where old ? 'member_code' or new ? 'member_code'; assert n = 0, 'the history hides card codes';
+    v_j := public.member_door_list(v_e);
+    assert not exists (select 1 from jsonb_array_elements(v_j) x where x ? 'code'), 'the door list carries no card codes';
+    assert exists (select 1 from jsonb_array_elements(v_j) x where x ->> 'contact_id' = v_c::text and x ->> 'code_hash' = encode(sha256(convert_to('BCDEFGHJKLMN', 'UTF8')), 'hex')), 'the door list carries the code hash';
+    reset role;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select iban into v_text from public.membership_bank(array[v_m]);                  assert v_text = 'DE02120300000000202051', 'members.manage gets the bank data';
+    reset role;
+
+    perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    select count(*) into n from public.membership_bank(array[v_m]);                   assert n = 0, 'B gets no bank data of A';
+    reset role;
+  end;
+
   raise exception 'isolation: all checks passed';
 end $$;

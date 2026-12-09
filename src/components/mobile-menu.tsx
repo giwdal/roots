@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, IdCardIcon, LanguagesIcon, LogOutIcon, UserIcon } from "lucide-react"
 import { openMyMemberArea } from "@/app/(app)/actions"
 import { signOut } from "@/app/login/actions"
+import { pruneScanData } from "@/lib/door-device"
 import type { Me, SidebarLink } from "@/components/app-sidebar"
 import { ContentSheet, ContentSheetClose, ContentSheetTitle } from "@/components/content-sheet"
 import { setLocale } from "@/i18n/actions"
@@ -191,7 +192,7 @@ export function MobileMenu({ header, switchOrgs, groups, me }: { header: React.R
                 ))}
               </div>
             </div>
-            <form action={signOut}>
+            <form action={signOut} onSubmit={() => pruneScanData()}>
               <button type="submit" className={ROW}>
                 <LogOutIcon /> {t("auth.signOut")}
               </button>

@@ -26,7 +26,7 @@ import { loadFields, type FieldDef } from "@/lib/custom-fields"
 import type { Tables } from "@/lib/supabase/types"
 import { param, withParams, type SearchParams } from "@/lib/url"
 import { earliestEnd, INTERVALS, paidUntil, type Interval } from "@/members/dues"
-import { PAYMENT_METHODS } from "@/members/server"
+import { bankOf, MEMBERSHIP_COLS, NO_BANK, PAYMENT_METHODS, type Bank } from "@/members/server"
 import { IdCard } from "@/members/id-card"
 import { DueBadge, isOverdueDue, MemberStateBadge, memberState } from "../badges"
 import { DateField, Field, MandateFields, MembershipFields, TYPE_COLS, type Type } from "../membership-parts"
@@ -70,7 +70,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
   // Nothing open: the next period starts the day after "Bezahlt bis" (still to be generated).
   const nextPeriod = !nextDue && until && interval !== "none" && !m.ends_on ? new Date(Date.parse(`${until}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : null
   // Paid by direct debit: a mandate and SEPA chosen (or left automatic). Then the next step is the SEPA run.
-  const bySepa = !!m.iban && (m.payment_method === "sepa" || !m.payment_method)
+  const bySepa = !!m.has_mandate && (m.payment_method === "sepa" || !m.payment_method)
   const pausedNow = !!m.paused_from && (!m.paused_until || m.paused_until >= now)
   const fee = m.fee_cents ?? type?.fee_cents ?? 0
   const sheet = param(sp, "edit") === "details" ? "edit" : param(sp, "edit") === "bank" ? "bank" : (["pause", "cancel"] as const).find((x) => x === param(sp, "new"))
@@ -118,7 +118,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
     prop("payment_method", t("membership.paymentMethod"), m.payment_method, {
       kind: "choice",
       options: PAYMENT_METHODS.map((x) => ({ value: x, label: t.dynamic(`membership.paymentMethods.${x}`) })),
-      emptyLabel: m.iban ? t("membership.paymentAutoSepa") : t("membership.paymentAutoTransfer"),
+      emptyLabel: m.has_mandate ? t("membership.paymentAutoSepa") : t("membership.paymentAutoTransfer"),
     }),
     prop("fee_free_until", t("membership.feeFreeUntil"), m.fee_free_until, { kind: "date", display: m.fee_free_until ? t.date(m.fee_free_until) : undefined }),
     {
@@ -128,12 +128,13 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
           {m.iban ? <span className="font-mono text-xs">{m.iban.replace(/(.{4})/g, "$1 ").trim()}</span> : <span className="text-muted-foreground">{t("common.emptyValue")}</span>}
         </Link>
       ) : (
-        m.iban && <span className="font-mono text-xs">{m.iban.replace(/(.{4})/g, "$1 ").trim()}</span>
+        // Bank details only for members.manage (#37); everyone else sees that a mandate exists.
+        m.has_mandate && (m.iban ? <span className="font-mono text-xs">{m.iban.replace(/(.{4})/g, "$1 ").trim()}</span> : t("membership.mandateOnFile"))
       ),
     },
-    m.iban && m.account_holder && { label: t("membership.accountHolder"), value: m.account_holder },
-    m.iban && { label: t("membership.mandateRef"), value: m.mandate_ref },
-    m.iban && { label: t("membership.mandateSigned"), value: m.mandate_signed_on && t.date(m.mandate_signed_on) },
+    m.has_mandate && m.account_holder && { label: t("membership.accountHolder"), value: m.account_holder },
+    m.has_mandate && { label: t("membership.mandateRef"), value: m.mandate_ref },
+    m.has_mandate && { label: t("membership.mandateSigned"), value: m.mandate_signed_on && t.date(m.mandate_signed_on) },
     ...(active ? customInlineItems(t, defs, m.custom, patchMembership, m.id) : customDetails(t, defs, m.custom)),
     prop("note", t("membership.note"), m.note, { kind: "textarea", display: m.note ? <span className="whitespace-pre-line">{m.note}</span> : undefined }),
   ]
@@ -464,13 +465,15 @@ export default async function MembershipPage({ params, searchParams }: { params:
   const ctx = await requirePerm("members.view")
   const t = await getT()
   const sp = await searchParams
-  const [{ data: m }, { data: types }, defs] = await Promise.all([
-    ctx.supabase.from("memberships").select("*, contacts(id, first_name, last_name, company, email, phone, member_code)").eq("id", id).eq("org_id", ctx.org.id).maybeSingle(),
+  const canManage = ctx.can("members.manage")
+  const [{ data: m }, { data: types }, defs, bank] = await Promise.all([
+    ctx.supabase.from("memberships").select(`${MEMBERSHIP_COLS}, contacts(id, first_name, last_name, company, email, phone, member_code)` as const).eq("id", id).eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("membership_types").select(TYPE_COLS).eq("org_id", ctx.org.id).order("name"),
     loadFields(ctx.supabase, ctx.org.id, "memberships"),
+    canManage ? bankOf(ctx.supabase, [id]) : Promise.resolve(new Map<string, Bank>()),
   ])
   if (!m) notFound()
-  return <MembershipBody t={t} ctx={ctx} m={m} types={types ?? []} defs={defs} sp={sp} canManage={ctx.can("members.manage")} />
+  return <MembershipBody t={t} ctx={ctx} m={{ ...m, ...(bank.get(id) ?? NO_BANK) }} types={types ?? []} defs={defs} sp={sp} canManage={canManage} />
 }
 
 export const instant = false

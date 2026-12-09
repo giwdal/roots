@@ -137,7 +137,8 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
                 ? [
                     row(t("forms.fields.membershipType"), types?.find((x) => x.id === sub.data.membership!.type_id)?.name ?? "–"),
                     sub.data.membership.starts_on && row(t("forms.fields.startsOn"), t.date(sub.data.membership.starts_on)),
-                    sub.data.membership.iban && row("IBAN", sub.data.membership.iban),
+                    // full IBAN only for members.manage (#37), like the API's masked value
+                    sub.data.membership.iban && row("IBAN", ctx.can("members.manage") ? sub.data.membership.iban : `${sub.data.membership.iban.slice(0, 4)}…${sub.data.membership.iban.slice(-4)}`),
                     sub.data.membership.account_holder && row(t("forms.accountHolder"), sub.data.membership.account_holder),
                   ]
                 : []),

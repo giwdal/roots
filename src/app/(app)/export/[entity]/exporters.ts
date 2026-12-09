@@ -6,6 +6,9 @@ import type { getContext } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
 import type { Table } from "@/lib/export"
 import { MEMBER_FIELDS } from "@/members/fields"
+import { bankOf } from "@/members/server"
+
+const BANK_KEYS = ["membership.account_holder", "membership.iban", "membership.bic"]
 import { monthOf } from "@/lib/time"
 import { minutes } from "@/shifts/time"
 import { payrollMonth } from "@/hr/server"
@@ -193,7 +196,7 @@ export const EXPORTERS: Record<string, Exporter> = {
       const rows = await all((from, to) => {
         let query = ctx.supabase
           .from("memberships")
-          .select("member_no, starts_on, ends_on, account_holder, iban, bic, mandate_ref, mandate_signed_on, types:membership_types(name), contacts!inner(*)")
+          .select("id, member_no, starts_on, ends_on, mandate_ref, mandate_signed_on, types:membership_types(name), contacts!inner(*)")
           .eq("org_id", ctx.org.id)
           .is("deleted_at", null)
           .order("number")
@@ -205,24 +208,28 @@ export const EXPORTERS: Record<string, Exporter> = {
         if (q) query = matchWords(query, q, CONTACT_SEARCH, { referencedTable: "contacts" })
         return query
       })
-      const memberCols = MEMBER_FIELDS.map((f) => f.key)
+      // Bank details only for members.manage (#37); for everyone else the columns are left out.
+      const bank = ctx.can("members.manage") ? await bankOf(ctx.supabase, rows.map((m) => m.id)) : null
+      const fields = MEMBER_FIELDS.filter((f) => bank || !BANK_KEYS.includes(f.key))
+      const memberCols = fields.map((f) => f.key)
       return {
-        headers: [...CONTACT_FIELDS.map((f) => label(t, f.label)), ...MEMBER_FIELDS.map((f) => label(t, f.label))],
+        headers: [...CONTACT_FIELDS.map((f) => label(t, f.label)), ...fields.map((f) => label(t, f.label))],
         rows: rows.map((m) => [
           ...contactCells(m.contacts as unknown as Record<string, unknown>),
-          ...memberCols.map((k) =>
-            ({
+          ...memberCols.map((k) => {
+            const b = bank?.get(m.id)
+            return ({
               "membership.type": m.types?.name,
               "membership.starts_on": m.starts_on,
               "membership.ends_on": m.ends_on,
               "membership.number": m.member_no,
-              "membership.account_holder": m.account_holder,
-              "membership.iban": m.iban,
-              "membership.bic": m.bic,
+              "membership.account_holder": b?.account_holder,
+              "membership.iban": b?.iban,
+              "membership.bic": b?.bic,
               "membership.mandate_ref": m.mandate_ref,
               "membership.mandate_signed_on": m.mandate_signed_on,
-            })[k] ?? "",
-          ),
+            })[k] ?? ""
+          }),
         ]),
       }
     },

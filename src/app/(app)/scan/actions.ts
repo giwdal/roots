@@ -3,6 +3,7 @@
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
+import { refresh } from "next/cache"
 import { back } from "@/lib/url"
 import { activationResult, startActivation } from "@/members/door-activate"
 import { isMemberCode, memberDoor, memberDoorList, queuedMember, type MemberAtDoor } from "@/members/door"
@@ -134,11 +135,11 @@ export async function guestCheckIn(fd: FormData) {
   if (fd.get("undo") === "1") {
     const { error } = await ctx.supabase.from("guest_checkins").delete().eq("entry_id", entry).eq("event_id", event).eq("org_id", ctx.org.id)
     if (error) back(here, { error: dbError(t, error) })
-    back(here, { ok: t("door.undone") })
+    return refresh() // in place: the row shows the new state (a redirect would flash the whole page)
   }
   const { error } = await ctx.supabase.from("guest_checkins").insert({ org_id: ctx.org.id, entry_id: entry, event_id: event })
   if (error) back(here, { error: error.code === "23505" ? t("door.already") : dbError(t, error) })
-  back(here, { ok: t("door.checkedIn", { name: String(fd.get("name") ?? "") }) })
+  refresh()
 }
 
 export async function ticketDoorCheckIn(fd: FormData) {
@@ -146,7 +147,7 @@ export async function ticketDoorCheckIn(fd: FormData) {
   const here = `/scan?${new URLSearchParams({ event, tab: String(fd.get("tab") || "tickets"), q: String(fd.get("q") ?? "") })}`
   const t = await getT()
   const r = await checkIn(event, String(fd.get("code") ?? ""))
-  if (r.result === "ok") back(here, { ok: t("door.checkedIn", { name: r.holder ?? String(fd.get("code")) }) })
+  if (r.result === "ok") return refresh()
   back(here, { error: r.message ?? t.dynamic(`tickets.scanResult.${r.result}`) })
 }
 
@@ -163,7 +164,7 @@ export async function ticketDoorUndo(fd: FormData) {
   } catch (e) {
     back(here, { error: e instanceof Error && e.message.includes(".") ? t.dynamic(e.message) : dbError(t, e as { message: string }) })
   }
-  back(here, { ok: t("door.undone") })
+  refresh()
 }
 
 // Door lists → "Stornieren" sheet: void the ticket, with or without giving the money back (refund = payments.refund).
@@ -196,7 +197,7 @@ export async function memberDoorCheckIn(fd: FormData) {
   } catch (e) {
     back(here, { error: dbError(t, e as { message: string }) })
   }
-  if (r!.result === "ok") back(`${here}&in=1`, { ok: t("door.checkedIn", { name: r!.name ?? "" }) })
+  if (r!.result === "ok") return refresh() // the card then shows the green "Eingecheckt" (checked in just now)
   back(here, { error: t.dynamic(`door.member.${r!.result}`) })
 }
 

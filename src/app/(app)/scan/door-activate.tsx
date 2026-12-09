@@ -45,11 +45,8 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
     if (m.result === "ok" || m.result === "already") {
       setPhase({ kind: "done", name })
       doorChanged()
-      // Reload with a toast (like the other door actions): the person now shows as a member on this page.
-      const sp = new URLSearchParams(window.location.search)
-      sp.set("ok", t("door.activate.done", { name }))
-      sp.set("in", "1") // the card says "Eingecheckt" (the toast param goes, this one stays)
-      router.replace(`?${sp}`, { scroll: false })
+      // Reload in place: the person now shows as a member, checked in just now (green card).
+      router.refresh()
     } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed") })
   }
   const handle = async (r: DoorPay) => {

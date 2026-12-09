@@ -470,6 +470,9 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
 // Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
 // "Einlassen", or without a running one "Mitgliedschaft hinzufügen" (any active type, paid here); below, a short version
 // of the contact and what happened with them, so the box office can decide (e.g. "had a trial already").
+// Checked in within the last minute (server render time).
+const justNow = (at: string | null | undefined) => !!at && Date.now() - new Date(at).getTime() < 60_000
+
 async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; who?: string; sp: Record<string, string | string[] | undefined> }) {
   const ctx = await getContext()
   const t = await getT()
@@ -478,9 +481,9 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q ?? "" }),
     valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
   ])
-  // Right after letting in (check-in or paid activation) the card is read again and says "already": `in=1` means it
-  // was this let-in, so it shows the green "Eingecheckt" with an OK that clears the search for the next person.
-  const justIn = param(sp, "in") === "1"
+  // Right after letting in (check-in or paid activation) the card is read again and says "already": checked in within
+  // the last minute counts as this let-in, so it shows the green "Eingecheckt" with an OK that clears the search.
+  const justIn = member?.result === "already" && justNow(member.checked_in_at)
   const person = member && member.result !== "invalid" ? (member.result === "already" && justIn ? { ...member, result: "ok" as const } : member) : null
   const running = person?.state === "active" || person?.state === "upcoming"
   const [history, types, offer] = person
@@ -488,11 +491,11 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     : [null, [], null]
   return (
     <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error", "in"]} />
+      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error"]} />
       {person && (
         <div className="relative">
           <Link
-            href={withParams(sp, { who: undefined, ok: undefined, error: undefined, in: undefined })}
+            href={withParams(sp, { who: undefined, ok: undefined, error: undefined })}
             aria-label={t("common.close")}
             className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -511,7 +514,7 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
             </form>
           )}
           {person.result === "ok" && (
-            <Button render={<Link href={withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined, in: undefined })} />} nativeButton={false} size="lg" className="w-full sm:w-fit">
+            <Button render={<Link href={withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })} />} nativeButton={false} size="lg" className="w-full sm:w-fit">
               {t("door.member.next")}
             </Button>
           )}

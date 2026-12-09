@@ -1,13 +1,17 @@
 import type { T } from "@/i18n/translate"
 import { qrSvg } from "@/tickets/server"
-import { PrintButton } from "./print-button"
+import { asLabel, DEFAULT_LABEL, LABEL_KEYS, labelText, type LabelKey } from "./card-pdf"
+import { CardPrintMenu } from "./print-menu"
 
 // The member card (Mitgliedskarte): credit-card size, shown in the portal (digital, after the email login) and in the
-// app; "Drucken" prints only the card. White paper with black text on purpose (printed cards, scanners need
+// app; "Karte drucken" asks for the format: a Dymo label (`pdfHref?label=<key>`, a label PDF in a new tab, the org's
+// `standard` label first, src/members/card-pdf.ts) or "Normaler Drucker" (prints only the card from this page). White paper with black text on purpose (printed cards, scanners need
 // dark-on-light). The QR holds the card code; the member number works at the door too.
 // `large`: the member area's card view (as wide as the screen allows, centred, bigger text) to show at the door.
-export async function IdCard({ t, org, name, number, type, code, large, status }: { t: T; org: string; name: string; number: string | null; type: string | null; code: string; large?: boolean; status?: string }) {
+export async function IdCard({ t, org, name, number, type, code, large, status, pdfHref, standard }: { t: T; org: string; name: string; number: string | null; type: string | null; code: string; large?: boolean; status?: string; pdfHref: string; standard?: string | null }) {
   const svg = await qrSvg(code)
+  const first = asLabel(standard) ?? DEFAULT_LABEL
+  const labels: LabelKey[] = [first, ...LABEL_KEYS.filter((k) => k !== first)]
   return (
     <div className={`grid gap-3 ${large ? "justify-items-center" : "justify-items-start"}`}>
       <style>{`@media print { body * { visibility: hidden !important } .id-card, .id-card * { visibility: visible !important }
@@ -25,7 +29,12 @@ export async function IdCard({ t, org, name, number, type, code, large, status }
           <span className="font-mono text-[0.65rem] tracking-wider opacity-60">{code}</span>
         </div>
       </div>
-      <PrintButton label={t("membership.cardPrint")} />
+      <CardPrintMenu
+        label={t("membership.cardPrint")}
+        dymo={t("membership.cardPrintDymo")}
+        normal={t("membership.cardPrintNormal")}
+        items={labels.map((k) => ({ href: `${pdfHref}?label=${k}`, label: k === first ? t("membership.cardLabelStandard", { label: labelText(k) }) : labelText(k) }))}
+      />
     </div>
   )
 }

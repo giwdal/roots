@@ -11,7 +11,7 @@ import { textHtml } from "@/letters/server"
 import { sendOrgEmail } from "@/lib/org-email"
 import { refreshPublicFromApi } from "@/lib/public-cache"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
-import { day, ts, type Db } from "./shared"
+import { day, Pdf, ts, type Db } from "./shared"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
 // Documents are rendered in the org's document language (German for now), like the App's print view for German users.
@@ -112,8 +112,6 @@ const toDraft = ({ items, recipient_vat_id, ...h }: HeaderIn): [DraftHeader, Dra
   items?.map((i) => ({ ...i, description: i.description?.trim() || null, quantity: Math.round(i.quantity * 1000) / 1000 })),
 ]
 const hasHeader = (b: HeaderIn) => Object.values(b).some((v) => v !== undefined)
-
-const Pdf = z.object({ filename: z.string(), content_type: z.literal("application/pdf"), data: z.string().describe("The PDF, base64-encoded") })
 
 async function documentPdf(db: Db, orgId: string, id: string) {
   const { data: org } = await db.from("orgs").select("id, name, logo_path").eq("id", orgId).single()

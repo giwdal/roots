@@ -9,10 +9,11 @@ import { validRangeFormat } from "@/lib/number-ranges"
 import { isPaused, type Interval } from "@/members/dues"
 import { memberDoor } from "@/members/door"
 import { readVisitTypes } from "@/members/visit-rule"
+import { DEFAULT_LABEL, LABEL_KEYS } from "@/members/card-pdf"
 import { compact, CREDITOR_ID, type Fail } from "@/members/server"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { ImportResult, trashRow } from "./contacts"
-import { berlinToday, Custom, day, ts, type Db } from "./shared"
+import { berlinToday, Custom, day, Pdf, ts, type Db } from "./shared"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
 const en = createT("en", messages.en) // API messages
@@ -91,8 +92,9 @@ const Settings = z.object({
   iban: z.string().nullable().describe("Masked (first 4 and last 4 characters)"),
   bic: z.string().nullable(),
   due_day: z.number().int().describe("Day of month fees are due (1–28)"),
+  card_label: z.enum(LABEL_KEYS).describe("Dymo label for the member card PDF: s0929100 = 89×51 mm, s0722560 = 89×41 mm, s0929110 = 106×62 mm"),
 })
-const SETTINGS_DEFAULTS = { number_format: "{N}", number_start: 1, creditor_name: null, creditor_id: null, iban: null, bic: null, due_day: 15 }
+const SETTINGS_DEFAULTS = { number_format: "{N}", number_start: 1, creditor_name: null, creditor_id: null, iban: null, bic: null, due_day: 15, card_label: DEFAULT_LABEL }
 
 const Membership = z.object({
   id: uuid,
@@ -256,7 +258,7 @@ export const endpoints: Endpoint[] = [
     response: Settings,
     async handler({ db, orgId }) {
       const [{ data }, { data: range }] = await Promise.all([
-        db.from("member_settings").select("creditor_name, creditor_id, iban, bic, due_day").eq("org_id", orgId).maybeSingle(),
+        db.from("member_settings").select("creditor_name, creditor_id, iban, bic, due_day, card_label").eq("org_id", orgId).maybeSingle(),
         db.from("number_ranges").select("format, next_number").eq("org_id", orgId).eq("kind", "member").maybeSingle(),
       ])
       const s = { ...SETTINGS_DEFAULTS, ...data, ...(range && { number_format: range.format, number_start: range.next_number }) }
@@ -279,6 +281,7 @@ export const endpoints: Endpoint[] = [
         iban: z.string().max(40).nullable(),
         bic: z.string().max(11).nullable(),
         due_day: z.number().int().min(1).max(28),
+        card_label: z.enum(LABEL_KEYS),
       })
       .partial()
       .strict(),
@@ -286,10 +289,10 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, body }) {
       const { number_format, number_start, ...rest } = body
       const [{ data: cur }, { data: range }] = await Promise.all([
-        db.from("member_settings").select("creditor_name, creditor_id, iban, bic, due_day").eq("org_id", orgId).maybeSingle(),
+        db.from("member_settings").select("creditor_name, creditor_id, iban, bic, due_day, card_label").eq("org_id", orgId).maybeSingle(),
         db.from("number_ranges").select("format, next_number").eq("org_id", orgId).eq("kind", "member").maybeSingle(),
       ])
-      const next = { creditor_name: null, creditor_id: null, iban: null, bic: null, due_day: 15, ...cur, ...rest }
+      const next = { creditor_name: null, creditor_id: null, iban: null, bic: null, due_day: 15, card_label: DEFAULT_LABEL, ...cur, ...rest }
       const row = { ...next, creditor_name: next.creditor_name || null, iban: compact(next.iban), bic: compact(next.bic), creditor_id: compact(next.creditor_id) }
       if (row.iban && !ibanValid(row.iban)) throw new ApiError(422, "iban_invalid", en("membership.ibanInvalid"))
       if (row.bic && !bicValid(row.bic)) throw new ApiError(422, "bic_invalid", en("membership.bicInvalid"))
@@ -394,6 +397,21 @@ export const endpoints: Endpoint[] = [
     summary: "Get a membership",
     response: Membership,
     handler: ({ db, orgId, params }) => getMembership(db, orgId, params.id),
+  }),
+  endpoint({
+    method: "GET",
+    path: "/members/{id}/card",
+    permission: "members.view",
+    tag: "Members",
+    summary: "Member card as PDF (Dymo label)",
+    description: "One page in the size of the label (member settings card_label, or ?label=). QR code with the member code, name, number, type. Pure black for thermal printers. 404 when the contact has no member code.",
+    query: z.object({ label: z.enum(LABEL_KEYS).optional() }),
+    response: Pdf,
+    async handler({ db, orgId, params, query }) {
+      const card = await members.memberCardPdf(db, orgId, params.id, query.label)
+      if (!card) throw notFound()
+      return { filename: card.filename, content_type: "application/pdf" as const, data: Buffer.from(card.bytes).toString("base64") }
+    },
   }),
   endpoint({
     method: "POST",

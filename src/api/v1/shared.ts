@@ -8,6 +8,7 @@ export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("YYYY-MM-DD"
 export const Custom = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).describe("Custom fields of the org: { key: value }")
 export const berlinToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 export type Db = Parameters<Endpoint["handler"]>[0]["db"]
+export const Pdf = z.object({ filename: z.string(), content_type: z.literal("application/pdf"), data: z.string().describe("The PDF, base64-encoded") })
 export const dbFail = () => new ApiError(500, "internal", "Database error.")
 
 // Public images (event picture, org logo): the raw body is the image; same rules + storage as the App's <ImageForm>.

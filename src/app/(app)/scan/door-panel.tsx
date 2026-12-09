@@ -38,7 +38,9 @@ export function DoorPanel({ tone = "idle", icon, title, subtitle, eyebrow, close
 }
 
 /** The person inside a panel: big name, one muted line, chips. */
-export function PanelPerson({ name, meta, children }: { name: string; meta?: string; children?: React.ReactNode }) {
+export function PanelPerson({ name, meta, children }: { name?: string; meta?: string; children?: React.ReactNode }) {
+  // Without a name (the panel's title already is the person): just the badges.
+  if (!name) return children ? <div className="flex flex-wrap gap-1.5">{children}</div> : null
   return (
     <div className="grid gap-2 rounded-xl bg-background/60 p-4">
       <p className="text-2xl font-semibold break-words md:text-3xl">{name}</p>

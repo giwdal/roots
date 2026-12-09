@@ -13,7 +13,7 @@ export const memberClear = (m: MemberAtDoor) => m.result === "member" && m.state
 export function MemberCard({ t, m, actions, close, children }: { t: T; m: MemberAtDoor; actions?: React.ReactNode; close?: React.ReactNode; children?: React.ReactNode }) {
   const time = (at?: string | null) => (at ? t.date(at, { timeStyle: "short" }) : "")
   const ended = m.result === "member" && (m.state === "ended" || m.state === "none")
-  const [tone, icon, title, subtitle]: [Tone, React.ReactNode, string, string | undefined] =
+  const status: [Tone, React.ReactNode, string, string | undefined] | null =
     m.result === "ok"
       ? ["ok", <CheckIcon key="i" />, t("door.screen.in"), t("door.screen.inAt", { time: time(m.checked_in_at) })]
       : m.result === "already"
@@ -26,12 +26,22 @@ export function MemberCard({ t, m, actions, close, children }: { t: T; m: Member
               ? ["warn", <UsersIcon key="i" />, t("door.member.limit"), t("door.member.limitHint")]
               : ended
                 ? ["bad", <XIcon key="i" />, t("door.screen.denied"), t.dynamic(`door.member.state.${m.state === "none" ? "ended" : m.state}`)]
-                : memberClear(m)
-                  ? ["idle", <UserIcon key="i" />, t("door.member.member"), m.last_visit ? t("door.member.lastVisit", { date: t.date(m.last_visit, { dateStyle: "medium" }) }) : undefined]
-                  : ["warn", <UserIcon key="i" />, t("door.member.member"), t("door.screen.decide")]
+                : null
+  // A running membership: the person is the headline (name, then type · number), no extra "Mitglied" title.
+  const meta = [m.type, m.member_no].filter(Boolean).join(" · ") || undefined
+  const named = !status
+  const [tn, icn, ttl, sub] = status ?? []
+  const lastVisit = m.last_visit ? t("door.member.lastVisit", { date: t.date(m.last_visit, { dateStyle: "medium" }) }) : undefined
   return (
-    <DoorPanel tone={tone} icon={icon} title={title} subtitle={subtitle} close={close} actions={actions}>
-      <PanelPerson name={m.name ?? "–"} meta={[m.type, m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ") || undefined}>
+    <DoorPanel
+      tone={named ? (memberClear(m) ? "idle" : "warn") : tn!}
+      icon={named ? <UserIcon /> : icn}
+      title={named ? (m.name ?? "–") : ttl!}
+      subtitle={named ? [meta, memberClear(m) ? lastVisit : t("door.screen.decide")].filter(Boolean).join(" · ") : sub}
+      close={close}
+      actions={actions}
+    >
+      <PanelPerson name={named ? undefined : (m.name ?? "–")} meta={named ? undefined : meta}>
         {m.state && m.state !== "none" && m.state !== "active" && <Badge variant="destructive">{t.dynamic(`door.member.state.${m.state}`)}</Badge>}
         {m.state === "active" && m.ends_on && <Badge variant="outline">{t("membership.state.ending", { date: t.date(m.ends_on) })}</Badge>}
         {m.paused && <Badge variant="destructive">{m.paused_until ? t("membership.state.pausedUntil", { date: t.date(m.paused_until) }) : t("membership.state.paused")}</Badge>}

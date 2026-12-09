@@ -75,7 +75,7 @@ export async function doorHistory(orgId: string, contactId: string) {
   const [{ data: c }, { data: ms }, { data: ts }, { data: os }] = await Promise.all([
     db().from("contacts").select("email, phone, tags, created_at").eq("id", contactId).eq("org_id", orgId).is("deleted_at", null).maybeSingle(),
     db().from("memberships").select("starts_on, ends_on, member_no, types:membership_types(name)").eq("contact_id", contactId).eq("org_id", orgId).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10),
-    db().from("tickets").select("status, checked_in_at, created_at, events(title, starts_at), ticket_types(name)").eq("contact_id", contactId).eq("org_id", orgId).order("created_at", { ascending: false }).limit(10),
+    db().from("tickets").select("status, checked_in_at, created_at, events!inner(title, starts_at), ticket_types(name)").eq("contact_id", contactId).eq("org_id", orgId).is("events.deleted_at", null).order("created_at", { ascending: false }).limit(10),
     db().from("shop_orders").select("number, status, placed_at, created_at, pay_orders(amount_total)").eq("contact_id", contactId).eq("org_id", orgId).not("placed_at", "is", null).order("created_at", { ascending: false }).limit(10),
   ])
   if (!c) return null

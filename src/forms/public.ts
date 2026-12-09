@@ -89,9 +89,11 @@ export async function submitPublicForm(
   if (gate.link) await markLinkUsed(gate.link.id, row.id)
   let payUrl: string | undefined
   let cash: number | undefined
-  if (direct && r.data.payment === "online" && urls) {
-    // Online payment: like the door, the membership only comes into being once the money is in (activate_membership
-    // via the order's metadata.activate); an abandoned payment leaves a contact and an unaccepted submission, no member.
+  // Online payment without a SEPA mandate (e.g. a trial): like the door, the membership only comes into being once the
+  // money is in (activate_membership via the order's metadata.activate); an abandoned payment leaves a contact and an
+  // unaccepted submission, no member. With a mandate the member exists at once (below) and the first dues are paid
+  // online, in cash or stay open for the next direct debit.
+  if (direct && r.data.payment === "online" && urls && !r.data.membership?.iban) {
     try {
       contactId = await upsertContact(db, org.id, r.data, tags)
       await db.from("form_submissions").update({ contact_id: contactId }).eq("id", row.id)
@@ -124,6 +126,18 @@ export async function submitPublicForm(
       if (r.data.payment) {
         const due = await firstDues(db, org.id, m.membershipId, form, r.data.membership!.type_id)
         if (due.total > 0 && r.data.payment === "cash") cash = due.total
+        if (due.total > 0 && r.data.payment === "online" && urls) {
+          const order = await createOrder({
+            orgId: org.id,
+            sourceModule: "members",
+            sourceId: m.membershipId,
+            customerEmail: r.data.contact.email ?? undefined,
+            customerName: [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ") || undefined,
+            metadata: { due_ids: due.ids },
+            items: due.lines,
+          })
+          payUrl = await startCheckout(order, { successUrl: `${urls.done}&o=${order}`, cancelUrl: urls.unpaid })
+        }
       }
     } catch (e) {
       // The submission is stored either way; the board can still accept it by hand under Einsendungen.

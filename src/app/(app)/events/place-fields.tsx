@@ -56,7 +56,7 @@ export function PlaceFields({ places, ev }: { places: Place[]; ev?: Values }) {
             items={places.map((p) => p.id)}
             filteredItems={items}
             itemToStringLabel={labelOf}
-            value={loc && loc !== "new" ? loc : null}
+            value={loc === "new" ? CREATE + term : loc || null}
             onValueChange={pick}
             inputValue={q}
             onInputValueChange={(x: string) => {

@@ -787,6 +787,7 @@ begin
   begin
     insert into public.events (org_id, title, slug, starts_at, status, capacity) values (org_a, 'Voll', 'voll', now() + interval '7 days', 'published', 1) returning id into v_ev;
     insert into public.ticket_types (org_id, event_id, name, price) values (org_a, v_ev, 'Frei', 0) returning id into v_type;
+    select remaining into n from public.ticket_availability(v_ev) where type_id = v_type;    assert n = 1, 'a type without quota is capped only by the event capacity';
     insert into public.pay_orders (org_id, amount_total, source_module) values (org_a, 0, 'tickets') returning id into v_o1;
     insert into public.pay_orders (org_id, amount_total, source_module) values (org_a, 0, 'tickets') returning id into v_o2;
     set local role service_role;
@@ -1524,6 +1525,9 @@ begin
     v_j := public.member_door(v_x, '', v_c, true);              assert v_j->>'result' = 'ok' and (v_j->>'visits')::int = 0, 'non-counting check-in lets in but does not count';
     select count(*) into n from public.tickets where event_id = v_x and contact_id = v_c and status = 'used'; assert n = 1, 'non-counting check-in is a used ticket (real headcount)';
     v_j := public.member_door(v_e1, '', v_c, true);             assert (v_j->>'visits')::int = 1, 'counting check-in counts';
+    reset role;  -- door_stats is service_role only
+    assert (public.door_stats(v_e1)->>'door_in')::int = 0, 'member check-ins are not door sales';
+    set local role authenticated;
     v_j := public.member_door(v_e2, '', v_c, true);             assert (v_j->>'visits')::int = 2, 'second counts';
     v_j := public.member_door(v_e2, '', v_c, false);            assert v_j->>'result' = 'already', 'already beats limit';
     v_j := public.member_door(v_x2, '', v_c, false);            assert (v_j->>'event_counts')::boolean = false, 'an event without a type does not count under a list';

@@ -478,7 +478,8 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q ?? "" }),
     valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
   ])
-  const person = member && member.result !== "invalid" ? member : null
+  // Right after "Einchecken" the card is read again and says "already": the action's `ok` means it was this let-in.
+  const person = member && member.result !== "invalid" ? (member.result === "already" && param(sp, "ok") ? { ...member, result: "ok" as const } : member) : null
   const running = person?.state === "active" || person?.state === "upcoming"
   const [history, types, offer] = person
     ? await Promise.all([doorHistory(ctx.org.id, who!), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])

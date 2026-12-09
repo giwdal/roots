@@ -10,6 +10,7 @@ import { loadFields, patchCustom, readCustom } from "@/lib/custom-fields"
 import { validRangeFormat } from "@/lib/number-ranges"
 import { INTERVALS, PRORATE_BY, type ProrateBy } from "@/members/dues"
 import { readVisitTypes } from "@/members/visit-rule"
+import { asLabel, DEFAULT_LABEL } from "@/members/card-pdf"
 import * as members from "@/members/server"
 import { compact, CREDITOR_ID, PAYMENT_METHODS, today, type Fail } from "@/members/server"
 import { bicValid, ibanValid, moneyCents } from "@/lib/inputs"
@@ -282,6 +283,7 @@ export async function saveSettings(fd: FormData) {
     iban,
     bic,
     due_day: Math.min(28, Math.max(1, Math.floor(Number(fd.get("due_day")) || 15))),
+    card_label: asLabel(fd.get("card_label")) ?? DEFAULT_LABEL,
   })
   if (error) back(SETUP, { error: dbError(t, error) })
   back(SETUP, { ok: t("membership.settingsSaved") })

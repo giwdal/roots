@@ -16,7 +16,7 @@ import { acceptSubmission, rejectSubmission } from "../../actions"
 import { SubmissionBadge } from "../../badges"
 import { formHeader } from "../header"
 
-const STATUSES = ["new", "accepted", "rejected", "all"] as const
+const STATUSES = ["new", "accepted", "rejected", "pending", "all"] as const
 
 // Einsendungen: an inbox. Opens on "Neu" while there are new ones; a submission opens in a sheet with every answer by
 // its label, the linked contact / membership and Annehmen · Ablehnen (both ask first).

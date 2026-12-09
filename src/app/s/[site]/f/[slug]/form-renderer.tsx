@@ -61,6 +61,8 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
   }
 
   const field = (e: Extract<Element, { kind: "field" }>) => {
+    // A form that offers exactly one type (e.g. a trial sign-up) doesn't ask: the type is given.
+    if (e.field === "membership.type" && offeredTypes.length === 1) return <input key={e.id} type="hidden" name={e.field} value={offeredTypes[0].id} />
     const custom = e.field.startsWith("custom.") ? form.custom_fields.find((d) => `custom.${d.key}` === e.field) : undefined
     const builtin = CONTACT_INPUTS[e.field] ?? MEMBERSHIP_INPUTS[e.field]
     const label = e.label || custom?.label || (builtin ? t.dynamic(builtin.label) : e.field)
@@ -127,6 +129,22 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
           <p key={e.id} className="whitespace-pre-line text-sm">
             {linked(e.body, site)}
           </p>
+        ) : e.kind === "consent" && e.ask ? (
+          <fieldset key={e.id} className="grid gap-2">
+            <legend className="mb-1 text-sm font-medium">
+              {e.title || t("forms.kinds.consent")}
+              {e.required && <span aria-hidden> *</span>}
+            </legend>
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{linked(e.label, site)}</p>
+            <div className="flex gap-6">
+              {(["yes", "no"] as const).map((a) => (
+                <label key={a} className="flex min-h-8 items-center gap-2 text-sm">
+                  <input type="radio" name={`consent.${e.id}`} value={a} required={e.required} defaultChecked={v(`consent.${e.id}`) === a} className="size-4" />
+                  {t(a === "yes" ? "forms.answerYes" : "forms.answerNo")}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         ) : e.kind === "consent" ? (
           <label key={e.id} className="flex items-start gap-2 text-sm">
             <input type="checkbox" name={`consent.${e.id}`} required={e.required} defaultChecked={v(`consent.${e.id}`) === "on"} className="mt-0.5 size-4" />

@@ -3594,7 +3594,8 @@
     "subStatus": {
       "new": "New",
       "accepted": "Accepted",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "pending": "Unconfirmed"
     },
     "noSubmissions": "No submissions yet.",
     "person": "Person",
@@ -3675,7 +3676,25 @@
     "linkContact": "Contact (optional)",
     "linkContactPlaceholder": "Search or create a contact",
     "linkSend": "Send by email",
-    "confirmLinkSend": "Email the link to this person?"
+    "confirmLinkSend": "Email the link to this person?",
+    "answerYes": "Yes",
+    "answerNo": "No",
+    "answerName": "Name",
+    "consentAsk": "As a yes/no question",
+    "consentTitle": "Question (short)",
+    "confirmTitle": "Confirmation by email (double opt-in)",
+    "confirmHint": "Submissions wait until the person confirms the link in this email. Only then the contact, tags (e.g. newsletter) and membership are created and automations start. Unconfirmed ones are deleted after 30 days. Not for forms with a payment.",
+    "confirmOn": "Ask for confirmation by email",
+    "confirmSubjectLabel": "Subject",
+    "confirmBody": "Text",
+    "confirmDefaultSubject": "Please confirm your details",
+    "confirmDefaultBody": "<p>Hi {first_name},</p><p>please confirm your details:</p><p>{answers}</p><p>{confirm_button}</p>",
+    "confirmMissing": "The confirmation email needs a subject and a text.",
+    "confirmNoLink": "The confirmation email needs {confirm_button} or {confirm_link}.",
+    "confirmButton": "Confirm my details",
+    "confirmPrompt": "Please confirm that your details are correct.",
+    "confirmedText": "Thank you, your details are confirmed.",
+    "confirmInvalid": "This link is invalid or has already been used."
   },
   "export": {
     "button": "Export",

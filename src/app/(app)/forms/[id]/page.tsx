@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
 import { accessOf } from "@/forms/links"
+import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
+import { RichTextEditor } from "@/components/rich-text-editor"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
@@ -39,6 +41,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
       : []),
   ]
   const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
+  const confirm = confirmOf(form.settings)
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")
 
   return (
@@ -96,6 +99,21 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
         >
           <FormCard id="form-elements" title={t("forms.elements")} description={t(purpose === "membership" ? "forms.elementsHintMembership" : "forms.elementsHint")}>
             <ElementRows initial={form.elements as unknown as Element[]} fields={fields} membership={purpose === "membership"} disabled={!canManage} />
+          </FormCard>
+          <FormCard id="form-confirm" title={t("forms.confirmTitle")} description={t("forms.confirmHint")}>
+            <fieldset disabled={!canManage} className="grid gap-4">
+              <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                <input type="checkbox" name="confirm" value="on" defaultChecked={!!confirm} className="size-4 accent-primary" /> {t("forms.confirmOn")}
+              </label>
+              <div className="grid gap-2">
+                <Label htmlFor="s-confirm-subject">{t("forms.confirmSubjectLabel")}</Label>
+                <Input id="s-confirm-subject" name="confirm_subject" maxLength={200} defaultValue={confirm?.subject ?? t("forms.confirmDefaultSubject")} />
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("forms.confirmBody")}</Label>
+                <RichTextEditor name="confirm_body" defaultValue={confirm?.body ?? t("forms.confirmDefaultBody")} placeholders={CONFIRM_PLACEHOLDERS} disabled={!canManage} />
+              </div>
+            </fieldset>
           </FormCard>
         </RecordLayout>
         {canManage && <SaveBar />}

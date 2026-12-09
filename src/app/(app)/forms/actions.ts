@@ -50,6 +50,10 @@ export async function saveForm(fd: FormData) {
   const elements = readElements(String(fd.get("elements") ?? ""))
   const custom = (await loadFields(ctx.supabase, ctx.org.id, "contacts")).map((d) => d.key)
   if (!elements || checkElements(elements, form.purpose as Purpose, custom)) back(here, { error: t("forms.elementsInvalid") })
+  // Double opt-in: the mail's subject + body (rich text with placeholders) are needed while it's on.
+  const confirm = fd.get("confirm") === "on" ? { subject: str(fd, "confirm_subject", 200) ?? "", body: String(fd.get("confirm_body") ?? "").slice(0, 100_000) } : null
+  if (confirm && (!confirm.subject || !confirm.body.replace(/<[^>]+>/g, "").trim())) back(here, { error: t("forms.confirmMissing") })
+  if (confirm && !confirm.body.includes("confirm_")) back(here, { error: t("forms.confirmNoLink") })
   // The status changes through the header's actions (Veröffentlichen, ⋯ Schließen, Wieder öffnen), not the settings.
   const status = fd.get("publish") ? "published" : form.status
   const { error } = await ctx.supabase
@@ -60,7 +64,12 @@ export async function saveForm(fd: FormData) {
       status,
       intro: str(fd, "intro", 5000),
       success_text: str(fd, "success_text", 2000),
-      settings: { tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20), auto_accept: fd.get("auto_accept") === "on", access: fd.get("access") === "link" ? "link" : "public" },
+      settings: {
+        tags: parseTags(String(fd.get("tags") ?? "")).slice(0, 20),
+        auto_accept: fd.get("auto_accept") === "on",
+        access: fd.get("access") === "link" ? "link" : "public",
+        ...(confirm && { confirm }),
+      },
       elements: elements as never,
     })
     .eq("id", id)

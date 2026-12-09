@@ -5,7 +5,7 @@ type Variant = "success" | "warning" | "secondary" | "outline"
 
 // Status colours (docs/design/patterns.md §3): live = success, waiting for someone = warning, draft / done = neutral.
 const FORM: Record<string, Variant> = { published: "success", draft: "secondary", closed: "outline" }
-const SUB: Record<string, Variant> = { new: "warning", accepted: "success", rejected: "secondary" }
+const SUB: Record<string, Variant> = { pending: "outline", new: "warning", accepted: "success", rejected: "secondary" }
 
 /** A form's state (Entwurf, Veröffentlicht, Geschlossen). */
 export function FormBadge({ t, status }: { t: T; status: string }) {

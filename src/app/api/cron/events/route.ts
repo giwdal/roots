@@ -43,6 +43,7 @@ export async function GET(request: Request) {
   // Plans priced by count (team, members): once a day the number beyond what's included goes to Stripe (runs hourly; 02 UTC).
   if (new Date().getUTCHours() === 2) await reportCounts().catch(console.error)
   await expireTrials().catch(console.error) // trials given without payment end on their date
+  await createAdminClient().from("form_submissions").delete().eq("status", "pending").lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()) // double opt-in never confirmed: 30 days
   await createAdminClient().from("email_log").delete().lt("created_at", new Date(Date.now() - 90 * 86_400_000).toISOString()) // mail log: 90 days
   return NextResponse.json({ sent, emails, purged })
 }

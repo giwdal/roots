@@ -48,7 +48,7 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t.dynamic(`forms.kinds.${e.kind}`)}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                {e.kind === "field" ? label(e.field) : e.kind === "consent" ? e.label : e.kind === "text" ? e.body.slice(0, 80) : e.kind === "step" ? e.title : e.kind === "payment" ? t("forms.kinds.payment") : t("forms.mandate")}
+                {e.kind === "field" ? label(e.field) : e.kind === "consent" ? e.title || e.label : e.kind === "text" ? e.body.slice(0, 80) : e.kind === "step" ? e.title : e.kind === "payment" ? t("forms.kinds.payment") : t("forms.mandate")}
               </span>
               {!disabled && (
                 <div className="flex shrink-0 gap-1">
@@ -104,6 +104,15 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             ) : null}
             {e.kind === "consent" && (
               <div className="grid gap-2">
+                <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                  <input type="checkbox" checked={!!e.ask} onChange={(v) => patch(e.key, { ask: v.target.checked || undefined })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.consentAsk")}
+                </label>
+                {e.ask && (
+                  <>
+                    <Label htmlFor={`cq-${e.key}`}>{t("forms.consentTitle")}</Label>
+                    <Input id={`cq-${e.key}`} value={e.title ?? ""} onChange={(v) => patch(e.key, { title: v.target.value || undefined })} maxLength={200} disabled={disabled} />
+                  </>
+                )}
                 <Label htmlFor={`c-${e.key}`}>{t("forms.consentText")}</Label>
                 <Textarea id={`c-${e.key}`} rows={2} value={e.label} onChange={(v) => patch(e.key, { label: v.target.value })} maxLength={1000} disabled={disabled} />
                 <p className="text-xs text-muted-foreground">{t("forms.linksHint")}</p>

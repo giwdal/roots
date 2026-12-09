@@ -263,14 +263,14 @@ isOneToOne: false
                   ]
                 },"contacts": {
                   Row: {
-                    "birthday": string | null,"city": string | null,"company": string | null,"country": string | null,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"custom_search": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"first_name": string | null,"id": string,"last_name": string | null,"member_code": string | null,"org_id": string,"phone": string | null,"postal_code": string | null,"street": string | null,"tags": (string)[],"unsubscribed_at": string | null,"updated_at": string,"updated_by": string | null,"user_id": string | null
+                    "birthday": string | null,"city": string | null,"company": string | null,"country": string | null,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"custom_search": string | null,"deleted_at": string | null,"deleted_by": string | null,"email": string | null,"email_confirmed_at": string | null,"first_name": string | null,"id": string,"last_name": string | null,"member_code": string | null,"org_id": string,"phone": string | null,"postal_code": string | null,"street": string | null,"tags": (string)[],"unsubscribed_at": string | null,"updated_at": string,"updated_by": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "birthday"?: string | null,"city"?: string | null,"company"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"custom_search"?: never,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"member_code"?: string | null,"org_id": string,"phone"?: string | null,"postal_code"?: string | null,"street"?: string | null,"tags"?: (string)[],"unsubscribed_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
+                    "birthday"?: string | null,"city"?: string | null,"company"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"custom_search"?: never,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"email_confirmed_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"member_code"?: string | null,"org_id": string,"phone"?: string | null,"postal_code"?: string | null,"street"?: string | null,"tags"?: (string)[],"unsubscribed_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "birthday"?: string | null,"city"?: string | null,"company"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"custom_search"?: never,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"member_code"?: string | null,"org_id"?: string,"phone"?: string | null,"postal_code"?: string | null,"street"?: string | null,"tags"?: (string)[],"unsubscribed_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
+                    "birthday"?: string | null,"city"?: string | null,"company"?: string | null,"country"?: string | null,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"custom_search"?: never,"deleted_at"?: string | null,"deleted_by"?: string | null,"email"?: string | null,"email_confirmed_at"?: string | null,"first_name"?: string | null,"id"?: string,"last_name"?: string | null,"member_code"?: string | null,"org_id"?: string,"phone"?: string | null,"postal_code"?: string | null,"street"?: string | null,"tags"?: (string)[],"unsubscribed_at"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -929,14 +929,14 @@ isOneToOne: false
                   ]
                 },"form_submissions": {
                   Row: {
-                    "contact_id": string | null,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"email": string | null,"form_id": string,"id": string,"membership_id": string | null,"org_id": string,"status": string,"updated_at": string,"updated_by": string | null
+                    "confirm_token": string | null,"contact_id": string | null,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"email": string | null,"form_id": string,"id": string,"membership_id": string | null,"org_id": string,"status": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data": NonNullable<Json>,"email"?: string | null,"form_id": string,"id"?: string,"membership_id"?: string | null,"org_id": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "confirm_token"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data": NonNullable<Json>,"email"?: string | null,"form_id": string,"id"?: string,"membership_id"?: string | null,"org_id": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data"?: NonNullable<Json>,"email"?: string | null,"form_id"?: string,"id"?: string,"membership_id"?: string | null,"org_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "confirm_token"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data"?: NonNullable<Json>,"email"?: string | null,"form_id"?: string,"id"?: string,"membership_id"?: string | null,"org_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

@@ -200,7 +200,7 @@ export const OBJECTS = {
     module: "forms",
     idKey: "submission_id",
     record: true,
-    fields: [pick("status", ["new", "accepted", "rejected"]), text("email")],
+    fields: [pick("status", ["pending", "new", "accepted", "rejected"]), text("email")],
     relations: { form_id: "form", contact_id: "contact", membership_id: "membership" },
   },
   task: {

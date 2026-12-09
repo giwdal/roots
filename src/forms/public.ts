@@ -3,13 +3,18 @@
 // (+ field) or nothing.
 import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
-import { readSubmission } from "@/forms/elements"
+import { randomBytes } from "node:crypto"
+import { button, renderMail, type Markup } from "@/email/render"
+import { CONTACT_INPUTS, readSubmission, type Submission } from "@/forms/elements"
+import { imageUrlOn } from "@/lib/images"
+import { siteUrl } from "@/lib/url"
 import { formGate, markLinkUsed } from "@/forms/links"
 import { membershipFromSubmission, upsertContact } from "@/forms/server"
 import { firstPayment, type Interval } from "@/members/dues"
 import { periodLabel } from "@/members/server"
 import { createOrder, startCheckout } from "@/payments/server"
 import type { T } from "@/i18n/translate"
+import { orgT } from "@/i18n/server"
 import { sendOrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -35,6 +40,25 @@ export async function submitPublicForm(
   const db = createAdminClient()
   const { data: f } = await db.from("forms").select("settings").eq("id", form.id).single()
   const tags = ((f?.settings as { tags?: string[] })?.tags ?? []).slice(0, 20)
+  // Double opt-in: only the submission waits (pending, with a one-time token) until the person confirms by mail; the
+  // contact / membership and form.submitted come with the click (confirmSubmission). Not with a payment step (that
+  // needs the person right away) and not without an address.
+  const confirm = confirmOf(f?.settings)
+  if (confirm && r.data.contact.email && !r.data.payment) {
+    const token = randomBytes(16).toString("hex")
+    const { data: row, error } = await db
+      .from("form_submissions")
+      .insert({ org_id: org.id, form_id: form.id, data: r.data as never, email: r.data.contact.email, status: "pending", confirm_token: token })
+      .select("id")
+      .single()
+    if (error) {
+      console.error(error)
+      return { error: "errors.generic" }
+    }
+    if (gate.link) await markLinkUsed(gate.link.id, row.id)
+    const mailFailed = !(await sendConfirmMail(org.id, form, r.data, confirm, token).catch((e) => (console.error(e), false)))
+    return { id: row.id, mailFailed }
+  }
   // Membership forms with "Direkt aufnehmen" or a payment step make the member right away (no board acceptance).
   const direct = form.purpose === "membership" && (!!(f?.settings as { auto_accept?: boolean })?.auto_accept || !!r.data.payment)
   let contactId: string | null = null
@@ -127,4 +151,103 @@ async function firstDues(db: ReturnType<typeof createAdminClient>, orgId: string
     total: (dues ?? []).reduce((n, d) => n + d.amount_cents, 0),
     lines: (dues ?? []).map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents, sourceId: d.id })),
   }
+}
+
+// ---- Double opt-in ----
+
+export type ConfirmMail = { subject: string; body: string }
+/** The form's double opt-in mail (settings.confirm), or null when the form doesn't ask for confirmation. */
+export const confirmOf = (settings: unknown): ConfirmMail | null => {
+  const c = (settings as { confirm?: Partial<ConfirmMail> } | null)?.confirm
+  return c?.subject?.trim() && c?.body?.trim() ? { subject: c.subject, body: c.body } : null
+}
+export const CONFIRM_PLACEHOLDERS = ["first_name", "last_name", "name", "email", "org", "form", "answers", "confirm_button", "confirm_link"]
+
+const escHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+
+/** {answers}: what the person entered, one line each (Name, E-Mail, …, each Ja/Nein question with its answer). */
+export function answerLines(form: Pick<PublicForm, "elements" | "custom_fields">, s: Submission, t: T): Markup {
+  const lines: [string, string][] = []
+  const c = s.contact as Record<string, unknown>
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ")
+  if (name) lines.push([t("forms.answerName"), name])
+  for (const e of form.elements) {
+    if (e.kind === "field" && !["first_name", "last_name"].includes(e.field)) {
+      const v = e.field.startsWith("custom.") ? s.custom[e.field.slice(7)] : c[e.field]
+      const label = e.label || (e.field.startsWith("custom.") ? form.custom_fields.find((d) => d.key === e.field.slice(7))?.label : CONTACT_INPUTS[e.field] && t.dynamic(CONTACT_INPUTS[e.field].label))
+      if (v != null && v !== "" && label) lines.push([label, String(v)])
+    }
+    if (e.kind === "consent" && e.title) {
+      const a = s.consents.find((x) => x.label === e.label && x.title === e.title)
+      lines.push([e.title, t(a?.accepted ? "forms.answerYes" : "forms.answerNo")])
+    }
+  }
+  return {
+    html: lines.map(([k, v]) => `${escHtml(k)}: <strong>${escHtml(v)}</strong>`).join("<br>"),
+    text: lines.map(([k, v]) => `${k}: ${v}`).join("\n"),
+  }
+}
+
+async function sendConfirmMail(orgId: string, form: PublicForm, s: Submission, mail: ConfirmMail, token: string) {
+  const db = createAdminClient()
+  const t = await orgT(orgId) // the org's language, like its other mails to people
+  const { data: o } = await db.from("orgs").select("name, slug, logo_path, site_domain").eq("id", orgId).single()
+  if (!o) return false
+  const { data: f } = await db.from("forms").select("slug").eq("id", form.id).single()
+  const link = siteUrl(o.slug, `/f/${f!.slug}?c=${token}`, o.site_domain)
+  const vars = {
+    first_name: s.contact.first_name ?? "",
+    last_name: s.contact.last_name ?? "",
+    name: [s.contact.first_name, s.contact.last_name].filter(Boolean).join(" "),
+    email: s.contact.email ?? "",
+    org: o.name,
+    form: form.title,
+    answers: answerLines(form, s, t),
+    confirm_button: button(link, t("forms.confirmButton")),
+    confirm_link: link,
+  }
+  const out = renderMail({ ...mail, format: "rich" }, vars, { org: o.name, logo: imageUrlOn(o.logo_path, o.site_domain) })
+  return sendOrgEmail(orgId, { to: s.contact.email!, ...out }, { kind: "form.confirm", entity: "forms", entityId: form.id })
+}
+
+/**
+ * The person clicked "confirm" (public, token only): now the form does what it does for its purpose (contact form →
+ * contact + tags, membership form with direct acceptance → member, else → waits for the board as "new"), the contact
+ * counts as confirmed and form.submitted fires (DB trigger on leaving pending). False = unknown or used token.
+ */
+export async function confirmSubmission(orgId: string, token: string) {
+  if (!/^[a-f0-9]{32}$/.test(token)) return false
+  const db = createAdminClient()
+  const t = await orgT(orgId)
+  // Claim it: the token goes, so a second click (or a mail scanner) can't run it twice.
+  const { data: sub } = await db
+    .from("form_submissions")
+    .update({ confirm_token: null })
+    .eq("org_id", orgId)
+    .eq("confirm_token", token)
+    .eq("status", "pending")
+    .select("id, data, created_at, forms(purpose, settings)")
+    .maybeSingle()
+  if (!sub) return false
+  const settings = sub.forms?.settings as { tags?: string[]; auto_accept?: boolean } | null
+  const tags = (settings?.tags ?? []).slice(0, 20)
+  const data = sub.data as unknown as Submission
+  try {
+    let patch: { status: string; contact_id?: string; membership_id?: string }
+    if (sub.forms?.purpose === "membership") {
+      if (settings?.auto_accept) {
+        const m = await membershipFromSubmission(db, orgId, data, sub.created_at, tags, (type) => t("membership.entryFeeText", { type }))
+        patch = { status: "accepted", contact_id: m.contactId, membership_id: m.membershipId }
+      } else patch = { status: "new" }
+    } else patch = { status: "accepted", contact_id: await upsertContact(db, orgId, data, tags) }
+    if (patch.contact_id) await db.from("contacts").update({ email_confirmed_at: new Date().toISOString() }).eq("id", patch.contact_id).eq("org_id", orgId)
+    const { error } = await db.from("form_submissions").update(patch).eq("id", sub.id)
+    if (error) throw error
+  } catch (e) {
+    console.error("confirm submission", e)
+    await db.from("form_submissions").update({ confirm_token: token }).eq("id", sub.id) // try again with the same link
+    return false
+  }
+  deliverSoon()
+  return true
 }

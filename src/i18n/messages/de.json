@@ -3594,7 +3594,8 @@
     "subStatus": {
       "new": "Neu",
       "accepted": "Angenommen",
-      "rejected": "Abgelehnt"
+      "rejected": "Abgelehnt",
+      "pending": "Unbestätigt"
     },
     "noSubmissions": "Noch keine Einsendungen.",
     "person": "Person",
@@ -3675,7 +3676,25 @@
     "linkContact": "Kontakt (optional)",
     "linkContactPlaceholder": "Kontakt suchen oder neu anlegen",
     "linkSend": "Per E-Mail senden",
-    "confirmLinkSend": "Link per E-Mail an diese Person senden?"
+    "confirmLinkSend": "Link per E-Mail an diese Person senden?",
+    "answerYes": "Ja",
+    "answerNo": "Nein",
+    "answerName": "Name",
+    "consentAsk": "Als Ja/Nein-Frage",
+    "consentTitle": "Frage (kurz)",
+    "confirmTitle": "Bestätigung per E-Mail (Double-Opt-in)",
+    "confirmHint": "Einsendungen warten, bis die Person den Link in dieser E-Mail bestätigt. Erst dann entstehen Kontakt, Tags (z. B. Newsletter) und Mitgliedschaft, und Automationen starten. Unbestätigte werden nach 30 Tagen gelöscht. Nicht bei Formularen mit Zahlung.",
+    "confirmOn": "Bestätigung per E-Mail verlangen",
+    "confirmSubjectLabel": "Betreff",
+    "confirmBody": "Text",
+    "confirmDefaultSubject": "Bitte bestätige deine Angaben",
+    "confirmDefaultBody": "<p>Hallo {first_name},</p><p>bitte bestätige deine Angaben:</p><p>{answers}</p><p>{confirm_button}</p>",
+    "confirmMissing": "Betreff und Text der Bestätigungs-E-Mail fehlen.",
+    "confirmNoLink": "Die Bestätigungs-E-Mail braucht {confirm_button} oder {confirm_link}.",
+    "confirmButton": "Angaben bestätigen",
+    "confirmPrompt": "Bitte bestätige, dass deine Angaben stimmen.",
+    "confirmedText": "Danke, deine Angaben sind bestätigt.",
+    "confirmInvalid": "Dieser Link ist ungültig oder wurde schon benutzt."
   },
   "export": {
     "button": "Exportieren",

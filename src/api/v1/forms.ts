@@ -3,6 +3,7 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
+import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
 import { accessOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
@@ -27,7 +28,7 @@ const elementSchemas = (id: z.ZodType<string | undefined>) =>
   z.discriminatedUnion("kind", [
     z.object({ id, kind: z.literal("field"), field: z.string().max(80), label: z.string().max(200).optional(), help: z.string().max(500).optional(), required: z.boolean().default(false), options: z.array(z.string().max(200)).max(100).optional().describe("Choice fields (membership.type = type ids, the org's select fields = their options): only these are offered; omit for all") }).strict(),
     z.object({ id, kind: z.literal("text"), body: z.string().max(5000) }).strict(),
-    z.object({ id, kind: z.literal("consent"), label: z.string().min(1).max(1000), required: z.boolean().default(true), tag: z.string().max(40).optional().describe("Tag the contact gets when this is ticked, e.g. Newsletter") }).strict(),
+    z.object({ id, kind: z.literal("consent"), label: z.string().min(1).max(1000), required: z.boolean().default(true), tag: z.string().max(40).optional().describe("Tag the contact gets when this is ticked (or answered yes), e.g. Newsletter"), ask: z.boolean().optional().describe("A yes/no question instead of a tick box: required = must be answered, yes gives the tag. Submit `consent.<id>` = yes | no"), title: z.string().max(200).optional().describe("Short name of the question (heading; line in the confirmation mail's {answers})") }).strict(),
     z.object({ id, kind: z.literal("mandate").describe("SEPA direct debit mandate (membership forms only, once)") }).strict(),
     z.object({ id, kind: z.literal("step").describe("Starts a new step: the public form shows one step at a time"), title: z.string().max(200).default("") }).strict(),
     z.object({ id, kind: z.literal("payment").describe("Membership forms only, once: shows the first (pro-rata) amount and lets the person pay it right away online, or in cash when `cash` is true. Such forms accept new members immediately"), cash: z.boolean().default(false) }).strict(),
@@ -35,23 +36,28 @@ const elementSchemas = (id: z.ZodType<string | undefined>) =>
 const ElementOut = elementSchemas(elementId)
 const ElementIn = elementSchemas(elementId.optional().describe("Keep existing ids; omit for new elements"))
 
+const ConfirmMail = z.object({
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().min(1).max(100_000).describe(`Rich text (HTML). Placeholders: ${CONFIRM_PLACEHOLDERS.map((p) => `{${p}}`).join(", ")}; must contain {confirm_button} or {confirm_link}`),
+})
 const FormDetail = Form.extend({
   intro: z.string().nullable(),
   success_text: z.string().nullable(),
   tags: z.array(z.string()).describe("Tags added to contacts created from submissions"),
   auto_accept: z.boolean().describe("Membership forms: submissions become members right away (no acceptance under submissions); always the case with a payment element"),
   access: z.enum(["public", "link"]).describe("public = anyone with the address; link = only through personal links (POST /forms/{id}/links)"),
+  confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. null = off"),
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
   form_id: uuid,
-  status: z.enum(["new", "accepted", "rejected"]),
+  status: z.enum(["pending", "new", "accepted", "rejected"]),
   email: z.string().nullable(),
   data: z.record(z.string(), z.unknown()).describe("{ contact, custom, membership, consents } as submitted (IBAN masked)"),
   contact_id: uuid.nullable(),
@@ -172,6 +178,7 @@ export const endpoints: Endpoint[] = [
         tags: z.array(z.string().max(40)).max(20),
         auto_accept: z.boolean(),
         access: z.enum(["public", "link"]),
+        confirm: ConfirmMail.nullable(),
         elements: z.array(ElementIn).max(100),
       })
       .partial()
@@ -179,14 +186,15 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, auto_accept, access, elements: els, slug, intro, success_text, ...rest } = body
+      const { tags, auto_accept, access, confirm, elements: els, slug, intro, success_text, ...rest } = body
+      if (confirm && !confirm.body.includes("{confirm_")) throw new ApiError(422, "invalid_confirm", "The confirmation mail needs {confirm_button} or {confirm_link}.")
       const patch: Database["public"]["Tables"]["forms"]["Update"] = { ...rest }
       if (slug !== undefined) patch.slug = slugify(slug)
       if (intro !== undefined) patch.intro = intro?.trim() || null
       if (success_text !== undefined) patch.success_text = success_text?.trim() || null
-      if (tags || auto_accept !== undefined || access) {
+      if (tags || auto_accept !== undefined || access || confirm !== undefined) {
         const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
-        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }) }
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }) }
       }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)
@@ -306,7 +314,7 @@ export const endpoints: Endpoint[] = [
     tag: "Forms",
     summary: "Submissions of a form",
     description: "Newest first. Poll with `since` to pick up new ones.",
-    query: page.extend({ status: z.enum(["new", "accepted", "rejected"]).optional(), since: z.iso.datetime({ offset: true }).optional() }),
+    query: page.extend({ status: z.enum(["pending", "new", "accepted", "rejected"]).optional(), since: z.iso.datetime({ offset: true }).optional() }),
     response: list(Submission),
     async handler({ db, orgId, params, query }) {
       let q = db

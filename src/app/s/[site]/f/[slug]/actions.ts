@@ -1,7 +1,7 @@
 "use server"
 
 import { redirect } from "next/navigation"
-import { submitPublicForm } from "@/forms/public"
+import { confirmSubmission, submitPublicForm } from "@/forms/public"
 import { getT } from "@/i18n/server"
 import { siteActionPath, siteUrl } from "@/lib/url"
 import { getSite } from "../../data"
@@ -34,4 +34,15 @@ export async function submitForm(prev: State, fd: FormData): Promise<State> {
   }
   if (r.payUrl) redirect(r.payUrl)
   redirect(`${siteActionPath(site, `/f/${slug}`)}?done=${r.mailFailed ? "nomail" : "1"}${r.cash ? `&cash=${r.cash}` : ""}`)
+}
+
+// Public: the confirm button behind the double opt-in mail's link (a button, so mail scanners opening the link don't
+// confirm). The token alone decides; a used or unknown one says so.
+export async function confirmForm(fd: FormData) {
+  const site = String(fd.get("$site") ?? "")
+  const slug = String(fd.get("$slug") ?? "")
+  const s = await getSite(site)
+  if (!s) redirect("/")
+  const ok = await confirmSubmission(s.org.id, String(fd.get("token") ?? ""))
+  redirect(`${siteActionPath(site, `/f/${slug}`)}?confirmed=${ok ? "1" : "0"}`)
 }

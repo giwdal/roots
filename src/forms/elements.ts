@@ -10,7 +10,9 @@ export const PURPOSES: Purpose[] = ["contact", "membership"]
 export type Element =
   | { id: string; kind: "field"; field: string; label?: string; required: boolean; help?: string; options?: string[] } // options: the choices this form offers (choice fields; none = all)
   | { id: string; kind: "text"; body: string }
-  | { id: string; kind: "consent"; label: string; required: boolean; tag?: string } // tag: given to the contact when ticked (e.g. "Newsletter")
+  // tag: given to the contact when ticked (e.g. "Newsletter"). ask: a Ja/Nein question instead of a tick box
+  // (required = must be answered, Ja gives the tag); title = its short name (question heading, confirmation mail).
+  | { id: string; kind: "consent"; label: string; required: boolean; tag?: string; ask?: boolean; title?: string }
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
   | { id: string; kind: "step"; title: string } // starts a new step: the public form shows one step at a time (Weiter / Zurück)
   | { id: string; kind: "payment"; cash: boolean } // membership forms: pay the first amount right away (online, or cash if allowed)
@@ -63,7 +65,7 @@ export type Submission = {
   contact: Omit<ContactRow, "custom">
   custom: ContactRow["custom"]
   membership?: { type_id: string; starts_on: string | null; account_holder: string | null; iban: string | null; bic: string | null }
-  consents: { label: string; accepted: boolean; tag?: string }[]
+  consents: { label: string; accepted: boolean; tag?: string; title?: string }[]
   payment?: "online" | "cash" // the form has a payment step: how the first amount is paid
 }
 
@@ -117,9 +119,10 @@ export function readSubmission(
   const consents: Submission["consents"] = []
   for (const e of els)
     if (e.kind === "consent") {
-      const accepted = checked(get(`consent.${e.id}`))
-      if (e.required && !accepted) return { error: "errors.consent_required", field: e.label }
-      consents.push({ label: e.label, accepted, ...(accepted && e.tag && { tag: e.tag }) })
+      const raw = get(`consent.${e.id}`).trim().toLowerCase()
+      const accepted = e.ask ? raw === "yes" : checked(raw)
+      if (e.required && (e.ask ? raw !== "yes" && raw !== "no" : !accepted)) return { error: "errors.consent_required", field: e.title || e.label }
+      consents.push({ label: e.label, accepted, ...(e.title && { title: e.title }), ...(accepted && e.tag && { tag: e.tag }) })
     }
   return { data: { contact, custom, membership, consents, ...(payment && { payment }) } }
 }
@@ -171,7 +174,8 @@ export function readElements(raw: string): Element[] | null {
       return [{ id: eid, kind: "field", field: s(e.field, 80), label: s(e.label, 200) || undefined, help: s(e.help, 500) || undefined, required: e.required === true, ...(options.length && { options }) }]
     }
     if (e.kind === "text") return [{ id: eid, kind: "text", body: s(e.body, 5000) }]
-    if (e.kind === "consent") return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true, ...(s(e.tag, 40) && { tag: s(e.tag, 40) }) }]
+    if (e.kind === "consent")
+      return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true, ...(s(e.tag, 40) && { tag: s(e.tag, 40) }), ...(e.ask === true && { ask: true }), ...(s(e.title, 200) && { title: s(e.title, 200) }) }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]
     if (e.kind === "step") return [{ id: eid, kind: "step", title: s(e.title, 200) }]
     if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true }]

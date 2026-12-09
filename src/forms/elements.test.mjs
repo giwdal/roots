@@ -91,3 +91,13 @@ test("a ticked consent carries its tag, an unticked one doesn't", () => {
   assert.deepEqual(readSubmission(form, get(true), { ...ctx, purpose: "contact" }).data.consents, [{ label: "Newsletter", accepted: true, tag: "Newsletter" }])
   assert.deepEqual(readSubmission(form, get(false), { ...ctx, purpose: "contact" }).data.consents, [{ label: "Newsletter", accepted: false }])
 })
+
+test("a Ja/Nein question must be answered when required; Ja gives the tag", () => {
+  const form = readElements(JSON.stringify([{ kind: "field", field: "email", required: true }, { kind: "consent", ask: true, title: "Newsletter", label: "I want it", required: true, tag: "Newsletter" }]))
+  const c = form.find((e) => e.kind === "consent")
+  const get = (v) => (k) => ({ email: "a@b.de", [`consent.${c.id}`]: v })[k] ?? ""
+  const cx = { ...ctx, purpose: "contact" }
+  assert.equal(readSubmission(form, get(""), cx).error, "errors.consent_required")
+  assert.deepEqual(readSubmission(form, get("no"), cx).data.consents, [{ label: "I want it", accepted: false, title: "Newsletter" }])
+  assert.deepEqual(readSubmission(form, get("yes"), cx).data.consents, [{ label: "I want it", accepted: true, title: "Newsletter", tag: "Newsletter" }])
+})

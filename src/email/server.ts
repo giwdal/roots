@@ -75,7 +75,7 @@ export async function processEmailQueue(limit = 100) {
       db.from("email_campaigns").select("id, subject, body, format, deleted_at").in("id", ids("campaign_id")),
       db.from("email_automations").select("id, subject, body, format, active").in("id", ids("automation_id")),
       db.from("workflows").select("id, graph, deleted_at").in("id", ids("workflow_id")),
-      db.from("contacts").select("id, first_name, last_name, company, email, unsubscribed_at, deleted_at").in("id", ids("contact_id")),
+      db.from("contacts").select("id, first_name, last_name, company, email, unsubscribed_at, deleted_at, member_code, memberships(member_no, starts_on)").in("id", ids("contact_id")),
       db.from("orgs").select("id, name").in("id", ids("org_id")),
     ])
     for (const s of batch) {
@@ -93,7 +93,7 @@ export async function processEmailQueue(limit = 100) {
         continue
       }
       const unsubscribeUrl = `${APP_URL}/u/${s.id}`
-      const mail = renderMail(tpl, { ...(s.vars as object), ...contactVars(contact, org) }, { org, unsubscribeUrl, unsubscribeLabel: t("email.unsubscribe") })
+      const mail = renderMail(tpl, { ...(s.vars as object), ...contactVars(contact, org), ...memberVars(contact) }, { org, unsubscribeUrl, unsubscribeLabel: t("email.unsubscribe") })
       try {
         const ok = await sendOrgEmail(s.org_id, {
           to: s.to_email,
@@ -150,4 +150,17 @@ export async function recordDelivery(sendId: string, delivery: Delivery, opts: {
   const { data, error } = await q.select("id")
   if (error) throw error
   if (data.length && (delivery === "complained" || (delivery === "bounced" && opts.hard))) await unsubscribe(sendId)
+}
+
+/** {member_no}, {member_code} and {member_qr} (the member card's QR as an image) of the person, empty without a card. */
+function memberVars(c: { member_code: string | null; memberships: { member_no: string | null; starts_on: string }[] } | null) {
+  const latest = [...(c?.memberships ?? [])].sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0]
+  const code = c?.member_code
+  return {
+    member_no: latest?.member_no ?? "",
+    member_code: code ?? "",
+    member_qr: code
+      ? { html: `<img src="${APP_URL}/api/qr/${code}" width="180" height="180" alt="${code}" style="display:block;width:180px;height:180px">`, text: code }
+      : "",
+  }
 }

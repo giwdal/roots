@@ -835,6 +835,7 @@ function Inspector({
     "first_name",
     "name",
     "org",
+    ...(mods.has("members") ? ["member_no", "member_qr"] : []),
     ...objectsFor(trigger, mods).flatMap((o) => def(o).fields.filter((f) => f.kind !== "ref" && f.kind !== "tags" && f.kind !== "bool").map((f) => `${o}.${f.key}`)),
     ...objectsFor(trigger, mods).flatMap((o) => (options.customFields[o] ?? []).map((f) => `${o}.custom.${f.key}`)),
     ...stepKeys.flatMap((k) => fieldsOf(k, options, (x) => t.dynamic(x)).filter((f) => f.kind !== "link" && f.kind !== "ref" && f.kind !== "tags").map((f) => `${k}.${f.key}`)),

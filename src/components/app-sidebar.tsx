@@ -7,6 +7,7 @@ import { useState, useTransition } from "react"
 import { CheckIcon, ChevronsLeftRightIcon, ChevronsUpDownIcon, IdCardIcon, LanguagesIcon, Loader2Icon, LogOutIcon, UserIcon, KeyboardIcon } from "lucide-react"
 import { openMyMemberArea } from "@/app/(app)/actions"
 import { signOut } from "@/app/login/actions"
+import { pruneScanData } from "@/lib/door-device"
 import { SearchButton } from "@/components/command-search"
 import { Picture } from "@/components/picture"
 import {
@@ -152,7 +153,7 @@ function UserMenu({ me }: { me: Me }) {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <form id="sign-out" action={signOut} hidden />
+        <form id="sign-out" action={signOut} onSubmit={() => pruneScanData()} hidden />
         {me.memberArea && <form id="member-area" action={openMyMemberArea} hidden />}
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton size="lg" disabled={pending} className="data-popup-open:bg-sidebar-accent" />}>

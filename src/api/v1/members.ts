@@ -119,12 +119,12 @@ const Membership = z.object({
   created_at: ts,
   updated_at: ts,
 })
-const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, iban, mandate_ref, note, created_at, updated_at"
-type MembershipRow = { iban: string | null; starts_on: string; ends_on: string | null; paused_from: string | null; paused_until: string | null } & Record<string, unknown>
-const membershipOut = ({ iban, ...m }: MembershipRow) => {
+const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, has_mandate, mandate_ref, note, created_at, updated_at"
+type MembershipRow = { has_mandate: boolean | null; starts_on: string; ends_on: string | null; paused_from: string | null; paused_until: string | null } & Record<string, unknown>
+const membershipOut = ({ has_mandate, ...m }: MembershipRow) => {
   const now = berlinToday()
   delete m.contacts // only joined for the search filter
-  return { ...m, has_mandate: !!iban, paused: isPaused(m, now), active: m.starts_on <= now && (!m.ends_on || m.ends_on >= now) }
+  return { ...m, has_mandate: !!has_mandate, paused: isPaused(m, now), active: m.starts_on <= now && (!m.ends_on || m.ends_on >= now) }
 }
 // Custom field values through the same validator as the App's form.
 async function membershipCustom(db: Db, orgId: string, values: Record<string, string | number | boolean> | undefined) {
@@ -470,13 +470,14 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { data: cur } = await db
         .from("memberships")
-        .select("type_id, starts_on, ends_on, account_holder, iban, bic, mandate_signed_on, mandate_ref, note, fee_cents, fee_interval, payment_method, fee_free_until, custom")
+        .select("id, type_id, starts_on, ends_on, has_mandate, mandate_signed_on, mandate_ref, note, fee_cents, fee_interval, payment_method, fee_free_until, custom")
         .eq("id", params.id)
         .eq("org_id", orgId)
         .is("deleted_at", null)
         .maybeSingle()
       if (!cur) throw notFound()
-      const r = await members.updateMembership(db, orgId, params.id, { ...cur, fee_interval: cur.fee_interval as Interval | null, payment_method: cur.payment_method as members.PaymentMethod | null, ...body, custom: body.custom ? await membershipCustom(db, orgId, { ...(cur.custom as Record<string, string>), ...body.custom }) : (cur.custom as CustomValues), account_holder: (body.account_holder ?? cur.account_holder) || null, mandate_ref: body.mandate_ref === undefined ? cur.mandate_ref : body.mandate_ref || null })
+      const bank = members.keepBank(cur, await members.bankOf(db, [cur.id]))
+      const r = await members.updateMembership(db, orgId, params.id, { ...cur, ...bank, fee_interval: cur.fee_interval as Interval | null, payment_method: cur.payment_method as members.PaymentMethod | null, ...body, custom: body.custom ? await membershipCustom(db, orgId, { ...(cur.custom as Record<string, string>), ...body.custom }) : (cur.custom as CustomValues), account_holder: (body.account_holder ?? bank.account_holder) || null, mandate_ref: body.mandate_ref === undefined ? cur.mandate_ref : body.mandate_ref || null })
       if ("error" in r) fail(r)
       deliverSoon()
       return getMembership(db, orgId, params.id)

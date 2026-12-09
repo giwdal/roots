@@ -39,6 +39,27 @@ export function periodLabel(interval: Interval, start: string) {
 
 // ---------- memberships ----------
 
+/** Every readable column of memberships. IBAN, BIC and account holder are not among them: read them with `bankOf()` (#37). */
+export const MEMBERSHIP_COLS =
+  "id, org_id, contact_id, type_id, number, member_no, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, mandate_ref, mandate_signed_on, has_mandate, note, custom, meta, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by"
+export type Bank = { account_holder: string | null; iban: string | null; bic: string | null }
+export const NO_BANK: Bank = { account_holder: null, iban: null, bic: null }
+
+/** Bank details of memberships by id. The database returns them only to people (or keys) with members.manage, else none. */
+export async function bankOf(db: Db, ids: string[]): Promise<Map<string, Bank>> {
+  if (!ids.length) return new Map()
+  const { data, error } = await db.rpc("membership_bank", { p_ids: ids })
+  if (error) throw error
+  return new Map((data ?? []).map(({ id, ...b }) => [id, b]))
+}
+
+/** Bank details to keep when a stored membership is rewritten through updateMembership: never wipe a mandate it couldn't read. */
+export function keepBank(m: { id: string; has_mandate: boolean | null }, bank: Map<string, Bank>): Bank {
+  const b = bank.get(m.id)
+  if (m.has_mandate && !b?.iban) throw new Error("membership_bank: bank details not readable")
+  return b ?? NO_BANK
+}
+
 export type MembershipInput = {
   type_id: string
   starts_on: string
@@ -273,12 +294,12 @@ export async function createSepaRun(db: Db, orgId: string, collectionOn: string 
   if (!settings?.creditor_id || !settings.iban || !settings.creditor_name) return fail("membership.creditorMissing")
   const { data: found } = await db
     .from("member_dues")
-    .select("id, amount_cents, memberships!inner(iban, mandate_signed_on, ends_on, paused_from, paused_until, deleted_at)")
+    .select("id, amount_cents, memberships!inner(has_mandate, mandate_signed_on, ends_on, paused_from, paused_until, deleted_at)")
     .eq("org_id", orgId)
     .eq("status", "open")
     .is("run_id", null)
     .lte("due_on", collectionOn)
-    .not("memberships.iban", "is", null)
+    .eq("memberships.has_mandate", true)
     .not("memberships.mandate_signed_on", "is", null)
     .or("payment_method.is.null,payment_method.eq.sepa", { referencedTable: "memberships" })
     .limit(5000)
@@ -316,25 +337,27 @@ export async function sepaXml(db: Db, org: { id: string; name: string }, runId: 
     db.from("member_settings").select("creditor_name, creditor_id, iban, bic").eq("org_id", org.id).maybeSingle(),
     db
       .from("member_dues")
-      .select("id, description, amount_cents, memberships(number, account_holder, iban, bic, mandate_ref, mandate_signed_on, contacts(first_name, last_name, company, email))")
+      .select("id, description, amount_cents, membership_id, memberships(number, mandate_ref, mandate_signed_on, contacts(first_name, last_name, company, email))")
       .eq("run_id", runId)
       .eq("org_id", org.id),
   ])
   if (!run || !settings?.creditor_id || !settings.iban) return null
+  const bank = await bankOf(db, [...new Set((dues ?? []).map((d) => d.membership_id))])
   const xml = pain008({
     messageId: run.message_id,
     createdAt: new Date(run.created_at),
     collectionOn: run.collection_on,
     creditor: { name: settings.creditor_name ?? org.name, iban: settings.iban, bic: settings.bic, creditorId: settings.creditor_id },
     debits: (dues ?? [])
-      .filter((d) => d.memberships?.iban && d.memberships.mandate_ref && d.memberships.mandate_signed_on)
+      .filter((d) => bank.get(d.membership_id)?.iban && d.memberships?.mandate_ref && d.memberships.mandate_signed_on)
       .map((d) => {
         const m = d.memberships!
+        const b = bank.get(d.membership_id)!
         return {
           id: d.id,
-          name: m.account_holder || (m.contacts ? contactName(m.contacts) : ""),
-          iban: m.iban!,
-          bic: m.bic,
+          name: b.account_holder || (m.contacts ? contactName(m.contacts) : ""),
+          iban: b.iban!,
+          bic: b.bic,
           mandateRef: m.mandate_ref!,
           mandateDate: m.mandate_signed_on!,
           amountCents: d.amount_cents,

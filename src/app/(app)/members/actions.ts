@@ -46,18 +46,17 @@ export async function patchMembership(fd: FormData): Promise<{ error?: string }>
   const value = String(fd.get("value") ?? "").trim()
   const customKey = /^custom\.([a-z0-9_]+)$/.exec(field)?.[1]
   if (!ctx.modules.has("members") || !UUID.test(id) || (!PATCHABLE.has(field) && !customKey)) return { error: t("errors.invalid_input") }
-  const [{ data: m }, defs] = await Promise.all([
-    ctx.supabase.from("memberships").select("*").eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle(),
+  const [{ data: m }, defs, bank] = await Promise.all([
+    ctx.supabase.from("memberships").select(members.MEMBERSHIP_COLS).eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle(),
     customKey ? loadFields(ctx.supabase, ctx.org.id, "memberships") : Promise.resolve([]),
+    members.bankOf(ctx.supabase, [id]),
   ])
   if (!m) return { error: t("errors.not_allowed") }
   const input: members.MembershipInput = {
     type_id: m.type_id,
     starts_on: m.starts_on,
     ends_on: m.ends_on,
-    account_holder: m.account_holder,
-    iban: m.iban,
-    bic: m.bic,
+    ...members.keepBank(m, bank),
     mandate_signed_on: m.mandate_signed_on,
     mandate_ref: m.mandate_ref,
     note: m.note,
@@ -96,7 +95,7 @@ export async function saveMembershipBank(fd: FormData) {
   const id = str(fd, "id", 36) ?? ""
   const here = `${PATH}/${id}?edit=bank`
   if (!UUID.test(id)) back(PATH, { error: t("errors.invalid_input") })
-  const { data: m } = await ctx.supabase.from("memberships").select("*").eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle()
+  const { data: m } = await ctx.supabase.from("memberships").select(members.MEMBERSHIP_COLS).eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle()
   if (!m) back(PATH, { error: t("errors.not_allowed") })
   const r = await members.updateMembership(ctx.supabase, ctx.org.id, id, {
     type_id: m.type_id,

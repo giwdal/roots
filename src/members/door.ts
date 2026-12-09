@@ -7,6 +7,7 @@ export type MemberAtDoor = {
   result: "invalid" | "not_member" | "member" | "ok" | "already" | "limit"
   contact_id?: string
   code?: string | null
+  code_hash?: string | null // offline list only: SHA-256 of the card code instead of the code (#37)
   number?: string | null // member number without separators, for matching
   full?: boolean // event capacity reached: the door decides
   name?: string | null

@@ -155,9 +155,11 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
                 <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <Step n={1} />
                   <span className="min-w-0 flex-1">{t("membership.runStep1")}</span>
-                  <Button render={<a href={`/members/sepa/${r.id}`} />} nativeButton={false} size="sm" variant="outline">
-                    <DownloadIcon /> {t("membership.downloadXml")}
-                  </Button>
+                  {canManage && (
+                    <Button render={<a href={`/members/sepa/${r.id}`} />} nativeButton={false} size="sm" variant="outline">
+                      <DownloadIcon /> {t("membership.downloadXml")}
+                    </Button>
+                  )}
                 </li>
                 <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <Step n={2} />
@@ -185,7 +187,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
                 <li key={r.id} className={`flex min-h-11 flex-wrap items-center gap-2 px-3 py-2 text-sm ${r.id === highlight ? "bg-muted" : ""}`}>
                   {runHead(r)}
                   <Badge variant={r.status === "collected" ? "success" : "secondary"}>{t(`membership.runStatus.${r.status as "collected" | "cancelled"}`)}</Badge>
-                  {r.status !== "cancelled" && (
+                  {canManage && r.status !== "cancelled" && (
                     <Button render={<a href={`/members/sepa/${r.id}`} aria-label={`${t("membership.downloadXml")} · ${runLine(r)}`} />} nativeButton={false} size="sm" variant="ghost">
                       <DownloadIcon /> {t("membership.downloadXml")}
                     </Button>

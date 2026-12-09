@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, PlusIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorActivationTypes, doorHistory } from "@/members/door-activate"
@@ -440,9 +440,17 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
       close={close}
       actions={
         person.result === "ok" ? (
-          <Button render={<Link href={clear} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
-            {t("door.member.next")}
-          </Button>
+          <>
+            {/* New or lost card: print it right here (the org's label printer), then OK. */}
+            {person.membership_id && ctx.can("members.view") && (
+              <Button render={<a href={`/members/${person.membership_id}/card.pdf`} target="_blank" rel="noopener" />} nativeButton={false} size="lg" variant="outline" className={big}>
+                <PrinterIcon /> {t("door.screen.printCard")}
+              </Button>
+            )}
+            <Button render={<Link href={clear} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
+              {t("door.member.next")}
+            </Button>
+          </>
         ) : running && (person.result === "member" || person.result === "limit") ? (
           <form action={memberDoorCheckIn} className="flex flex-1">
             <input type="hidden" name="event" value={eventId} />

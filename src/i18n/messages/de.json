@@ -2903,7 +2903,8 @@
       "left": "noch {count} frei",
       "soldOut": "ausverkauft",
       "freeAmountHint": "Spende, Getränk …",
-      "saleUnavailable": "Für dieses Event ist kein Verkauf möglich (abgesagt oder gelöscht)."
+      "saleUnavailable": "Für dieses Event ist kein Verkauf möglich (abgesagt oder gelöscht).",
+      "printCard": "Karte drucken"
     }
   },
   "shifts": {

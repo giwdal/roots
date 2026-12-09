@@ -2903,7 +2903,8 @@
       "left": "{count} left",
       "soldOut": "sold out",
       "freeAmountHint": "Donation, drink …",
-      "saleUnavailable": "No sales for this event (cancelled or deleted)."
+      "saleUnavailable": "No sales for this event (cancelled or deleted).",
+      "printCard": "Print card"
     }
   },
   "shifts": {

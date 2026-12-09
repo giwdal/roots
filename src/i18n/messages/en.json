@@ -2667,7 +2667,10 @@
       "pay": "Collect",
       "done": "Activated and let in: {name}",
       "noMethods": "No payment method is set up at the door for this event (Tickets → Door sales).",
-      "failedUsed": "Paid, but no membership was created (already a running membership). Please give the money back."
+      "failedUsed": "Paid, but no membership was created (already a running membership). Please give the money back.",
+      "until": "until {date}",
+      "entry": "{price} entry fee",
+      "firstFee": "{price} until {date}, then {regular} per {interval}"
     },
     "tabs": "Door views",
     "tab": {

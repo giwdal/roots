@@ -11,7 +11,7 @@ import { admitMember, doorActivate, doorActivationFailed, doorCancel, doorPay, d
 import { CashStep } from "./cash-step"
 import { doorChanged } from "./door-stats"
 
-type Option = { id: string; name: string; total: number }
+type Option = { id: string; name: string; total: number; entry: number; fee: number; until: string | null; regular: number; interval: string }
 type Phase = { kind: "choose" } | { kind: "cash"; orderId?: string } | { kind: "waiting"; orderId: string; qr?: string } | { kind: "done"; name: string } | { kind: "failed"; orderId?: string; error: string }
 
 const ICONS = { cash: BanknoteIcon, qr: QrCodeIcon, terminal: CreditCardIcon }
@@ -27,6 +27,12 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   // Several types: none picked, so nobody books the alphabetically first one by mistake.
   const [typeId, setTypeId] = useState(options.length === 1 ? options[0].id : "")
   const type = options.find((o) => o.id === typeId)
+  // "10,00 € Aufnahmegebühr · 10,00 € bis 31.12., danach 30,00 € pro Quartal"
+  const breakdown = (o: Option) =>
+    [
+      o.entry > 0 && t("door.activate.entry", { price: money(o.entry) }),
+      o.fee > 0 && o.until && t("door.activate.firstFee", { price: money(o.fee), date: t.date(o.until, { day: "2-digit", month: "2-digit" }), regular: money(o.regular), interval: t.dynamic(`membership.intervals.${o.interval}`) }),
+    ].filter(Boolean).join(" · ")
   const [phase, setPhase] = useState<Phase>({ kind: "choose" })
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
@@ -166,11 +172,12 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       <div className="grid gap-1">
         <p className="text-xl font-semibold">{name}</p>
         <p className="text-muted-foreground">{type ? t("door.activate.action", { type: type.name, price: money(type.total) }) : t("door.activate.pickFirst")}</p>
+        {type && type.total > 0 && <p className="text-sm text-muted-foreground">{breakdown(type)}</p>}
       </div>
       {options.length > 1 && (
         <SegmentGroup label={t("door.activate.pick")}>
           {options.map((o) => (
-            <Segment key={o.id} name="door-activate-type" value={o.id} label={`${o.name} · ${money(o.total)}`} defaultChecked={o.id === typeId} onPick={setTypeId} />
+            <Segment key={o.id} name="door-activate-type" value={o.id} label={`${o.name} · ${money(o.total)}${o.until ? ` ${t("door.activate.until", { date: t.date(o.until, { day: "2-digit", month: "2-digit" }) })}` : ""}`} defaultChecked={o.id === typeId} onPick={setTypeId} />
           ))}
         </SegmentGroup>
       )}

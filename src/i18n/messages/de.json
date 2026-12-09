@@ -2667,7 +2667,10 @@
       "pay": "Kassieren",
       "done": "Aktiviert und eingelassen: {name}",
       "noMethods": "Für dieses Event ist keine Zahlart an der Tür eingerichtet (Tickets → Abendkasse).",
-      "failedUsed": "Bezahlt, aber keine Mitgliedschaft angelegt (schon eine laufende Mitgliedschaft). Bitte Geld zurückgeben."
+      "failedUsed": "Bezahlt, aber keine Mitgliedschaft angelegt (schon eine laufende Mitgliedschaft). Bitte Geld zurückgeben.",
+      "until": "bis {date}",
+      "entry": "{price} Aufnahmegebühr",
+      "firstFee": "{price} bis {date}, danach {regular} pro {interval}"
     },
     "tabs": "Einlass-Ansichten",
     "tab": {

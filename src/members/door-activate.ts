@@ -5,7 +5,7 @@
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { activationFailed } from "@/members/door"
-import { activationDues, type Interval } from "@/members/dues"
+import { activationDues, firstPayment, type Interval } from "@/members/dues"
 import { periodLabel, today } from "@/members/server"
 import { cancelCollect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
@@ -50,7 +50,12 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
 export async function doorActivationTypes(orgId: string) {
   const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).order("name")
   const day = today()
-  return (data ?? []).map((x) => ({ id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0) }))
+  // What makes up the amount, for the button and the line above: entry fee, first (pro-rata) fee up to the period's
+  // end, then the regular fee per interval.
+  return (data ?? []).map((x) => {
+    const p = firstPayment(x, day)
+    return { id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0), entry: p.entry, fee: p.fee, until: p.fee > 0 ? (p.period?.end ?? null) : null, regular: x.fee_cents, interval: x.interval }
+  })
 }
 
 /** After payment: why a door activation order created no membership (null = it did, or not an activation). */

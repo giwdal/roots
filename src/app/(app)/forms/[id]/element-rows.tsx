@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { Element } from "@/forms/elements"
 import { useT } from "@/i18n/client"
@@ -134,6 +135,15 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
                 <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
                   <input type="checkbox" checked={e.cash} onChange={(v) => patch(e.key, { cash: v.target.checked })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.paymentCash")}
                 </label>
+                <div className="grid gap-1">
+                  <Label htmlFor={`from-${e.key}`}>{t("forms.memberFrom")}</Label>
+                  <NativeSelect id={`from-${e.key}`} value={e.from ?? ""} onChange={(v) => patch(e.key, { from: (v.target.value || undefined) as "submit" | "payment" | undefined })} disabled={disabled} className="w-full max-w-xs">
+                    <NativeSelectOption value="">{t("forms.memberFromAuto")}</NativeSelectOption>
+                    <NativeSelectOption value="submit">{t("forms.memberFromSubmit")}</NativeSelectOption>
+                    <NativeSelectOption value="payment">{t("forms.memberFromPayment")}</NativeSelectOption>
+                  </NativeSelect>
+                  <p className="text-xs text-muted-foreground">{t("forms.memberFromHint")}</p>
+                </div>
               </div>
             )}
             {(e.kind === "field" || e.kind === "consent") && (

@@ -3778,7 +3778,12 @@
     "nextPortal": "Member area",
     "nextForm": "Form: {form}",
     "nextUrl": "Web page (URL below)",
-    "nextHint": "After submitting – with double opt-in after confirming, with a payment after paying. A form opens as a personal link with the person's details. The member area only when it has something for them."
+    "nextHint": "After submitting – with double opt-in after confirming, with a payment after paying. A form opens as a personal link with the person's details. The member area only when it has something for them.",
+    "memberFrom": "Member from",
+    "memberFromAuto": "Automatic (with a SEPA mandate: submitting, else: payment)",
+    "memberFromSubmit": "Submitting (dues open until paid)",
+    "memberFromPayment": "Payment (cash = at the door)",
+    "memberFromHint": "From payment: the membership only comes into being once paid online; whoever wants to pay cash becomes a member at the door."
   },
   "export": {
     "button": "Export",

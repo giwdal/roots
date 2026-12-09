@@ -3778,7 +3778,12 @@
     "nextPortal": "Mitgliederbereich",
     "nextForm": "Formular: {form}",
     "nextUrl": "Webseite (URL unten)",
-    "nextHint": "Nach dem Absenden – mit Double-Opt-in nach dem Bestätigen, mit Zahlung nach dem Bezahlen. Ein Formular öffnet sich als persönlicher Link mit den Daten der Person. Der Mitgliederbereich nur, wenn es dort etwas für sie gibt."
+    "nextHint": "Nach dem Absenden – mit Double-Opt-in nach dem Bestätigen, mit Zahlung nach dem Bezahlen. Ein Formular öffnet sich als persönlicher Link mit den Daten der Person. Der Mitgliederbereich nur, wenn es dort etwas für sie gibt.",
+    "memberFrom": "Mitglied ab",
+    "memberFromAuto": "Automatisch (mit SEPA-Mandat: Absenden, sonst: Zahlung)",
+    "memberFromSubmit": "Absenden (Beitrag offen bis bezahlt)",
+    "memberFromPayment": "Zahlung (bar = an der Tür)",
+    "memberFromHint": "Ab Zahlung: Die Mitgliedschaft entsteht erst, wenn online bezahlt ist; wer bar zahlen will, wird an der Tür Mitglied."
   },
   "export": {
     "button": "Exportieren",

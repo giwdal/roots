@@ -5,7 +5,7 @@ import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { randomBytes } from "node:crypto"
 import { button, renderMail, type Markup } from "@/email/render"
-import { CONTACT_INPUTS, readSubmission, type Submission } from "@/forms/elements"
+import { CONTACT_INPUTS, memberFrom, readSubmission, type Submission } from "@/forms/elements"
 import { imageUrlOn } from "@/lib/images"
 import { siteUrl } from "@/lib/url"
 import { formGate, markLinkUsed } from "@/forms/links"
@@ -89,11 +89,11 @@ export async function submitPublicForm(
   if (gate.link) await markLinkUsed(gate.link.id, row.id)
   let payUrl: string | undefined
   let cash: number | undefined
-  // Online payment without a SEPA mandate (e.g. a trial): like the door, the membership only comes into being once the
-  // money is in (activate_membership via the order's metadata.activate); an abandoned payment leaves a contact and an
-  // unaccepted submission, no member. With a mandate the member exists at once (below) and the first dues are paid
-  // online, in cash or stay open for the next direct debit.
-  if (direct && r.data.payment === "online" && urls && !r.data.membership?.iban) {
+  // "Mitglied ab Zahlung" (the payment element's `from`, by default without a SEPA mandate, e.g. a trial): like the door,
+  // the membership only comes into being once the money is in (activate_membership via the order's metadata.activate);
+  // an abandoned payment leaves a contact and an unaccepted submission, no member; cash = come and pay at the door.
+  // "ab Absenden" (default with a mandate): the member exists at once (below), the first dues paid online or left open.
+  if (direct && r.data.payment && memberFrom(form.elements, !!r.data.membership?.iban) === "payment") {
     try {
       contactId = await upsertContact(db, org.id, r.data, tags)
       await db.from("form_submissions").update({ contact_id: contactId }).eq("id", row.id)
@@ -103,18 +103,23 @@ export async function submitPublicForm(
         ...d,
         description: (d.kind === "entry" ? t("membership.entryFeeText", { type: type.name }) : `${type.name} ${periodLabel(type.interval as Interval, d.period_start!)}`).slice(0, 140),
       }))
-      const memberNo = (await db.rpc("reserve_member_no", { p_org: org.id, p_contact: contactId, p_day: startsOn })).data ?? null
-      const name = [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ")
-      const order = await createOrder({
-        orgId: org.id,
-        sourceModule: "members",
-        customerEmail: r.data.contact.email ?? undefined,
-        customerName: name || undefined,
-        metadata: { pos_label: [name, memberNo].filter(Boolean).join(" · "), activate: { contact_id: contactId, type_id: type.id, starts_on: startsOn, dues, member_no: memberNo, submission_id: row.id } },
-        items: dues.length ? dues.map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents })) : [{ description: type.name, quantity: 1, unitAmount: 0 }],
-      })
-      // o=: the page asks the provider directly if the webhook isn't in yet (the member area needs the membership).
-      payUrl = await startCheckout(order, { successUrl: `${urls.done}&o=${order}`, cancelUrl: urls.unpaid })
+      const total = dues.reduce((n, d) => n + d.amount_cents, 0)
+      if (r.data.payment === "cash" || !urls) {
+        if (total > 0) cash = total // no order: the door activates the membership when they pay
+      } else {
+        const memberNo = (await db.rpc("reserve_member_no", { p_org: org.id, p_contact: contactId, p_day: startsOn })).data ?? null
+        const name = [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ")
+        const order = await createOrder({
+          orgId: org.id,
+          sourceModule: "members",
+          customerEmail: r.data.contact.email ?? undefined,
+          customerName: name || undefined,
+          metadata: { pos_label: [name, memberNo].filter(Boolean).join(" · "), activate: { contact_id: contactId, type_id: type.id, starts_on: startsOn, dues, member_no: memberNo, submission_id: row.id } },
+          items: dues.length ? dues.map((d) => ({ description: d.description, quantity: 1, unitAmount: d.amount_cents })) : [{ description: type.name, quantity: 1, unitAmount: 0 }],
+        })
+        // o=: the page asks the provider directly if the webhook isn't in yet (the member area needs the membership).
+        payUrl = await startCheckout(order, { successUrl: `${urls.done}&o=${order}`, cancelUrl: urls.unpaid })
+      }
     } catch (e) {
       console.error("form activation", e)
     }

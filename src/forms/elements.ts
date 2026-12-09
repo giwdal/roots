@@ -15,7 +15,15 @@ export type Element =
   | { id: string; kind: "consent"; label: string; required: boolean; tag?: string; title?: string }
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
   | { id: string; kind: "step"; title: string } // starts a new step: the public form shows one step at a time (Weiter / Zurück)
-  | { id: string; kind: "payment"; cash: boolean } // membership forms: pay the first amount right away (online, or cash if allowed)
+  | { id: string; kind: "payment"; cash: boolean; from?: MemberFrom } // membership forms: pay the first amount right away (online, or cash if allowed)
+
+/** When a payment form makes the member: "submit" = at once (the first dues open until paid), "payment" = once paid
+ * (cash = at the door). Unset: "submit" with a SEPA mandate (the money is secured), else "payment". Pure. */
+export type MemberFrom = "submit" | "payment"
+export const memberFrom = (els: Element[], hasMandate: boolean): MemberFrom => {
+  const p = els.find((e) => e.kind === "payment")
+  return p?.kind === "payment" && p.from ? p.from : hasMandate ? "submit" : "payment"
+}
 
 // Platform fields. Labels are message keys; custom contact fields come as "custom.<key>" from the org's definitions.
 export const CONTACT_INPUTS: Record<string, { label: string; type: "text" | "email" | "tel" | "date" | "country" }> = {
@@ -177,7 +185,7 @@ export function readElements(raw: string): Element[] | null {
       return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true, ...(s(e.tag, 40) && { tag: s(e.tag, 40) }), ...(s(e.title, 200) && { title: s(e.title, 200) }) }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]
     if (e.kind === "step") return [{ id: eid, kind: "step", title: s(e.title, 200) }]
-    if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true }]
+    if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true, ...((e.from === "submit" || e.from === "payment") && { from: e.from }) }]
     return []
   })
 }

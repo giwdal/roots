@@ -285,7 +285,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
             )}
             {m.contacts?.member_code && !m.deleted_at && (
               <Section id="card" title={<TitleTip tip={t("membership.cardHint")}>{t("membership.card")}</TitleTip>}>
-                <IdCard t={t} org={ctx.org.name} name={name} number={m.member_no} type={type?.name ?? null} code={m.contacts.member_code} pdfHref={`/members/${m.id}/card.pdf`} standard={cardSettings?.card_label} />
+                <IdCard t={t} org={ctx.org.name} name={name} number={m.member_no} type={type?.name ?? null} code={m.contacts.member_code} pdfHref={`/members/${m.id}/card.pdf`} standard={cardSettings?.card_label} direct />
               </Section>
             )}
             {!!others?.length && (

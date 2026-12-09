@@ -91,9 +91,46 @@ export function cardLines(card: PdfCard, layout: Layout, fonts: Record<CardLine[
   }
 }
 
+async function embedFonts(doc: PDFDocument) {
+  return { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), mono: await doc.embedFont(StandardFonts.Courier) }
+}
+
+/** Rolls DYMO Connect can print directly (`cardDymoXml`): a paper name from its label catalog in the roll's size (its
+ *  catalog lacks "11354 Multi-Purpose" and answers Sch_UndeclaredElement; 30334 is the same 57 × 32 mm page).
+ *  shortcut: only the roll tested on a real LabelWriter; add a roll's paper name (and orientation) once someone prints on it. */
+export const DYMO_PAPER: Partial<Record<LabelKey, string>> = { s0722540: "30334 2-1/4 in x 1-1/4 in" }
+
+const TWIPS = 20
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+const FAMILY = { regular: ["Helvetica", false], bold: ["Helvetica", true], mono: ["Courier", false] } as const
+const color = (a: number, v: number) => `Alpha="${a}" Red="${v}" Green="${v}" Blue="${v}"`
+const bounds = (x: number, y: number, w: number, h: number) => `<Bounds X="${Math.round(x * TWIPS)}" Y="${Math.round(y * TWIPS)}" Width="${Math.round(w * TWIPS)}" Height="${Math.round(h * TWIPS)}" />`
+// Helvetica's ascent: a text box's top edge sits this far (× size) above the PDF baseline.
+const ASCENT = 0.77
+
+/** The same card as `cardPdf` as a DYMO label (the .label XML that DYMO Connect's local web service prints): the
+ *  label as it lies on the roll (57 mm across the head), the QR an exact 300 dpi black/white PNG, the lines as text
+ *  boxes at the PDF's positions. Null for rolls without a known paper name. */
+export async function cardDymoXml(card: PdfCard, label: LabelKey) {
+  const paper = DYMO_PAPER[label]
+  if (!paper) return null
+  const fonts = await embedFonts(await PDFDocument.create())
+  const n = QRCode.create(card.code, { errorCorrectionLevel: "M" }).modules.size
+  const l = cardLayout(label, n)
+  const size = n * l.module
+  const png = (await QRCode.toBuffer(card.code, { errorCorrectionLevel: "M", margin: 0, scale: l.dots })).toString("base64")
+  const head = `<LinkedObjectName></LinkedObjectName><Rotation>Rotation0</Rotation><IsMirrored>False</IsMirrored><IsVariable>False</IsVariable>`
+  const texts = cardLines(card, l, fonts).map((x, i) => {
+    const [family, bold] = FAMILY[x.font]
+    return `<ObjectInfo><TextObject><Name>T${i}</Name><ForeColor ${color(255, 0)} /><BackColor ${color(0, 255)} />${head}<HorizontalAlignment>Left</HorizontalAlignment><VerticalAlignment>Top</VerticalAlignment><TextFitMode>None</TextFitMode><UseFullFontHeight>False</UseFullFontHeight><Verticalized>False</Verticalized><StyledText><Element><String>${esc(x.text)}</String><Attributes><Font Family="${family}" Size="${x.size}" Bold="${bold ? "True" : "False"}" Italic="False" Underline="False" Strikeout="False" /><ForeColor ${color(255, 0)} /></Attributes></Element></StyledText></TextObject>${bounds(x.x, l.pageH - x.y - ASCENT * x.size, l.textW, x.size * 1.25)}</ObjectInfo>`
+  })
+  return `<?xml version="1.0" encoding="utf-8"?>
+<DieCutLabel Version="8.0" Units="twips"><PaperOrientation>Portrait</PaperOrientation><Id>Card</Id><PaperName>${esc(paper)}</PaperName><DrawCommands><RoundRectangle X="0" Y="0" Width="${Math.round(l.pageW * TWIPS)}" Height="${Math.round(l.pageH * TWIPS)}" Rx="0" Ry="0" /></DrawCommands><ObjectInfo><ImageObject><Name>QR</Name><ForeColor ${color(255, 0)} /><BackColor ${color(0, 255)} />${head}<Image>${png}</Image><ScaleMode>Uniform</ScaleMode><BorderWidth>0</BorderWidth><BorderColor ${color(255, 0)} /><HorizontalAlignment>Left</HorizontalAlignment><VerticalAlignment>Top</VerticalAlignment></ImageObject>${bounds(l.qrX, l.pageH - l.qrY - size, size, size)}</ObjectInfo>${texts.join("")}</DieCutLabel>`
+}
+
 export async function cardPdf(cards: PdfCard[], label: LabelKey): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
-  const fonts = { regular: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), mono: await doc.embedFont(StandardFonts.Courier) }
+  const fonts = await embedFonts(doc)
   const black = rgb(0, 0, 0)
   for (const card of cards) {
     const qr = QRCode.create(card.code, { errorCorrectionLevel: "M" }).modules

@@ -14,7 +14,7 @@ import type { CustomValues } from "@/lib/custom-fields"
 import { billable, collectible, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
 import { IMPORT_FIELDS, readMember, type MemberRow } from "./fields"
 import { pain008 } from "./sepa"
-import { asLabel, cardPdf, DEFAULT_LABEL, type LabelKey } from "./card-pdf"
+import { asLabel, cardDymoXml, cardPdf, DEFAULT_LABEL, type LabelKey } from "./card-pdf"
 import { orgT } from "@/i18n/server"
 import { bicValid, ibanValid } from "@/lib/inputs"
 
@@ -424,8 +424,9 @@ export async function importMembers(db: Db, orgId: string, input: { rows: Record
 }
 
 /** The member card as a Dymo label PDF (`cardPdf`), in the org's label format unless `label` is given. null: no such
- * live membership in this org, its contact is in the trash or has no member code. The caller checks who may see it. */
-export async function memberCardPdf(db: Db, orgId: string, membershipId: string, label?: LabelKey) {
+ * live membership in this org, its contact is in the trash or has no member code. The caller checks who may see it.
+ * `dymo`: the label XML for DYMO Connect's web service instead (`cardDymoXml`; null for rolls it can't print directly). */
+export async function memberCardPdf(db: Db, orgId: string, membershipId: string, label?: LabelKey, dymo = false) {
   const [{ data: m }, { data: org }, { data: settings }, t] = await Promise.all([
     db
       .from("memberships")
@@ -442,9 +443,9 @@ export async function memberCardPdf(db: Db, orgId: string, membershipId: string,
   const code = !m?.contacts?.deleted_at && m?.contacts?.member_code
   if (!m || !org || !code) return null
   const format = label ?? asLabel(settings?.card_label) ?? DEFAULT_LABEL
-  const bytes = await cardPdf(
-    [{ org: org.name, name: contactName(m.contacts!), number: m.member_no ? t("membership.numberShort", { number: m.member_no }) : null, type: m.membership_types?.name ?? null, code }],
-    format,
-  )
-  return { filename: `mitgliedskarte-${(m.member_no ?? code).replace(/[^A-Za-z0-9._-]/g, "_")}.pdf`, bytes, endsOn: m.ends_on }
+  const card = { org: org.name, name: contactName(m.contacts!), number: m.member_no ? t("membership.numberShort", { number: m.member_no }) : null, type: m.membership_types?.name ?? null, code }
+  const name = `mitgliedskarte-${(m.member_no ?? code).replace(/[^A-Za-z0-9._-]/g, "_")}`
+  if (!dymo) return { filename: `${name}.pdf`, type: "application/pdf" as const, bytes: await cardPdf([card], format), endsOn: m.ends_on }
+  const xml = await cardDymoXml(card, format)
+  return xml ? { filename: `${name}.label`, type: "application/xml" as const, bytes: new TextEncoder().encode(xml), endsOn: m.ends_on } : null
 }

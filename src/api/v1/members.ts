@@ -404,13 +404,14 @@ export const endpoints: Endpoint[] = [
     permission: "members.view",
     tag: "Members",
     summary: "Member card as PDF (Dymo label)",
-    description: "One page in the size of the label (member settings card_label, or ?label=). QR code with the member code, name, number, type. Pure black for thermal printers. 404 when the contact has no member code.",
-    query: z.object({ label: z.enum(LABEL_KEYS).optional() }),
-    response: Pdf,
+    description:
+      "One page in the size of the label (member settings card_label, or ?label=). QR code with the member code, name, number, type. Pure black for thermal printers. format=dymo returns the same card as DYMO label XML (application/xml) for DYMO Connect's local web service (PrintLabel), only for label s0722540. 404 when the contact has no member code or the label can't be printed that way.",
+    query: z.object({ label: z.enum(LABEL_KEYS).optional(), format: z.enum(["pdf", "dymo"]).optional() }),
+    response: Pdf.extend({ content_type: z.enum(["application/pdf", "application/xml"]), data: z.string().describe("The file, base64-encoded") }),
     async handler({ db, orgId, params, query }) {
-      const card = await members.memberCardPdf(db, orgId, params.id, query.label)
+      const card = await members.memberCardPdf(db, orgId, params.id, query.label, query.format === "dymo")
       if (!card) throw notFound()
-      return { filename: card.filename, content_type: "application/pdf" as const, data: Buffer.from(card.bytes).toString("base64") }
+      return { filename: card.filename, content_type: card.type, data: Buffer.from(card.bytes).toString("base64") }
     },
   }),
   endpoint({

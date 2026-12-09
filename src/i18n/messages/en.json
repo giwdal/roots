@@ -4038,7 +4038,8 @@
     "changed": "Changed",
     "createAutomation": "Create automation",
     "confirmDeleteAutomation": "Delete automation?",
-    "confirmDeleteAutomationHint": "Mails of this automation that are still waiting won't go out."
+    "confirmDeleteAutomationHint": "Mails of this automation that are still waiting won't go out.",
+    "workflowMails": "From Automations (workflows that send emails)"
   },
   "editor": {
     "toolbar": "Formatting",

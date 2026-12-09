@@ -31,7 +31,13 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/emai
   const sp = await searchParams
   const canManage = ctx.can("email.manage")
   const events = AUTOMATION_EVENTS.filter((e) => ctx.modules.has(e.module))
-  const { data } = await ctx.supabase.from("email_automations").select("*").eq("org_id", ctx.org.id).order("event_type").order("delay_minutes")
+  // Workflows (Automationen area) that send mails are listed here too, so every automatic mail is findable in one place.
+  const flows = ctx.modules.has("automations") && ctx.can("automations.view")
+  const [{ data }, { data: allFlows }] = await Promise.all([
+    ctx.supabase.from("email_automations").select("*").eq("org_id", ctx.org.id).order("event_type").order("delay_minutes"),
+    flows ? ctx.supabase.from("workflows").select("id, name, active, trigger_type, graph").eq("org_id", ctx.org.id).is("deleted_at", null).order("name") : Promise.resolve({ data: [] }),
+  ])
+  const mailFlows = (allFlows ?? []).filter((w) => ((w.graph as { nodes?: { type: string }[] } | null)?.nodes ?? []).some((n) => n.type === "send_email"))
 
   const editId = param(sp, "edit")
   const editing = (data ?? []).find((a) => a.id === editId)
@@ -56,6 +62,7 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/emai
       <ListToolbar>
         <EmailViews t={t} current="automations" />
       </ListToolbar>
+      {(!!data?.length || !mailFlows.length) && (
       <DataTable
         rows={data ?? []}
         rowKey={(a) => a.id}
@@ -89,6 +96,23 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/emai
           { header: t("email.status"), cell: (a) => <Badge variant={a.active ? "success" : "secondary"}>{a.active ? t("email.active") : t("email.paused")}</Badge> },
         ]}
       />
+      )}
+      {mailFlows.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-sm font-medium">{t("email.workflowMails")}</h2>
+          <DataTable
+            rows={mailFlows}
+            empty={null}
+            rowKey={(w) => w.id}
+            rowHref={(w) => `/automations/${w.id}`}
+            columns={[
+              { header: t("email.name"), cell: (w) => <span className="font-medium">{w.name}</span> },
+              { header: t("email.trigger"), cell: (w) => (w.trigger_type && t.has(`events.types.${w.trigger_type}`) ? t.dynamic(`events.types.${w.trigger_type}`) : (w.trigger_type ?? "–")) },
+              { header: t("email.status"), cell: (w) => <Badge variant={w.active ? "success" : "secondary"}>{w.active ? t("email.active") : t("email.paused")}</Badge> },
+            ]}
+          />
+        </section>
+      )}
       {(editing || creating) && (
         <UrlSheet
           params={["edit", "new"]}

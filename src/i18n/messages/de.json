@@ -4038,7 +4038,8 @@
     "changed": "Geändert",
     "createAutomation": "Automation anlegen",
     "confirmDeleteAutomation": "Automation löschen?",
-    "confirmDeleteAutomationHint": "Mails dieser Automation, die noch warten, gehen nicht mehr raus."
+    "confirmDeleteAutomationHint": "Mails dieser Automation, die noch warten, gehen nicht mehr raus.",
+    "workflowMails": "Aus Automationen (Workflows, die E-Mails senden)"
   },
   "editor": {
     "toolbar": "Formatierung",

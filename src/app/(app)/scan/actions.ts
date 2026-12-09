@@ -196,7 +196,7 @@ export async function memberDoorCheckIn(fd: FormData) {
   } catch (e) {
     back(here, { error: dbError(t, e as { message: string }) })
   }
-  if (r!.result === "ok") back(here, { ok: t("door.checkedIn", { name: r!.name ?? "" }) })
+  if (r!.result === "ok") back(`${here}&in=1`, { ok: t("door.checkedIn", { name: r!.name ?? "" }) })
   back(here, { error: t.dynamic(`door.member.${r!.result}`) })
 }
 

@@ -2747,7 +2747,8 @@
       "more": {
         "one": "Show 1 more",
         "other": "Show {count} more"
-      }
+      },
+      "next": "OK – next person"
     },
     "sale": {
       "cashEntry": "Door sales: {event}",

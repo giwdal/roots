@@ -478,26 +478,28 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q ?? "" }),
     valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
   ])
-  // Right after "Einchecken" the card is read again and says "already": the action's `ok` means it was this let-in.
-  const person = member && member.result !== "invalid" ? (member.result === "already" && param(sp, "ok") ? { ...member, result: "ok" as const } : member) : null
+  // Right after letting in (check-in or paid activation) the card is read again and says "already": `in=1` means it
+  // was this let-in, so it shows the green "Eingecheckt" with an OK that clears the search for the next person.
+  const justIn = param(sp, "in") === "1"
+  const person = member && member.result !== "invalid" ? (member.result === "already" && justIn ? { ...member, result: "ok" as const } : member) : null
   const running = person?.state === "active" || person?.state === "upcoming"
   const [history, types, offer] = person
     ? await Promise.all([doorHistory(ctx.org.id, who!), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
     : [null, [], null]
   return (
     <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error"]} />
+      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error", "in"]} />
       {person && (
         <div className="relative">
           <Link
-            href={withParams(sp, { who: undefined, ok: undefined, error: undefined })}
+            href={withParams(sp, { who: undefined, ok: undefined, error: undefined, in: undefined })}
             aria-label={t("common.close")}
             className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <XIcon className="size-5" />
           </Link>
         <MemberCard t={t} m={person}>
-          {running && (
+          {running && person.result !== "ok" && (
             <form action={memberDoorCheckIn}>
               <input type="hidden" name="event" value={eventId} />
               <input type="hidden" name="contact" value={who} />
@@ -507,6 +509,11 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
                 {person.result === "limit" ? t("door.member.override") : t("door.member.admit")}
               </SubmitButton>
             </form>
+          )}
+          {person.result === "ok" && (
+            <Button render={<Link href={withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined, in: undefined })} />} nativeButton={false} size="lg" className="w-full sm:w-fit">
+              {t("door.member.next")}
+            </Button>
           )}
         </MemberCard>
         </div>

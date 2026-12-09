@@ -7,7 +7,7 @@ import { visitLimitReached, type MemberAtDoor } from "@/members/door"
 // and the Mitglieder tab (server); `children` = the let-in button.
 export function MemberCard({ t, m, children }: { t: T; m: MemberAtDoor; children?: React.ReactNode }) {
   const warn = m.state !== "active" || m.paused || !!m.overdue_count || m.full || m.result === "not_member" || m.result === "limit"
-  const tone = m.result === "ok" ? "border-primary bg-primary/15" : m.result === "already" ? "border-border bg-muted" : warn ? "border-destructive bg-destructive/10" : "border-primary/60"
+  const tone = m.result === "ok" ? "border-[var(--success)] bg-[var(--success)]/15" : m.result === "already" ? "border-border bg-muted" : warn ? "border-destructive bg-destructive/10" : "border-primary/60"
   return (
     <div role="status" aria-live="assertive" className={cn("grid gap-2 rounded-xl border-2 p-4", tone)}>
       <p className="text-2xl font-semibold">{t.dynamic(`door.member.${m.result}`)}</p>
@@ -38,7 +38,7 @@ export function MemberCard({ t, m, children }: { t: T; m: MemberAtDoor; children
       {m.result === "already" && m.checked_in_at && <p className="text-sm">{t("door.inSince", { time: t.date(m.checked_in_at, { timeStyle: "short" }) })}</p>}
       {m.result === "limit" && <p className="text-sm">{t("door.member.limitHint")}</p>}
       {m.result === "member" && m.last_visit && <p className="text-sm text-muted-foreground">{t("door.member.lastVisit", { date: t.date(m.last_visit, { dateStyle: "medium" }) })}</p>}
-      {(m.result === "member" || m.result === "limit") && children}
+      {(m.result === "member" || m.result === "limit" || m.result === "ok") && children}
     </div>
   )
 }

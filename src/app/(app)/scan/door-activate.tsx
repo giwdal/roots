@@ -48,6 +48,7 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       // Reload with a toast (like the other door actions): the person now shows as a member on this page.
       const sp = new URLSearchParams(window.location.search)
       sp.set("ok", t("door.activate.done", { name }))
+      sp.set("in", "1") // the card says "Eingecheckt" (the toast param goes, this one stays)
       router.replace(`?${sp}`, { scroll: false })
     } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed") })
   }

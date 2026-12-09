@@ -15,7 +15,7 @@ import { back } from "@/lib/url"
 import { checkEvent, EVENT_STATUSES, insertEvent } from "./fields"
 import { readEventType } from "./type-fields"
 import { readEventLinks } from "@/site/blocks"
-import { applyToFollowing, scoped, cancelEvents, repeatEvent, repeatNew, retimeEvents } from "./series-server"
+import { applyToFollowing, scoped, repeatEvent, repeatNew } from "./series-server"
 
 const PATH = "/events"
 const SETTINGS = "/events/settings"
@@ -263,26 +263,6 @@ export async function repeatEventAction(fd: FormData) {
 }
 
 // Series section: new time of day / cancel, for this date or this and all following (?edit=time, ?edit=cancel).
-export async function retimeEventAction(fd: FormData) {
-  const { ctx, t } = await manager()
-  const id = idOf(fd)
-  const r = await retimeEvents(ctx.supabase, ctx.org.id, id, { following: fd.get("scope") === "following", start: String(fd.get("start") ?? ""), end: String(fd.get("end") ?? "") || null })
-  if ("error" in r) back(`${PATH}/${id}?edit=time`, { error: r.db ? dbError(t, r.db) : t.dynamic(r.error) })
-  deliverSoon()
-  refreshPublic(ctx.org.id)
-  back(`${PATH}/${id}`, { ok: t("eventsPage.series.retimed", { count: r.count }) })
-}
-
-export async function cancelEventsAction(fd: FormData) {
-  const { ctx, t } = await manager()
-  const id = idOf(fd)
-  const r = await cancelEvents(ctx.supabase, ctx.org.id, id, fd.get("scope") === "following")
-  if ("error" in r) back(`${PATH}/${id}?edit=cancel`, { error: r.db ? dbError(t, r.db) : t.dynamic(r.error) })
-  deliverSoon()
-  refreshPublic(ctx.org.id)
-  back(`${PATH}/${id}`, { ok: t("eventsPage.series.cancelled", { count: r.count }) })
-}
-
 /** Bulk bar on the list: publish the ticked drafts (cancelled ones stay cancelled). */
 export async function bulkPublishEvents(fd: FormData) {
   const { ctx, t } = await manager()

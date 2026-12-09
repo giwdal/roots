@@ -36,7 +36,7 @@ export function DoorStats({ eventId, initial }: { eventId: string; initial: Stat
   if (!s) return null
   const low = s.sellable !== null && s.sellable < 10
   const name = (r: Stats["rows"][number]) => (r.kind === "shop" ? r.name : t.dynamic(`door.stats.${r.kind}`))
-  // One line, as on the door screen: "75 drin · Tickets 40/62 · Gäste 12/24 · Mitglieder 8 · Abendkasse 15 · noch 20 frei".
+  // One line, as on the door screen: "75 eingecheckt · Tickets 40/62 · Gäste 12/24 · Mitglieder 8 · Abendkasse 15 · noch 20 frei".
   const sum = (kind: Stats["rows"][number]["kind"]) => {
     const rows = s.rows.filter((r) => r.kind === kind)
     if (!rows.length) return null

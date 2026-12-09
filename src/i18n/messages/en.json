@@ -1706,7 +1706,15 @@
     "countsAsVisitHint": "Calculated, not set here: which membership types count this event as a visit depends on the event type (Edit → Event type) and on which types the membership type counts (Members → Settings → membership type → “Counts as a visit”).",
     "placeSearch": "Search or type a place",
     "placeType": "Type a place",
-    "placeCreate": "Add “{name}” as a place"
+    "placeCreate": "Add “{name}” as a place",
+    "publishedMany": {
+      "one": "Event published.",
+      "other": "{count} events published."
+    },
+    "confirmPublishMany": {
+      "one": "Publish this event? It will be public.",
+      "other": "Publish these {count} events? Drafts become public, cancelled ones stay cancelled."
+    }
   },
   "contacts": {
     "editAll": "Edit all details",

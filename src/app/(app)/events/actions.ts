@@ -262,6 +262,16 @@ export async function cancelEventsAction(fd: FormData) {
   back(`${PATH}/${id}`, { ok: t("eventsPage.series.cancelled", { count: r.count }) })
 }
 
+/** Bulk bar on the list: publish the ticked drafts (cancelled ones stay cancelled). */
+export async function bulkPublishEvents(fd: FormData) {
+  const { ctx, t } = await manager()
+  const ids = pickedIds(fd)
+  const { error, count } = ids.length ? await ctx.supabase.from("events").update({ status: "published" }, { count: "exact" }).in("id", ids).eq("org_id", ctx.org.id).eq("status", "draft") : { error: null, count: 0 }
+  deliverSoon()
+  refreshPublic(ctx.org.id)
+  back(PATH, error ? { error: dbError(t, error) } : { ok: t("eventsPage.publishedMany", { count: count ?? 0 }) })
+}
+
 /** Bulk bar on the list: cancel the ticked events (status cancelled: public, marked cancelled, no entry). */
 export async function bulkCancelEvents(fd: FormData) {
   const { ctx, t } = await manager()

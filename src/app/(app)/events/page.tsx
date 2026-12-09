@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { BulkBar } from "@/components/bulk-bar"
 import { SubmitButton } from "@/components/submit-button"
-import { bulkCancelEvents, bulkRestoreEvents, bulkTrashEvents } from "./actions"
+import { bulkCancelEvents, bulkPublishEvents, bulkRestoreEvents, bulkTrashEvents } from "./actions"
 import { notFound, redirect } from "next/navigation"
 import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
-import { CalendarDaysIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XCircleIcon } from "lucide-react"
+import { CalendarDaysIcon, GlobeIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XCircleIcon } from "lucide-react"
 import { Segments } from "@/components/segments"
 import { ActionsMenu, MenuLink } from "@/components/actions-menu"
 import { FilterMenu } from "@/components/filter-menu"
@@ -161,6 +161,9 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
             </SubmitButton>
           ) : (
             <>
+            <SubmitButton size="sm" variant="ghost" formAction={bulkPublishEvents} data-confirm="eventsPage.confirmPublishMany">
+              <GlobeIcon /> {t("eventsPage.publish")}
+            </SubmitButton>
             <SubmitButton size="sm" variant="ghost" formAction={bulkCancelEvents} data-confirm="eventsPage.confirmCancelMany">
               <XCircleIcon /> {t("eventsPage.series.cancel")}
             </SubmitButton>

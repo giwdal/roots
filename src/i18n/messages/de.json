@@ -1706,7 +1706,15 @@
     "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“).",
     "placeSearch": "Ort suchen oder neu eingeben",
     "placeType": "Ort eingeben",
-    "placeCreate": "„{name}“ als Ort anlegen"
+    "placeCreate": "„{name}“ als Ort anlegen",
+    "publishedMany": {
+      "one": "Event veröffentlicht.",
+      "other": "{count} Events veröffentlicht."
+    },
+    "confirmPublishMany": {
+      "one": "Dieses Event veröffentlichen? Es ist dann öffentlich sichtbar.",
+      "other": "Diese {count} Events veröffentlichen? Entwürfe werden öffentlich sichtbar, abgesagte bleiben abgesagt."
+    }
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

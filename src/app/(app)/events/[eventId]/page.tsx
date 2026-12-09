@@ -240,7 +240,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           />
           <Stat label={t("eventsPage.stats.revenue")} value={t.money(revenue)} hint={t("eventsPage.stats.revenueHint")} href={`${base}/tickets#sold`} />
           <Stat label={t("eventsPage.stats.checkedIn")} value={`${checkedIn} / ${sold?.length ?? 0}`} hint={membersIn ? t("eventsPage.stats.checkedInMembers", { count: membersIn }) : t("eventsPage.stats.checkedInHint")} />
-          <Stat label={t("eventsPage.stats.waitlist")} value={waiting ?? 0} href={waiting ? `${base}/tickets#waitlist` : undefined} />
+          {/* The waiting list only matters once something can sell out (capacity) or people already wait. */}
+          {(!!waiting || (ev.waitlist && !!ev.capacity)) && <Stat label={t("eventsPage.stats.waitlist")} value={waiting ?? 0} href={waiting ? `${base}/tickets#waitlist` : undefined} />}
         </Stats>
       )}
       <RecordLayout

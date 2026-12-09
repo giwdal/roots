@@ -667,6 +667,13 @@
         "pairFailed": "Pairing didn't work – code expired or wrong?",
         "paired": "{name} is paired.",
         "removed": "Terminal removed. Also disconnect it on the device under Connections → API."
+      },
+      "affiliate": {
+        "appId": "App ID",
+        "key": "Affiliate key",
+        "hint": "SumUp account → For developers → Affiliate Keys. Needed for terminal payments. Empty = roots' key. A sandbox account, for example, needs its own key.",
+        "invalid": "App ID and affiliate key belong together: fill in both or clear both.",
+        "saved": "Affiliate key saved."
       }
     },
     "brevo": {

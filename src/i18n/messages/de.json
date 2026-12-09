@@ -667,6 +667,13 @@
         "pairFailed": "Koppeln hat nicht geklappt – Code abgelaufen oder falsch?",
         "paired": "{name} ist gekoppelt.",
         "removed": "Terminal entfernt. Am Gerät noch unter Verbindungen → API trennen."
+      },
+      "affiliate": {
+        "appId": "App-ID",
+        "key": "Affiliate Key",
+        "hint": "SumUp-Konto → Für Entwickler → Affiliate Keys. Nötig für Zahlungen am Terminal. Leer = der Schlüssel von roots. Ein Sandbox-Konto braucht zum Beispiel einen eigenen Schlüssel.",
+        "invalid": "App-ID und Affiliate Key gehören zusammen: beide ausfüllen oder beide leeren.",
+        "saved": "Affiliate Key gespeichert."
       }
     },
     "brevo": {

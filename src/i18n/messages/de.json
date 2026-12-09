@@ -1704,7 +1704,10 @@
       "show_times": "Timetable anzeigen"
     },
     "countsAsVisitHint": "Berechnet, nicht hier einstellbar: Welche Mitgliedsarten dieses Event als Besuch zählen, hängt vom Event-Typ ab (Bearbeiten → Event-Typ) und davon, welche Typen die Mitgliedsart zählt (Mitglieder → Einstellungen → Mitgliedsart → „Zählt als Besuch“).",
-    "savePlaces": "Gespeicherte Orte (Name, Adresse, Kapazität) zum Auswählen anlegen"
+    "placeSearch": "Ort suchen oder neu eingeben",
+    "placeType": "Ort eingeben",
+    "placeCreate": "„{name}“ als Ort anlegen",
+    "placeNewHint": "Wird beim Speichern als Ort gespeichert, mit Adresse und Kapazität von hier."
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",

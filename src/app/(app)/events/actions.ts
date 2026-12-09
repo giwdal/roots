@@ -59,6 +59,14 @@ function readEvent(fd: FormData) {
   return error ? { error } : { row, slug }
 }
 
+// "„x“ als Ort anlegen" in the Wo field (`location=new`): the place is saved with the address and capacity typed there
+// and the event links it. Without the right to add places the event keeps the name only.
+async function newPlace<R extends { venue_name: string | null; venue_address: string | null; capacity: number | null; location_id: string | null }>(ctx: Awaited<ReturnType<typeof manager>>["ctx"], fd: FormData, row: R): Promise<R> {
+  if (fd.get("location") !== "new" || !row.venue_name) return row
+  const { data } = await ctx.supabase.from("locations").insert({ org_id: ctx.org.id, name: row.venue_name, address: row.venue_address, capacity: row.capacity }).select("id").single()
+  return data ? { ...row, location_id: data.id } : row
+}
+
 // The org's custom fields for events (names "custom.<key>").
 async function readEventCustom(ctx: Awaited<ReturnType<typeof manager>>["ctx"], fd: FormData) {
   return readCustom(await loadFields(ctx.supabase, ctx.org.id, "events"), (k) => String(fd.get(`custom.${k}`) ?? ""))
@@ -75,7 +83,7 @@ export async function createEvent(fd: FormData) {
     const { data: type } = await ctx.supabase.from("event_types").select("active").eq("id", r.row!.event_type_id).eq("org_id", ctx.org.id).maybeSingle()
     if (!type?.active) back(`${PATH}/new`, { error: t("errors.invalid_input") })
   }
-  const row = r.row!
+  const row = await newPlace(ctx, fd, r.row!)
   const res = await insertEvent(ctx.supabase, { ...row, custom: c.custom, org_id: ctx.org.id }, r.slug ?? null)
   if (res.error) back(`${PATH}/new`, { error: res.error.code === "23505" ? t("errors.slug_taken") : dbError(t, res.error) })
   const id = res.data!.id
@@ -97,7 +105,7 @@ export async function updateEvent(fd: FormData) {
   if ("error" in c) back(retry, { error: `${c.field}: ${t.dynamic(c.error)}` })
   const { error, count } = await ctx.supabase
     .from("events")
-    .update({ ...r.row!, custom: c.custom, ...(r.slug ? { slug: r.slug } : {}) }, { count: "exact" })
+    .update({ ...(await newPlace(ctx, fd, r.row!)), custom: c.custom, ...(r.slug ? { slug: r.slug } : {}) }, { count: "exact" })
     .eq("id", id)
     .eq("org_id", ctx.org.id)
   if (error || !count)

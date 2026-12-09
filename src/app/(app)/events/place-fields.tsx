@@ -1,8 +1,8 @@
 "use client"
 
-import Link from "next/link"
-import { useRef } from "react"
-import { Choice } from "@/components/choice"
+import { useRef, useState } from "react"
+import { PlusIcon } from "lucide-react"
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useT } from "@/i18n/client"
@@ -10,43 +10,81 @@ import { useT } from "@/i18n/client"
 export type Place = { id: string; name: string; address: string | null; capacity: number | null }
 type Values = { location_id: string | null; venue_name: string | null; venue_address: string | null; capacity: number | null }
 
-// Wo: picking a saved place fills name, address and capacity (a copy, still editable per event); the event keeps the link.
-// ponytail: with more than 15 places Choice becomes a search box that fires no change event, so no filling then; raise the limit when an org gets there.
+const CREATE = "\u0000create:"
+
+// Wo: one field for the place. Typing searches the saved places; picking one fills address and capacity (a copy, still
+// editable per event) and links it; a new name can be added as a place („x“ als Ort anlegen → saved with the address
+// and capacity typed here when the event is saved, `location=new`). Plain typing without picking = a one-off name.
 export function PlaceFields({ places, ev }: { places: Place[]; ev?: Values }) {
   const t = useT()
-  const name = useRef<HTMLInputElement>(null)
   const address = useRef<HTMLInputElement>(null)
   const capacity = useRef<HTMLInputElement>(null)
-  function pick(id: string) {
-    const p = places.find((x) => x.id === id)
+  const [q, setQ] = useState(ev?.venue_name ?? "")
+  const [loc, setLoc] = useState(ev?.location_id ?? "")
+  const term = q.trim().slice(0, 200)
+  const lower = term.toLowerCase()
+  const hits = places.filter((p) => p.name.toLowerCase().includes(lower)).slice(0, 30).map((p) => p.id)
+  const exists = places.some((p) => p.name.toLowerCase() === lower)
+  const items = term && !exists ? [...hits, CREATE + term] : hits
+  const labelOf = (v: string) => (v.startsWith(CREATE) ? v.slice(CREATE.length) : (places.find((p) => p.id === v)?.name ?? v))
+
+  function pick(v: string | null) {
+    if (!v) return
+    if (v.startsWith(CREATE)) {
+      setLoc("new")
+      setQ(v.slice(CREATE.length))
+      address.current?.focus()
+      return
+    }
+    const p = places.find((x) => x.id === v)
     if (!p) return
-    if (name.current) name.current.value = p.name
+    setLoc(p.id)
+    setQ(p.name)
     if (address.current) address.current.value = p.address ?? ""
     if (capacity.current && p.capacity) capacity.current.value = String(p.capacity)
   }
+
   return (
     <>
-      {!places.length && (
-        <Link href="/settings/locations" className="text-sm text-[var(--link)] hover:underline">
-          {t("eventsPage.savePlaces")}
-        </Link>
-      )}
-      {places.length > 0 && (
-        <div
-          className="grid gap-2"
-          onChange={(e) => {
-            const el = e.target as HTMLInputElement
-            if (el.name === "location") pick(el.value)
-          }}
-        >
-          <Label htmlFor="ev-location">{t("eventsPage.savedPlace")}</Label>
-          <Choice id="ev-location" name="location" label={t("eventsPage.savedPlace")} defaultValue={ev?.location_id} options={places.map((l) => ({ value: l.id, label: l.name }))} />
-        </div>
-      )}
+      <input type="hidden" name="location" value={loc} />
+      <input type="hidden" name="venue_name" value={term} />
       <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="ev-venue">{t("eventsPage.venueNameShort")}</Label>
-          <Input ref={name} id="ev-venue" name="venue_name" defaultValue={ev?.venue_name ?? ""} maxLength={200} />
+          <Combobox
+            autoHighlight
+            items={places.map((p) => p.id)}
+            filteredItems={items}
+            itemToStringLabel={labelOf}
+            value={loc && loc !== "new" ? loc : null}
+            onValueChange={pick}
+            inputValue={q}
+            onInputValueChange={(x: string) => {
+              setQ(x)
+              // Typing away from the picked place unlinks it; a place to be added keeps the new name.
+              if (loc && loc !== "new" && x !== labelOf(loc)) setLoc("")
+              if (loc === "new" && !x.trim()) setLoc("")
+            }}
+          >
+            <ComboboxInput id="ev-venue" placeholder={places.length ? t("eventsPage.placeSearch") : t("eventsPage.placeType")} maxLength={200} autoComplete="off" showTrigger={places.length > 0} />
+            <ComboboxContent>
+              <ComboboxEmpty>{t("tags.noMatch")}</ComboboxEmpty>
+              <ComboboxList>
+                {(v: string) =>
+                  v.startsWith(CREATE) ? (
+                    <ComboboxItem key={v} value={v} className="text-primary">
+                      <PlusIcon /> {t("eventsPage.placeCreate", { name: labelOf(v) })}
+                    </ComboboxItem>
+                  ) : (
+                    <ComboboxItem key={v} value={v}>
+                      {labelOf(v)}
+                    </ComboboxItem>
+                  )
+                }
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          {loc === "new" && <p className="text-xs text-muted-foreground">{t("eventsPage.placeNewHint")}</p>}
         </div>
         <div className="grid gap-2">
           <Label htmlFor="ev-address">{t("eventsPage.venueAddressShort")}</Label>

@@ -92,7 +92,7 @@ const Settings = z.object({
   iban: z.string().nullable().describe("Masked (first 4 and last 4 characters)"),
   bic: z.string().nullable(),
   due_day: z.number().int().describe("Day of month fees are due (1–28)"),
-  card_label: z.enum(LABEL_KEYS).describe("Dymo label for the member card PDF: s0929100 = 89×51 mm, s0722560 = 89×41 mm, s0929110 = 106×62 mm"),
+  card_label: z.enum(LABEL_KEYS).describe("Dymo label for the member card PDF: s0722540 = 57×32 mm (default), s0929100 = 89×51 mm, s0722560 = 89×41 mm, s0929110 = 106×62 mm"),
 })
 const SETTINGS_DEFAULTS = { number_format: "{N}", number_start: 1, creditor_name: null, creditor_id: null, iban: null, bic: null, due_day: 15, card_label: DEFAULT_LABEL }
 

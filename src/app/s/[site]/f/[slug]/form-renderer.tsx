@@ -42,6 +42,9 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
   // Steps: a "step" element starts a new one. Without JS every step shows (one long form); with JS one at a time.
   const groups = form.elements.reduce<{ title: string; els: Element[] }[]>((g, e) => (e.kind === "step" ? [...g, { title: e.title, els: [] }] : (g.at(-1)!.els.push(e), g)), [{ title: "", els: [] }]).filter((g) => g.els.length)
   const [step, setStep] = useState(0)
+  // Sending stays off until every required tick box is ticked (only with JS; the browser and the server check anyway).
+  const requiredTicked = () => [...(box.current?.querySelectorAll<HTMLInputElement>("input[type=checkbox][required]") ?? [])].every((c) => c.checked)
+  const [ticked, setTicked] = useState(() => form.elements.every((e) => e.kind !== "consent" || !e.required || v(`consent.${e.id}`) === "on"))
   const js = useSyncExternalStore(noop, () => true, () => false) // false while server-rendered / without JS
   const box = useRef<HTMLFormElement>(null)
   // The payment step's amount follows the chosen type and start date.
@@ -200,6 +203,7 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
         const el = ev.target as unknown as HTMLInputElement
         if (el.name === "membership.type") setPicked((p) => ({ ...p, type: el.value }))
         if (el.name === "membership.starts_on") setPicked((p) => ({ ...p, starts: el.value }))
+        if (el.type === "checkbox") setTicked(requiredTicked())
       }}
     >
       <input type="hidden" name="$site" value={site} />
@@ -234,7 +238,7 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
             {t("forms.next")}
           </Button>
         ) : (
-          <SubmitButton>{hasPayment && (pay?.total ?? 0) > 0 ? t("forms.submitPay") : t("forms.submit")}</SubmitButton>
+          <SubmitButton disabled={js && !ticked}>{hasPayment && (pay?.total ?? 0) > 0 ? t("forms.submitPay") : t("forms.submit")}</SubmitButton>
         )}
       </div>
     </form>

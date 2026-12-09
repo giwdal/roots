@@ -129,26 +129,11 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
           <p key={e.id} className="whitespace-pre-line text-sm">
             {linked(e.body, site)}
           </p>
-        ) : e.kind === "consent" && e.ask ? (
-          <fieldset key={e.id} className="grid gap-2">
-            <legend className="mb-1 text-sm font-medium">
-              {e.title || t("forms.kinds.consent")}
-              {e.required && <span aria-hidden> *</span>}
-            </legend>
-            <p className="text-sm whitespace-pre-line text-muted-foreground">{linked(e.label, site)}</p>
-            <div className="flex gap-6">
-              {(["yes", "no"] as const).map((a) => (
-                <label key={a} className="flex min-h-8 items-center gap-2 text-sm">
-                  <input type="radio" name={`consent.${e.id}`} value={a} required={e.required} defaultChecked={v(`consent.${e.id}`) === a} className="size-4" />
-                  {t(a === "yes" ? "forms.answerYes" : "forms.answerNo")}
-                </label>
-              ))}
-            </div>
-          </fieldset>
         ) : e.kind === "consent" ? (
           <label key={e.id} className="flex items-start gap-2 text-sm">
             <input type="checkbox" name={`consent.${e.id}`} required={e.required} defaultChecked={v(`consent.${e.id}`) === "on"} className="mt-0.5 size-4" />
             <span className="whitespace-pre-line">
+              {e.title && <strong className="font-medium">{e.title}: </strong>}
               {linked(e.label, site)}
               {e.required && <span aria-hidden> *</span>}
             </span>

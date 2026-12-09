@@ -104,15 +104,8 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             ) : null}
             {e.kind === "consent" && (
               <div className="grid gap-2">
-                <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
-                  <input type="checkbox" checked={!!e.ask} onChange={(v) => patch(e.key, { ask: v.target.checked || undefined })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.consentAsk")}
-                </label>
-                {e.ask && (
-                  <>
-                    <Label htmlFor={`cq-${e.key}`}>{t("forms.consentTitle")}</Label>
-                    <Input id={`cq-${e.key}`} value={e.title ?? ""} onChange={(v) => patch(e.key, { title: v.target.value || undefined })} maxLength={200} disabled={disabled} />
-                  </>
-                )}
+                <Label htmlFor={`cq-${e.key}`}>{t("forms.consentTitle")}</Label>
+                <Input id={`cq-${e.key}`} value={e.title ?? ""} onChange={(v) => patch(e.key, { title: v.target.value || undefined })} maxLength={200} disabled={disabled} className="max-w-xs" />
                 <Label htmlFor={`c-${e.key}`}>{t("forms.consentText")}</Label>
                 <Textarea id={`c-${e.key}`} rows={2} value={e.label} onChange={(v) => patch(e.key, { label: v.target.value })} maxLength={1000} disabled={disabled} />
                 <p className="text-xs text-muted-foreground">{t("forms.linksHint")}</p>

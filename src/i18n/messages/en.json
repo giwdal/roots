@@ -1705,7 +1705,7 @@
       "listName": "GL Promoter"
     },
     "display": {
-      "listed": "List publicly",
+      "listed": "Public (event page + list)",
       "show_lineup": "Show line-up",
       "show_times": "Show timetable"
     },

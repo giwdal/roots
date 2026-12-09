@@ -4,7 +4,7 @@ import { bookEntry } from "@/cashbook/server"
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { siteUrl } from "@/lib/url"
-import { cancelCollect, collect, posMethods, posStatus, type Collect } from "@/payments/pos"
+import { cancelCollect, collect, posMethods, posReaders, posStatus, type Collect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
 import { lineTotal, readDoor, type DoorLine, type DoorMethod } from "./door-fields"
 
@@ -22,7 +22,7 @@ export async function doorOffer(orgId: string, eventId: string) {
     posMethods(orgId),
   ])
   if (!ev || ev.status === "cancelled") return null
-  const settings = readDoor(ev.door)
+  const settings = await withReader(orgId, readDoor(ev.door), can.terminal)
   const now = new Map((offer ?? []).map((o) => [o.type_id, o]))
   return {
     event: { id: ev.id, title: ev.title },
@@ -36,11 +36,20 @@ export async function doorOffer(orgId: string, eventId: string) {
 
 /** Whether the door sells at all: at least one ticked payment method that works (none ticked = no Verkauf tab). */
 export async function doorSells(orgId: string, door: unknown) {
-  const s = readDoor(door)
-  if (s.methods.includes("cash")) return true
-  if (!s.methods.length) return false
+  const d = readDoor(door)
+  if (d.methods.includes("cash")) return true
+  if (!d.methods.length) return false
   const can = await posMethods(orgId)
+  const s = await withReader(orgId, d, can.terminal)
   return s.methods.some((m) => can[m] && (m !== "terminal" || !!s.reader_id))
+}
+
+// No reader picked for this event: the org's first paired card reader (most orgs have one).
+async function withReader<S extends { methods: DoorMethod[]; reader_id: string | null }>(orgId: string, s: S, terminal: boolean): Promise<S> {
+  if (s.reader_id || !terminal || !s.methods.includes("terminal")) return s
+  const readers = await posReaders(orgId).catch(() => [])
+  const first = readers.find((r) => r.status === "paired") ?? readers[0]
+  return first ? { ...s, reader_id: first.id } : s
 }
 
 export type DoorSale = { orgId: string; eventId: string; lines: DoorLine[]; name?: string | null; email?: string | null; soldBy: string | null; clientId?: string | null; soldAt?: string | null }

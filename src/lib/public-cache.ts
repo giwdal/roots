@@ -35,6 +35,7 @@ export async function cachedEvent(orgId: string, slug: string) {
     .select("id, slug, title, status, starts_at, ends_at, venue_name, venue_address, description, image_path, max_tickets_per_order, links, show_code_field, waitlist, show_lineup, show_times")
     .eq("org_id", orgId)
     .eq("slug", slug)
+    .eq("listed", true) // not public = no public page (the door, tickets and the member area still work)
     .maybeSingle()
   return data
 }

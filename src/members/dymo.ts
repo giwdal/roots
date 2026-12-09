@@ -22,10 +22,22 @@ export function dymoPrintBody(printer: string, labelXml: string) {
   return new URLSearchParams({ printerName: printer, printParamsXml: "<LabelWriterPrintParams><Copies>1</Copies></LabelWriterPrintParams>", labelXml, labelSetXml: "" })
 }
 
+/** iPad / iPhone (iPadOS reports itself as a Mac, but with touch points): no DYMO Connect web service there. */
+export const appleTouch = (n: { userAgent: string; platform: string; maxTouchPoints: number }) => /iPad|iPhone|iPod/.test(n.userAgent) || (n.platform === "MacIntel" && n.maxTouchPoints > 1)
+
 export type DymoResult = { ok: true; printer: string } | { ok: false; reason: "offline" | "printer" | "failed"; detail?: string }
 
 /** Fetches the label XML from `labelHref` and prints it on the first connected LabelWriter. */
 export async function printOnDymo(labelHref: string, f: typeof fetch = fetch): Promise<DymoResult> {
+  try {
+    return await print(labelHref, f)
+  } catch {
+    // roots unreachable (offline, signed out) or the service gone between the two calls.
+    return { ok: false, reason: "failed" }
+  }
+}
+
+async function print(labelHref: string, f: typeof fetch): Promise<DymoResult> {
   const label = await f(labelHref)
   if (!label.ok) return { ok: false, reason: "failed", detail: `${label.status}` }
   const xml = await label.text()

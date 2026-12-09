@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { DYMO_SERVICES, dymoPrinter, dymoText, printOnDymo } from "./dymo.ts"
+import { appleTouch, DYMO_SERVICES, dymoPrinter, dymoText, printOnDymo } from "./dymo.ts"
 
 const printers = `<Printers><TapePrinter><Name>DYMO LabelWriter 450 DUO Tape</Name><IsConnected>True</IsConnected></TapePrinter>
 <LabelWriterPrinter><Name>Old LW</Name><IsConnected>False</IsConnected></LabelWriterPrinter>
@@ -38,4 +38,14 @@ test("print: offline service, no printer, success with the label posted, refusal
   // No certificates yet: HTTPS fails, plain HTTP prints.
   const plain = await printOnDymo(label, fake({ [label]: "x", "/GetPrinters": new TypeError("tls"), "http:/GetPrinters": printers, "http:/PrintLabel": () => new Response("true") }))
   assert.deepEqual(plain, { ok: true, printer: "DYMO LabelWriter 450 DUO Label" })
+  // roots unreachable, or the service gone before PrintLabel: a clear "failed", never a thrown "Failed to fetch".
+  assert.deepEqual(await printOnDymo(label, fake({ [label]: new TypeError("fetch failed") })), { ok: false, reason: "failed" })
+  assert.deepEqual(await printOnDymo(label, fake({ [label]: "x", "/GetPrinters": printers, "/PrintLabel": new TypeError("fetch failed") })), { ok: false, reason: "failed" })
+})
+
+test("apple touch: iPad (also as desktop Safari) and iPhone have no DYMO web service, a Mac has", () => {
+  assert.equal(appleTouch({ userAgent: "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)", platform: "iPad", maxTouchPoints: 5 }), true)
+  assert.equal(appleTouch({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari", platform: "MacIntel", maxTouchPoints: 5 }), true)
+  assert.equal(appleTouch({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)", platform: "iPhone", maxTouchPoints: 5 }), true)
+  assert.equal(appleTouch({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome", platform: "MacIntel", maxTouchPoints: 0 }), false)
 })

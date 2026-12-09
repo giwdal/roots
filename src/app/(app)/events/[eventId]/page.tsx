@@ -87,6 +87,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const shopSold = (sold ?? []).filter((k) => shop.has(k.type_id))
   const revenue = shopSold.reduce((n, k) => n + (k.price ?? 0), 0)
   const checkedIn = (sold ?? []).filter((k) => k.status === "used").length
+  const memberTypes = new Set((types ?? []).filter((ty) => ty.for_members).map((ty) => ty.id))
+  const membersIn = (sold ?? []).filter((k) => k.status === "used" && memberTypes.has(k.type_id)).length
   const publicUrl = siteUrl(ctx.org.slug, `/e/${ev.slug}`, ctx.org.site_domain)
   const links = (ev.links as { label: string; url: string }[] | null) ?? []
   const editing = canManage && param(sp, "edit") === ev.id
@@ -237,7 +239,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             href={`${base}/tickets`}
           />
           <Stat label={t("eventsPage.stats.revenue")} value={t.money(revenue)} hint={t("eventsPage.stats.revenueHint")} href={`${base}/tickets#sold`} />
-          <Stat label={t("eventsPage.stats.checkedIn")} value={`${checkedIn} / ${sold?.length ?? 0}`} hint={t("eventsPage.stats.checkedInHint")} />
+          <Stat label={t("eventsPage.stats.checkedIn")} value={`${checkedIn} / ${sold?.length ?? 0}`} hint={membersIn ? t("eventsPage.stats.checkedInMembers", { count: membersIn }) : t("eventsPage.stats.checkedInHint")} />
           <Stat label={t("eventsPage.stats.waitlist")} value={waiting ?? 0} href={waiting ? `${base}/tickets#waitlist` : undefined} />
         </Stats>
       )}

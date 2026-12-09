@@ -1637,8 +1637,12 @@
       "revenue": "Revenue",
       "revenueHint": "Without guest lists",
       "checkedIn": "Checked in",
-      "checkedInHint": "Incl. guest lists",
-      "waitlist": "Waiting list"
+      "checkedInHint": "Incl. guest list and members",
+      "waitlist": "Waiting list",
+      "checkedInMembers": {
+        "one": "incl. 1 member",
+        "other": "incl. {count} members"
+      }
     },
     "steps": {
       "title": "Before you publish",

@@ -1637,8 +1637,12 @@
       "revenue": "Umsatz",
       "revenueHint": "Ohne Gästeliste",
       "checkedIn": "Eingecheckt",
-      "checkedInHint": "Inkl. Gästeliste",
-      "waitlist": "Warteliste"
+      "checkedInHint": "Inkl. Gästeliste und Mitglieder",
+      "waitlist": "Warteliste",
+      "checkedInMembers": {
+        "one": "davon 1 Mitglied",
+        "other": "davon {count} Mitglieder"
+      }
     },
     "steps": {
       "title": "Vor dem Veröffentlichen",

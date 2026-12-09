@@ -60,3 +60,15 @@ test("asLabel / labelText", () => {
   assert.equal(labelText("s0929110"), "106 × 62 mm · S0929110")
   assert.equal(labelText("s0722540"), "57 × 32 mm · S0722540")
 })
+
+test("dymo: 57 × 32 label XML with the QR inside the margins and escaped text; other rolls null", async () => {
+  const { cardDymoXml } = await import("./card-pdf.ts")
+  const xml = await cardDymoXml({ ...card, org: "A & B <e.V.>" }, "s0722540")
+  assert.match(xml, /<PaperName>30334 2-1\/4 in x 1-1\/4 in<\/PaperName>/)
+  assert.match(xml, /<RoundRectangle X="0" Y="0" Width="3231" Height="1814"/)
+  assert.ok(xml.includes("A &amp; B &lt;e.V.&gt;") && !xml.includes("A & B"))
+  const [x, y, w, h] = /<\/ImageObject><Bounds X="(\d+)" Y="(\d+)" Width="(\d+)" Height="(\d+)"/.exec(xml).slice(1).map(Number)
+  assert.ok(x >= 3 * 56.69 && y >= 3 * 56.69 && y + h <= 1814 - 3 * 56.69 && w === h, `${x} ${y} ${w}`)
+  assert.equal((xml.match(/<TextObject>/g) ?? []).length >= 4, true)
+  assert.equal(await cardDymoXml(card, "s0929100"), null)
+})

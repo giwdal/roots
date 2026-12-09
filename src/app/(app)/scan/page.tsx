@@ -114,8 +114,8 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
             <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ok", "error", "sale"]} />
           </div>
           {saleHref && (
-            <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" className="h-12 px-5 text-base">
-              <PlusIcon /> {t("door.screen.sale")}
+            <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" aria-label={t("door.screen.sale")} className="h-12 shrink-0 px-4 text-base sm:px-5">
+              <PlusIcon /> <span className="max-sm:hidden">{t("door.screen.sale")}</span>
             </Button>
           )}
         </div>

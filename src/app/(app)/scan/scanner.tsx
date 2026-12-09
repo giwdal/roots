@@ -409,7 +409,7 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
   })()
 
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-6">
       <div ref={root} className="grid min-w-0 gap-4">
         <div className="relative overflow-hidden rounded-2xl border bg-black text-white">
           {camera ? (
@@ -429,7 +429,7 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
               <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/80">{members ? t("door.screen.hold") : t("door.screen.holdTicket")}</p>
             </>
           ) : (
-            <div className="grid aspect-[4/3] place-items-center p-6">
+            <div className="grid aspect-[16/9] place-items-center p-6 md:aspect-[4/3]">
               <Button type="button" size="lg" variant="secondary" onClick={() => toggleCamera(true)} className="h-14 px-6 text-base">
                 <CameraIcon /> {t("tickets.cameraOn")}
               </Button>

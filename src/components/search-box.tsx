@@ -5,8 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Input } from "@/components/ui/input"
 
 // List search: results update while typing (short pause), other filters in the URL stay, paging restarts. Still a
-// plain GET form, so Enter works without JavaScript too. `keep` = params to send along on that plain submit.
-export function SearchBox({ q, label, keep, size }: { q?: string; label: string; keep?: Record<string, string>; size?: "lg" }) {
+// plain GET form, so Enter works without JavaScript too. `keep` = params to send along on that plain submit; `drop` =
+// params a new search clears (e.g. the opened record).
+export function SearchBox({ q, label, keep, drop, size }: { q?: string; label: string; keep?: Record<string, string>; drop?: string[]; size?: "lg" }) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -18,6 +19,7 @@ export function SearchBox({ q, label, keep, size }: { q?: string; label: string;
     if (next.trim()) p.set("q", next.trim())
     else p.delete("q")
     p.delete("page")
+    for (const k of drop ?? []) p.delete(k)
     const s = p.toString()
     router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false })
   }

@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MemberCard } from "./member-card"
 import { Scanner } from "./scanner"
-import { CheckIcon, ScanLineIcon, ShoppingCartIcon, UndoIcon, UsersIcon, XCircleIcon } from "lucide-react"
+import { CheckIcon, ScanLineIcon, ShoppingCartIcon, UndoIcon, UsersIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorActivationTypes, doorHistory } from "@/members/door-activate"
@@ -486,8 +486,16 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
     : [null, [], null]
   return (
     <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} />
+      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error"]} />
       {person && (
+        <div className="relative">
+          <Link
+            href={withParams(sp, { who: undefined, ok: undefined, error: undefined })}
+            aria-label={t("common.close")}
+            className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <XIcon className="size-5" />
+          </Link>
         <MemberCard t={t} m={person}>
           {running && (
             <form action={memberDoorCheckIn}>
@@ -501,6 +509,7 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
             </form>
           )}
         </MemberCard>
+        </div>
       )}
       {person && !running && types.length > 0 &&
         (offer?.methods.length ? (

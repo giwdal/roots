@@ -14,6 +14,8 @@ type Ev = NonNullable<Awaited<ReturnType<typeof cachedEvent>>>
  * own blocks where it says {{tickets}} / {{timetable}} ({{tickets}} is added at the end if missing).
  */
 export async function TemplatedEvent({ site, org, e, template, shop, t }: { site: string; org: { name: string; logo_path: string | null }; e: Ev; template: string; shop: React.ReactNode; t: Awaited<ReturnType<typeof getT>> }) {
+  // {{#event.tickets}}…{{/event.tickets}}: something is on sale here (a members-only night has nothing to buy).
+  const { data: offer } = await createPublicClient().rpc("ticket_offer", { p_event: e.id })
   const sameDay = e.ends_at && new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime() < 86_400_000
   const data = {
     event: {
@@ -26,6 +28,7 @@ export async function TemplatedEvent({ site, org, e, template, shop, t }: { site
       image: e.image_path ? `/i/${e.image_path}` : "",
       description: e.description ?? "",
       cancelled: e.status === "cancelled",
+      tickets: !!offer?.length,
       links: readEventLinks(e.links),
     },
     org: { name: org.name, logo: org.logo_path ? `/i/${org.logo_path}` : "", url: sitePath(site, "/") },

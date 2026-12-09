@@ -1,16 +1,17 @@
 "use client"
 
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react"
-import { CameraIcon, CameraOffIcon, CloudOffIcon, RefreshCwIcon, XIcon } from "lucide-react"
+import { CameraIcon, CameraOffIcon, CheckIcon, CloudOffIcon, RefreshCwIcon, UndoIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { useT } from "@/i18n/client"
 import { cn } from "@/lib/utils"
 import { localAdmit, queuedMember, visitLimitReached, type MemberAtDoor } from "@/members/door"
-import { admitMember, checkIn, lookupCode, scanList, scanMembers, syncCheckIns, type ScanEntry, type ScanResult } from "./actions"
-import { MemberCard } from "./member-card"
+import { admitMember, checkIn, lookupCode, scanList, scanMembers, syncCheckIns, undoScan, type ScanEntry, type ScanResult } from "./actions"
+import { MemberCard, memberClear } from "./member-card"
+import { DoorPanel, PanelPerson } from "./door-panel"
 import { doorChanged } from "./door-stats"
-import { SubmitButton } from "@/components/submit-button"
 
 type Pt = { x: number; y: number }
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string; cornerPoints: Pt[] }[]> }
@@ -34,7 +35,15 @@ const save = (eventId: string, s: Store) => {
     localStorage.setItem(KEY(eventId), JSON.stringify(s))
   } catch {}
 }
-export function Scanner({ eventId }: { eventId: string }) {
+const NEXT_AFTER = 4 // seconds the green panel stays before the next person
+
+// The door screen's frame: camera, `side` (search + list) on the left; on the right the panel: a scan result, else
+// `panel` (the opened person / the Abendkasse, from the URL), else `idle` (ready + quick sale). A new `panelKey`
+// (another person opened, Abendkasse) clears the scan result.
+export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, side }: { eventId: string; members: boolean; saleHref: string | null; panelKey: string; panel: React.ReactNode; idle: React.ReactNode; side: React.ReactNode }) {
+  const router = useRouter()
+  const [left, setLeft] = useState(NEXT_AFTER)
+  const [shownKey, setShownKey] = useState(panelKey)
   const t = useT()
   const video = useRef<HTMLVideoElement>(null)
   const [camera, setCamera] = useState(false)
@@ -54,6 +63,16 @@ export function Scanner({ eventId }: { eventId: string }) {
     } catch {}
   }, [])
   const [last, setLast] = useState<(ScanResult & { code: string }) | null>(null)
+  if (shownKey !== panelKey) {
+    setShownKey(panelKey)
+    setLast(null)
+  }
+  const personHref = (contactId: string) => {
+    const p = new URLSearchParams(window.location.search)
+    p.set("who", contactId)
+    p.delete("sale")
+    return `?${p}`
+  }
   const [pending, start] = useTransition()
   const busy = useRef(false)
   const recent = useRef<{ code: string; at: number }>({ code: "", at: 0 })
@@ -136,10 +155,57 @@ export function Scanner({ eventId }: { eventId: string }) {
     return { result: "ok", holder: e.holder, type: e.type, at: new Date().toISOString() }
   }
 
-  // Step 1 (camera or typed code): look up and show the card; nothing is checked in yet.
+  // Let in on the server, or on the device without connection (queued). Returns the result; the local list follows.
+  async function doCheckIn(code: string): Promise<ScanResult> {
+    let r: ScanResult
+    try {
+      r = navigator.onLine ? await checkIn(eventId, code) : checkLocally(code)
+      if (r.result === "error" && !navigator.onLine) r = checkLocally(code)
+    } catch {
+      r = checkLocally(code)
+    }
+    const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
+    const cur = load(eventId)
+    if ((r.result === "ok" || r.result === "used") && cur.list[clean]?.status === "valid") update({ ...cur, list: { ...cur.list, [clean]: { ...cur.list[clean], status: "used" } } })
+    return r
+  }
+
+  // No connection: let in on the device, sync later (conflict if another device let them in meanwhile).
+  function admitLocally(contactId: string, override: boolean): MemberAtDoor {
+    const cur = load(eventId)
+    const m = cur.members?.find((x) => x.contact_id === contactId)
+    if (!m) return { result: "invalid" }
+    const { member, queue } = localAdmit(m, override, new Date().toISOString())
+    if (queue) update({ ...cur, members: cur.members!.map((x) => (x.contact_id === contactId ? member : x)), queue: [...cur.queue, queue] })
+    return member
+  }
+
+  async function doAdmit(contactId: string, override: boolean): Promise<MemberAtDoor | { result: "error"; message: string }> {
+    try {
+      const r = navigator.onLine ? await admitMember(eventId, contactId, override) : admitLocally(contactId, override)
+      return r.result === "error" && !navigator.onLine ? admitLocally(contactId, override) : r
+    } catch {
+      return admitLocally(contactId, override)
+    }
+  }
+
+  // Let in → green panel, the next person after a few seconds; the list and numbers follow.
+  function show(r: ScanResult & { code: string }) {
+    const ok = r.member ? r.member.result === "ok" : r.result === "ok"
+    setLast(r)
+    setLeft(NEXT_AFTER)
+    navigator.vibrate?.(ok ? 80 : [80, 60, 80])
+    if (ok) {
+      doorChanged(!navigator.onLine)
+      if (navigator.onLine) router.refresh()
+    }
+  }
+
+  // One scan = one decision: a valid ticket and a member with nothing to decide are let in at once (Rückgängig is on
+  // the green panel); anything else shows why, with what can be done (amber) or not (red).
   function submit(code: string) {
     const now = Date.now()
-    if (busy.current || (code === recent.current.code && now - recent.current.at < 4000)) return // same QR still in view
+    if (busy.current || (code === recent.current.code && now - recent.current.at < 10_000)) return // same QR still in view
     busy.current = true
     recent.current = { code, at: now }
     start(async () => {
@@ -150,33 +216,51 @@ export function Scanner({ eventId }: { eventId: string }) {
       } catch {
         r = peekLocally(code) // request failed (bad venue Wi-Fi): fall back to the device list
       }
-      setLast({ ...r, code })
-      navigator.vibrate?.(r.result === "valid" || (r.member && r.member.result !== "limit") ? 80 : [80, 60, 80])
+      if (r.result === "valid") r = await doCheckIn(code)
+      else if (r.member && memberClear(r.member) && r.member.contact_id) {
+        const m = await doAdmit(r.member.contact_id, false)
+        r = m.result === "error" ? { ...r, result: "error", message: m.message, member: undefined } : { ...r, member: m }
+      }
+      show({ ...r, code })
       busy.current = false
     })
   }
 
-  // Step 2: "Einchecken" on the card. Done → the card goes away, ready for the next person.
-  function confirm(code: string) {
+  // Panel buttons: let a member in after all (amber), or take back what was just done.
+  function admit(contactId: string, override = false) {
     start(async () => {
-      let r: ScanResult
-      try {
-        r = navigator.onLine ? await checkIn(eventId, code) : checkLocally(code)
-        if (r.result === "error" && !navigator.onLine) r = checkLocally(code)
-      } catch {
-        r = checkLocally(code)
-      }
-      const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
+      const m = await doAdmit(contactId, override)
+      if (m.result === "ok" && navigator.onLine) refresh()
+      if (last) show(m.result === "error" ? { ...last, result: "error", message: m.message, member: undefined } : { ...last, member: m })
+    })
+  }
+
+  function undo() {
+    if (!last) return
+    const contactId = last.member?.contact_id
+    start(async () => {
+      const clean = last.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "")
       const cur = load(eventId)
-      if ((r.result === "ok" || r.result === "used") && cur.list[clean]?.status === "valid") update({ ...cur, list: { ...cur.list, [clean]: { ...cur.list[clean], status: "used" } } })
-      if (r.result === "ok") {
-        setLast(null) // the card going away (and the buzz) is the confirmation
-        doorChanged(!navigator.onLine)
-        navigator.vibrate?.(80)
-      } else {
-        setLast({ ...r, code })
-        navigator.vibrate?.([80, 60, 80])
+      const entry = contactId ? cur.queue.find((e) => queuedMember(e)?.contactId === contactId) : cur.queue.includes(clean) ? clean : undefined
+      let done = false
+      if (entry) {
+        // Not sent yet: just forget it on the device.
+        const list = !contactId && cur.list[clean] ? { ...cur.list, [clean]: { ...cur.list[clean], status: "valid" as const } } : cur.list
+        const members = contactId ? cur.members?.map((m) => (m.contact_id === contactId ? { ...m, checked_in_at: null, visits: Math.max(0, (m.visits ?? 1) - (m.event_counts === false ? 0 : 1)) } : m)) : cur.members
+        update({ ...cur, list, members, queue: cur.queue.filter((e) => e !== entry) })
+        done = true
+      } else if (navigator.onLine) {
+        done = await undoScan(eventId, contactId ? { contactId } : { code: last.code }).catch(() => false)
+        if (done) {
+          if (!contactId && cur.list[clean]) update({ ...cur, list: { ...cur.list, [clean]: { ...cur.list[clean], status: "valid" } } })
+          refresh()
+        }
       }
+      if (done) {
+        setLast(null)
+        recent.current = { code: "", at: 0 }
+        doorChanged()
+      } else setLast({ ...last, result: "error", message: t("door.screen.undoFailed"), member: undefined })
     })
   }
 
@@ -226,152 +310,144 @@ export function Scanner({ eventId }: { eventId: string }) {
   }, [camera])
 
   const count = Object.keys(store.list).length
-  // No connection: let in on the device, sync later (conflict if another device let them in meanwhile).
-  function admitLocally(contactId: string, override: boolean): MemberAtDoor {
-    const cur = load(eventId)
-    const m = cur.members?.find((x) => x.contact_id === contactId)
-    if (!m) return { result: "invalid" }
-    const { member, queue } = localAdmit(m, override, new Date().toISOString())
-    if (queue) update({ ...cur, members: cur.members!.map((x) => (x.contact_id === contactId ? member : x)), queue: [...cur.queue, queue] })
-    return member
-  }
-
-  function admit(contactId: string, override = false) {
-    start(async () => {
-      let r: MemberAtDoor | { result: "error"; message: string }
-      try {
-        r = navigator.onLine ? await admitMember(eventId, contactId, override) : admitLocally(contactId, override)
-        if (r.result === "error" && !navigator.onLine) r = admitLocally(contactId, override)
-      } catch {
-        r = admitLocally(contactId, override)
-      }
-      setLast((l) => l && (r.result === "error" ? { ...l, result: "error", message: r.message, member: undefined } : { ...l, member: r }))
-      navigator.vibrate?.(r.result === "ok" ? 80 : [80, 60, 80])
-      if (r.result === "ok" && navigator.onLine) refresh()
-      if (r.result === "ok") doorChanged(!navigator.onLine)
-    })
-  }
-  // Readable from a step away, also over the camera: solid green = valid, amber = already in, red = anything else.
-  const tone =
-    last?.result === "valid"
-      ? "bg-[var(--success)] text-white"
-      : last?.result === "used"
-        ? "bg-[var(--warning)] text-black"
-        : "bg-destructive text-white"
-  // The result card. Over the camera (`full`) it fills the whole window: status big at the top, the action full width
-  // at the bottom (thumb reach); with the camera off it is a normal card below the start button.
-  const close = (cls?: string) => (
-    <Button type="button" size="icon-lg" variant="ghost" onClick={() => setLast(null)} aria-label={t("common.close")} className={cn("shrink-0 text-current hover:bg-black/10", cls)}>
-      <XIcon />
+  const finished = !!last && (last.member ? last.member.result === "ok" : last.result === "ok")
+  useEffect(() => {
+    if (!finished) return
+    const id = setInterval(() => setLeft((l) => l - 1), 1000)
+    return () => clearInterval(id)
+  }, [finished, last])
+  if (finished && left <= 0) setLast(null)
+  // Panel buttons, sized for thumbs.
+  const big = "h-14 text-base"
+  const back = (
+    <Button type="button" size="lg" variant="ghost" className={big} onClick={() => setLast(null)}>
+      {t("door.screen.back")}
     </Button>
   )
-  const memberCard = (full: boolean) =>
-    last?.member && (
-      <div className={cn("grid gap-3", full && "size-full grid-rows-[minmax(0,1fr)_auto] rounded-xl bg-background p-3 shadow-lg")}>
-        <div className={cn(full && "overflow-y-auto")}>
-          <MemberCard t={t} m={last.member} />
-        </div>
-        <div className={cn("flex gap-2", full && "flex-col-reverse")}>
-          <Button type="button" size="lg" variant="ghost" onClick={() => setLast(null)} className={cn(full && "h-12")}>
-            {t("common.close")}
-          </Button>
-          {(last.member.result === "member" || last.member.result === "limit") && (
-            <Button
-              type="button"
-              size="lg"
-              variant={last.member.result === "limit" ? "destructive" : "default"}
-              disabled={pending}
-              onClick={() => admit(last.member!.contact_id!, last.member!.result === "limit")}
-              className={cn(full && "h-14 text-base")}
-            >
-              {pending ? t("door.member.admitting") : last.member.result === "limit" ? t("door.member.override") : t("door.member.admit")}
-            </Button>
-          )}
-        </div>
-      </div>
+  const saleLink = saleHref && (
+    <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" variant="outline" className={cn(big, "flex-1")} onClick={() => setLast(null)}>
+      {t("door.screen.newTicket")}
+    </Button>
+  )
+  const doneActions = (
+    <>
+      <Button type="button" size="lg" variant="outline" className={big} disabled={pending} onClick={undo}>
+        <UndoIcon /> {t("door.undo")}
+      </Button>
+      <Button type="button" size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")} onClick={() => setLast(null)}>
+        {t("door.screen.next", { s: Math.max(left, 0) })}
+      </Button>
+    </>
+  )
+  const result = (() => {
+    if (!last) return null
+    const m = last.member
+    if (m) {
+      const canAdmit = m.result === "member" || m.result === "limit"
+      return (
+        <MemberCard
+          t={t}
+          m={m}
+          actions={
+            m.result === "ok" ? (
+              doneActions
+            ) : m.result === "not_member" && m.contact_id ? (
+              <>
+                {back}
+                <Button render={<Link href={personHref(m.contact_id)} />} nativeButton={false} size="lg" className={cn(big, "flex-1")} onClick={() => setLast(null)}>
+                  {t("door.screen.addMembership")}
+                </Button>
+              </>
+            ) : (
+              <>
+                {back}
+                {canAdmit && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    className={cn(big, "flex-1")}
+                    variant={memberClear(m) ? "default" : "destructive"}
+                    disabled={pending}
+                    data-confirm={memberClear(m) ? undefined : "door.screen.confirmAnyway"}
+                    onClick={() => admit(m.contact_id!, m.result === "limit")}
+                  >
+                    {pending ? t("door.member.admitting") : memberClear(m) ? t("door.member.admit") : t("door.member.override")}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        />
+      )
+    }
+    const time = last.at ? t.date(last.at, { timeStyle: "short" }) : t.date(new Date(), { timeStyle: "short" })
+    const person = <PanelPerson name={last.holder ?? t("door.screen.noName")} meta={[last.type, last.code.toUpperCase()].filter(Boolean).join(" · ")} />
+    if (last.result === "ok")
+      return (
+        <DoorPanel tone="ok" icon={<CheckIcon />} title={t("door.screen.in")} subtitle={t("door.screen.inAt", { time })} actions={doneActions}>
+          {person}
+        </DoorPanel>
+      )
+    if (last.result === "used")
+      return (
+        <DoorPanel tone="bad" icon={<XIcon />} title={t("door.screen.denied")} subtitle={t("door.screen.usedAt", { time })} actions={<>{back}{saleLink}</>}>
+          {person}
+        </DoorPanel>
+      )
+    return (
+      <DoorPanel tone="bad" icon={<XIcon />} title={last.result === "error" ? t("tickets.scanResult.error") : t("door.screen.unknown")} subtitle={last.message} actions={<>{back}{saleLink}</>}>
+        {person}
+      </DoorPanel>
     )
-  const ticketCard = (full: boolean) =>
-    last &&
-    !last.member && (
-      <div role="status" aria-live="assertive" className={cn("rounded-xl p-4 shadow-lg sm:max-w-md", tone, full ? "flex size-full flex-col gap-4 p-5" : "flex items-center gap-3")}>
-        <div className={cn("grid min-w-0 flex-1 gap-0.5", full && "content-start gap-2")}>
-          <div className="flex items-start gap-2">
-            <p className={cn("min-w-0 flex-1 font-semibold", full ? "text-3xl" : "text-xl")}>{t.dynamic(`tickets.scanResult.${last.result}`)}</p>
-            {full && close("-mt-1 -mr-2")}
-          </div>
-          {last.holder && <p className={cn("font-medium break-words", full ? "text-2xl" : "truncate text-base")}>{last.holder}</p>}
-          <p className={cn("opacity-80", full ? "text-base" : "truncate text-sm")}>{[last.type, last.code].filter(Boolean).join(" · ")}</p>
-          {last.result === "used" && last.at && <p className="text-sm opacity-80">{t("tickets.usedAt", { time: t.date(last.at, { timeStyle: "short" }) })}</p>}
-          {last.message && <p className="text-sm">{last.message}</p>}
-        </div>
-        {last.result === "valid" ? (
-          <Button type="button" size="lg" disabled={pending} onClick={() => confirm(last.code)} className={cn("shrink-0 bg-white text-black hover:bg-white/90", full ? "h-16 w-full text-lg" : "h-14 px-6 text-base")}>
-            {t("tickets.checkIn")}
-          </Button>
-        ) : (
-          !full && close()
-        )}
-      </div>
-    )
+  })()
 
   return (
-    <div ref={root} className="grid gap-4">
-      {camera ? (
-        // Phones: a tall camera with the result lying on top, so it shows without scrolling (Kamera stoppen sits below).
-        <div className="relative w-full sm:max-w-md">
-          <video ref={video} muted playsInline className="aspect-[3/4] w-full rounded-xl border bg-muted object-cover sm:aspect-square" />
-          {found && (
-            <svg viewBox={`0 0 ${found.w} ${found.h}`} preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 size-full rounded-xl" aria-hidden>
-              <polygon points={found.pts} className="fill-primary/20 stroke-primary" strokeWidth={Math.max(found.w, found.h) / 100} strokeLinejoin="round" />
-            </svg>
+    <div className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start">
+      <div ref={root} className="grid min-w-0 gap-4">
+        <div className="relative overflow-hidden rounded-2xl border bg-black text-white">
+          {camera ? (
+            <>
+              <video ref={video} muted playsInline className="aspect-[4/3] w-full object-cover" />
+              {found && (
+                <svg viewBox={`0 0 ${found.w} ${found.h}`} preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 size-full" aria-hidden>
+                  <polygon points={found.pts} className="fill-white/20 stroke-white" strokeWidth={Math.max(found.w, found.h) / 100} strokeLinejoin="round" />
+                </svg>
+              )}
+              <span className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full bg-black/50 px-2.5 py-1 text-sm">
+                <span className="size-2 rounded-full bg-[var(--success)]" /> {t("door.screen.cameraLive")}
+              </span>
+              <Button type="button" size="sm" variant="ghost" onClick={() => toggleCamera(false)} className="absolute top-2 right-2 text-white hover:bg-white/15 hover:text-white">
+                <CameraOffIcon /> {t("tickets.cameraOff")}
+              </Button>
+              <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/80">{members ? t("door.screen.hold") : t("door.screen.holdTicket")}</p>
+            </>
+          ) : (
+            <div className="grid aspect-[4/3] place-items-center p-6">
+              <Button type="button" size="lg" variant="secondary" onClick={() => toggleCamera(true)} className="h-14 px-6 text-base">
+                <CameraIcon /> {t("tickets.cameraOn")}
+              </Button>
+            </div>
           )}
-          {last && <div className="absolute inset-0">{last.member ? memberCard(true) : ticketCard(true)}</div>}
         </div>
-      ) : (
-        <>
-          <Button type="button" size="lg" onClick={() => toggleCamera(true)} className="h-14 w-full text-base sm:max-w-md">
-            <CameraIcon /> {t("tickets.cameraOn")}
-          </Button>
-          {ticketCard(false)}
-        </>
-      )}
-      {camera && (
-        <Button type="button" size="lg" variant="outline" onClick={() => toggleCamera(false)} className="h-14 w-full text-base sm:max-w-md">
-          <CameraOffIcon /> {t("tickets.cameraOff")}
-        </Button>
-      )}
-      {!camera && memberCard(false)}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          const f = e.currentTarget
-          const code = new FormData(f).get("code")
-          recent.current = { code: "", at: 0 }
-          if (code) submit(String(code))
-          f.reset()
-        }}
-        className="flex gap-2 sm:max-w-md"
-      >
-        <Input name="code" placeholder={t("tickets.codePlaceholder")} aria-label={t("tickets.code")} autoComplete="off" className="h-12 min-w-0 flex-1 font-mono text-base uppercase" />
-        <SubmitButton disabled={pending} variant="outline" size="lg" className="h-12">
-          {t("tickets.checkIn")}
-        </SubmitButton>
-      </form>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {!online && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 px-2 py-0.5 text-destructive">
-            <CloudOffIcon className="size-3.5" /> {t("tickets.offline")}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {!online && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 px-2 py-0.5 text-destructive">
+              <CloudOffIcon className="size-3.5" /> {t("tickets.offline")}
+            </span>
+          )}
+          <span>
+            {store.at ? t("tickets.listInfo", { count, time: t.date(store.at, { timeStyle: "short" }) }) : t("tickets.listLoading")}
+            {store.queue.length > 0 && ` · ${t("tickets.queued", { count: store.queue.length })}`}
           </span>
-        )}
-        <span>
-          {store.at ? t("tickets.listInfo", { count, time: t.date(store.at, { timeStyle: "short" }) }) : t("tickets.listLoading")}
-          {store.queue.length > 0 && ` · ${t("tickets.queued", { count: store.queue.length })}`}
-        </span>
-        <Button type="button" size="xs" variant="ghost" onClick={() => sync().then(refresh)} aria-label={t("tickets.refreshList")}>
-          <RefreshCwIcon />
-        </Button>
-        {syncNote && <span>{syncNote}</span>}
+          <Button type="button" size="xs" variant="ghost" onClick={() => sync().then(refresh)} aria-label={t("tickets.refreshList")}>
+            <RefreshCwIcon />
+          </Button>
+          {syncNote && <span>{syncNote}</span>}
+        </div>
+        {side}
       </div>
+      {/* Phones: the panel sits above the camera while it says something (a scan, a person, the Abendkasse). */}
+      <div className={cn("min-w-0 max-md:order-first md:sticky md:top-4", !result && !panel && "max-md:hidden")}>{result ?? panel ?? idle}</div>
     </div>
   )
 }

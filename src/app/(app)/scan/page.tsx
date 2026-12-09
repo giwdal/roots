@@ -1,10 +1,7 @@
 import Link from "next/link"
 import { Page, PageHeader } from "@/components/page"
 import { TopbarCrumbs } from "@/components/topbar-crumbs"
-import { BodyFlag } from "@/lib/body-flag"
-import { Segments } from "@/components/segments"
 import { cn } from "@/lib/utils"
-import { FilterMenu } from "@/components/filter-menu"
 import { notFound } from "next/navigation"
 import { SearchBox } from "@/components/data-table"
 import { Notice } from "@/components/notice"
@@ -21,17 +18,16 @@ import { DetailList } from "@/components/detail-list"
 import { UrlSheet } from "@/components/url-sheet"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { MemberCard } from "./member-card"
+import { MemberCard, memberClear } from "./member-card"
+import { DoorPanel } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, ScanLineIcon, ShoppingCartIcon, UndoIcon, UsersIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorActivationTypes, doorHistory } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
-
-const TAB_ICONS = { scan: ScanLineIcon, sale: ShoppingCartIcon, list: UsersIcon } as const
 
 // Door: pick the event (today's first), then scan QR codes, check guest lists, or look up tickets by name.
 export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
@@ -54,18 +50,6 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
   const current = events?.find((e) => e.id === param(sp, "event")) ?? events?.find((e) => e.starts_at >= since)
   const canMembers = canScan && ctx.modules.has("members")
   const [stats, sells] = current && canScan ? await Promise.all([doorStats(ctx.org.id, current.id), doorSells(ctx.org.id, current.door)]) : [null, false]
-  // Lookups: "Alle" (tickets + guest lists in one list, members when searching) first, then each kind on its own.
-  const tabs = [...(canScan ? ["scan", ...(sells ? ["sale"] : [])] : []), "all", ...(canScan ? ["tickets"] : []), ...(canMembers ? ["members"] : []), ...(canGuests ? ["guests"] : [])]
-  const tab = tabs.find((x) => x === param(sp, "tab")) ?? tabs[0]
-  // Phones show one view (`tab`, bottom tab bar). Desktop is a door dashboard: an action panel (Scannen · Verkauf)
-  // next to the live numbers and a lookup panel (Tickets · Gäste · Mitglieder, `look`), all at once.
-  const actions: string[] = tabs.filter((x) => x === "scan" || x === "sale")
-  const lookups = tabs.filter((x) => !actions.includes(x))
-  const action = actions.includes(tab) ? tab : actions[0]
-  const look = lookups.find((x) => x === param(sp, "look")) ?? (lookups.includes(tab) ? tab : lookups[0])
-  // Desktop panels keep each other's state in the URL; phone links set both so a resize shows the same view.
-  const href = (next: { tab?: string; look?: string }) =>
-    `/scan?${new URLSearchParams({ event: current?.id ?? "", tab: next.tab ?? tab, look: next.look ?? look ?? "" })}`
   const q = param(sp, "q")
     ?.replace(/[%,()*]/g, "")
     .trim()
@@ -87,7 +71,7 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
             // Switching the event lives in ⋯ (an action sheet on phones), so the door screen stays calm.
             <ActionsMenu label={t("tickets.pickEvent")}>
               {events!.map((e) => (
-                <MenuLink key={e.id} href={`/scan?event=${e.id}&tab=${tab}${look ? `&look=${look}` : ""}`} icon={<CheckIcon className={e.id === current?.id ? undefined : "invisible"} />}>
+                <MenuLink key={e.id} href={`/scan?event=${e.id}`} icon={<CheckIcon className={e.id === current?.id ? undefined : "invisible"} />}>
                   {`${e.title} · ${t.date(e.starts_at, { dateStyle: "short" })}`}
                 </MenuLink>
               ))}
@@ -95,72 +79,68 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
           )
         }
       />
-      <div className="grid gap-4 pb-24 md:pb-0">
+      <div className="grid gap-4">
       {!events?.length && <p className="text-sm text-muted-foreground">{t("tickets.noEventsToScan")}</p>}
       {current && (
         <>
           <Notice error={param(sp, "error")} ok={param(sp, "ok")} />
-          {/* Live numbers on every view; remounts when the server's numbers change (list check-ins re-render the page). */}
+          {/* Live numbers; remounts when the server's numbers change (list check-ins re-render the page). */}
           {canScan && <DoorStats key={`${current.id}-${stats?.checkedIn}-${stats?.expected}`} eventId={current.id} initial={stats} />}
-          {/* Phones: one view at a time, switched by the bottom tab bar (thumb reach). Hidden from md. */}
-          <BodyFlag name="own-tab-bar" />
-          <nav
-            aria-label={t("door.tabs")}
-            className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-          >
-            {[...actions, "list"].map((x) => {
-              const Icon = TAB_ICONS[x as keyof typeof TAB_ICONS]
-              const current = x === "list" ? !actions.includes(tab) : x === tab
-              return (
-                <Link
-                  key={x}
-                  href={x === "list" ? href({ tab: look, look }) : href({ tab: x })}
-                  aria-current={current ? "page" : undefined}
-                  className="flex min-h-14 flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground active:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-primary"
-                >
-                  <Icon className="size-5" />
-                  {t.dynamic(`door.tab.${x}`)}
-                </Link>
-              )
-            })}
-          </nav>
-          <div className={cn("grid gap-6", action && look && "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start")}>
-            {action && (
-              <div className={cn("grid min-w-0 gap-4", !actions.includes(tab) && "max-md:hidden")}>
-                {actions.length > 1 && (
-                  <Segments
-                    label={t("door.tabs")}
-                    className="justify-self-start max-md:hidden"
-                    items={actions.map((x) => ({ href: href({ tab: x }), label: t.dynamic(`door.tab.${x}`), current: x === action }))}
-                  />
-                )}
-                {action === "scan" && <Scanner key={current.id} eventId={current.id} />}
-                {action === "sale" && <Sale eventId={current.id} settingsHref={settingsHref} />}
-                <div className={cn(action !== "sale" && "max-md:hidden")}>
-                  <DoorCash eventId={current.id} />
-                </div>
-              </div>
-            )}
-            <div className={cn("grid min-w-0 gap-4", actions.includes(tab) && "max-md:hidden", !action && "md:col-span-2")}>
-              {lookups.length > 1 && (
-                <Segments
-                  label={t("door.lookup")}
-                  className="justify-self-start max-md:w-full"
-                  items={lookups.map((x) => ({ href: href({ look: x, tab: actions.includes(tab) ? tab : x }), label: t.dynamic(`door.tab.${x}`), current: x === look }))}
-                />
-              )}
-              {look === "all" && <Everyone eventId={current.id} q={q} canScan={canScan} canGuests={canGuests} canMembers={canMembers} />}
-              {look === "guests" && <Guests eventId={current.id} q={q} list={param(sp, "list")} />}
-              {look === "tickets" && <Tickets eventId={current.id} q={q} />}
-              {canScan && /^[0-9a-f-]{36}$/.test(param(sp, "edit") ?? "") && <CancelTicket eventId={current.id} id={param(sp, "edit")!} tab={tab} q={q} />}
-              {look === "members" && <Members eventId={current.id} q={q} who={param(sp, "who")} sp={sp} />}
-            </div>
-          </div>
+          {screen(current.id)}
+          {canScan && /^[0-9a-f-]{36}$/.test(param(sp, "edit") ?? "") && <CancelTicket eventId={current.id} id={param(sp, "edit")!} tab="all" q={q} />}
         </>
       )}
       </div>
     </Page>
   )
+
+  // One screen (ux: Einlass redesign): camera + search + recent on the left, one panel on the right that says what to
+  // do. The panel shows a scan result (client), else what the URL opened (`?who=` a person, `?sale=` the Abendkasse),
+  // else "Bereit" with the quick sale tiles.
+  function screen(eventId: string) {
+    const sale = sells ? param(sp, "sale") : undefined
+    const who = canMembers && /^[0-9a-f-]{36}$/.test(param(sp, "who") ?? "") ? param(sp, "who") : undefined
+    const saleHref = sells ? `/scan?${new URLSearchParams({ event: eventId, sale: "1" })}` : null
+    const panel = sale ? (
+      <SalePanel eventId={eventId} initial={sale} closeHref={withParams(sp, { sale: undefined })} settingsHref={settingsHref} />
+    ) : who ? (
+      <PersonPanel eventId={eventId} who={who} sp={sp} />
+    ) : null
+    const side = (
+      <section className="grid gap-3">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ok", "error", "sale"]} />
+          </div>
+          {saleHref && (
+            <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" className="h-12 px-5 text-base">
+              <PlusIcon /> {t("door.screen.sale")}
+            </Button>
+          )}
+        </div>
+        {q ? <Everyone eventId={eventId} q={q} canScan={canScan} canGuests={canGuests} canMembers={canMembers} /> : <Recent eventId={eventId} canScan={canScan} canGuests={canGuests} />}
+      </section>
+    )
+    if (!canScan)
+      return (
+        <div className="grid gap-6 md:grid-cols-2 md:items-start">
+          {side}
+          {panel}
+        </div>
+      )
+    return (
+      <Scanner
+        key={eventId}
+        eventId={eventId}
+        members={canMembers}
+        saleHref={saleHref}
+        panelKey={`${who ?? ""}|${sale ?? ""}`}
+        panel={panel}
+        idle={<IdlePanel eventId={eventId} sells={sells} members={canMembers} />}
+        side={side}
+      />
+    )
+  }
 }
 
 type Ctx = Awaited<ReturnType<typeof getContext>>
@@ -232,35 +212,16 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
   )
 }
 
-async function Guests({ eventId, q, list }: { eventId: string; q?: string; list?: string }) {
-  const ctx = await getContext()
-  const t = await getT()
-  const { lists, rows } = await loadGuests(ctx, eventId, q, list)
-  const inCount = rows.filter((r) => r.at).length
-  return (
-    <section className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchBox size="lg" q={q} label={t("door.searchGuests")} keep={{ event: eventId, tab: "guests", ...(list ? { list } : {}) }} />
-        {lists.length > 1 && <FilterMenu param="list" label={t("door.list")} allLabel={t("door.allLists")} options={lists.map((l) => ({ value: l.id, label: l.name }))} />}
-        <span className="text-sm text-muted-foreground md:ml-auto">{t("door.guestCount", { in: inCount, total: rows.length })}</span>
-      </div>
-      <ul className="grid gap-2">
-        {rows.map((r) => guestRow(t, eventId, r, { tab: "guests", q, list }))}
-        {!rows.length && <li className="text-sm text-muted-foreground">{t("door.noGuests")}</li>}
-      </ul>
-    </section>
-  )
-}
-
 // Abendkasse: sell tickets / free amounts.
-async function Sale({ eventId, settingsHref }: { eventId: string; settingsHref?: string }) {
+async function Sale({ eventId, settingsHref, initial }: { eventId: string; settingsHref?: string; initial?: string }) {
   const ctx = await getContext()
   const [offer, stats] = await Promise.all([doorOffer(ctx.org.id, eventId), doorStats(ctx.org.id, eventId)])
   if (!offer) return null
   return (
     <DoorSale
-      key={eventId}
+      key={`${eventId}-${initial ?? ""}`}
       eventId={eventId}
+      initial={initial}
       types={offer.types.map((ty) => ({ ...ty, left: stats?.capacity ? null : (stats?.left[ty.id] ?? null) }))}
       methods={offer.methods}
       provider={offer.provider}
@@ -416,22 +377,6 @@ async function CancelTicket({ eventId, id, tab, q }: { eventId: string; id: stri
   )
 }
 
-async function Tickets({ eventId, q }: { eventId: string; q?: string }) {
-  const ctx = await getContext()
-  const t = await getT()
-  const data = await loadTickets(ctx, eventId, q)
-  const canCancel = ctx.can("tickets.manage") || ctx.can("payments.refund")
-  return (
-    <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={t("door.searchTickets")} keep={{ event: eventId, tab: "tickets" }} />
-      <ul className="grid gap-2">
-        {data.map((k) => ticketRow(t, eventId, k, { tab: "tickets", q, canCancel }))}
-        {!data.length && <li className="text-sm text-muted-foreground">{t("door.noTickets")}</li>}
-      </ul>
-    </section>
-  )
-}
-
 // "Alle": everyone expected tonight in one list (tickets + guest lists, by name; the line below says what it is: ticket type, GL: <list> or Mitglied); members have no
 // entry for an event, so they only join when searching (a hit opens their card on the Mitglieder view).
 async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventId: string; q?: string; canScan: boolean; canGuests: boolean; canMembers: boolean }) {
@@ -449,7 +394,7 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
       name: m.name ?? "",
       node: (
         <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={[m.active_type ?? t("door.kind.contact"), m.member_no && t("membership.numberShort", { number: m.member_no }), ...(m.tags ?? [])].filter(Boolean).join(" · ")}>
-          <Button render={<Link href={`/scan?${new URLSearchParams({ event: eventId, tab: "members", look: "members", q: q ?? "", who: m.contact_id })}`} />} nativeButton={false} size="lg" variant="outline" className="h-11 px-6">
+          <Button render={<Link href={`/scan?${new URLSearchParams({ event: eventId, q: q ?? "", who: m.contact_id })}`} />} nativeButton={false} size="lg" variant="outline" className="h-11 px-6">
             {t("door.member.open")}
           </Button>
         </DoorRow>
@@ -457,13 +402,10 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
     })),
   ].sort((a, b) => a.name.localeCompare(b.name, t.locale))
   return (
-    <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId, tab: "all" }} />
-      <ul className="grid gap-2">
-        {rows.map((r) => r.node)}
-        {!rows.length && <li className="text-sm text-muted-foreground">{t("door.noOne")}</li>}
-      </ul>
-    </section>
+    <ul className="grid gap-2">
+      {rows.map((r) => r.node)}
+      {!rows.length && <li className="text-sm text-muted-foreground">{t("door.noOne")}</li>}
+    </ul>
   )
 }
 
@@ -473,62 +415,54 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
 // Checked in within the last minute (server render time).
 const justNow = (at: string | null | undefined) => !!at && Date.now() - new Date(at).getTime() < 60_000
 
-async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; who?: string; sp: Record<string, string | string[] | undefined> }) {
+async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string; sp: Record<string, string | string[] | undefined> }) {
   const ctx = await getContext()
   const t = await getT()
-  const valid = !!who && /^[0-9a-f-]{36}$/.test(who)
-  const [{ data: found }, member] = await Promise.all([
-    ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q ?? "" }),
-    valid ? memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" })) : null,
-  ])
+  const member = await memberDoor(ctx.supabase, eventId, { contactId: who }, false).catch((): MemberAtDoor => ({ result: "invalid" }))
+  if (member.result === "invalid") return null
   // Right after letting in (check-in or paid activation) the card is read again and says "already": checked in within
-  // the last minute counts as this let-in, so it shows the green "Eingecheckt" with an OK that clears the search.
-  const justIn = member?.result === "already" && justNow(member.checked_in_at)
-  const person = member && member.result !== "invalid" ? (member.result === "already" && justIn ? { ...member, result: "ok" as const } : member) : null
-  const running = person?.state === "active" || person?.state === "upcoming"
-  const [history, types, offer] = person
-    ? await Promise.all([doorHistory(ctx.org.id, who!), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
-    : [null, [], null]
+  // the last minute counts as this let-in, so it shows the green "Einlass" with an OK that clears the search.
+  const person = member.result === "already" && justNow(member.checked_in_at) ? { ...member, result: "ok" as const } : member
+  const running = person.state === "active" || person.state === "upcoming"
+  const [history, types, offer] = await Promise.all([doorHistory(ctx.org.id, who), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
+  const clear = withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })
+  const close = (
+    <Link href={withParams(sp, { who: undefined, ok: undefined, error: undefined })} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center self-start rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+      <XIcon className="size-5" />
+    </Link>
+  )
+  const big = "h-14 text-base"
   return (
-    <section className="grid gap-3">
-      <SearchBox size="lg" q={q} label={t("door.searchMembers")} keep={{ event: eventId, tab: "members" }} drop={["who", "ok", "error"]} />
-      {person && (
-        <div className="relative">
-          <Link
-            href={withParams(sp, { who: undefined, ok: undefined, error: undefined })}
-            aria-label={t("common.close")}
-            className="absolute top-3 right-3 z-10 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <XIcon className="size-5" />
-          </Link>
-        <MemberCard t={t} m={person}>
-          {running && person.result !== "ok" && (
-            <form action={memberDoorCheckIn}>
-              <input type="hidden" name="event" value={eventId} />
-              <input type="hidden" name="contact" value={who} />
-              <input type="hidden" name="q" value={q ?? ""} />
-              {person.result === "limit" && <input type="hidden" name="override" value="1" />}
-              <SubmitButton size="lg" variant={person.result === "limit" ? "destructive" : "default"}>
-                {person.result === "limit" ? t("door.member.override") : t("door.member.admit")}
-              </SubmitButton>
-            </form>
-          )}
-          {person.result === "ok" && (
-            <Button render={<Link href={withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })} />} nativeButton={false} size="lg" className="w-full sm:w-fit">
-              {t("door.member.next")}
-            </Button>
-          )}
-        </MemberCard>
-        </div>
-      )}
-      {person && !running && types.length > 0 &&
+    <MemberCard
+      t={t}
+      m={person}
+      close={close}
+      actions={
+        person.result === "ok" ? (
+          <Button render={<Link href={clear} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
+            {t("door.member.next")}
+          </Button>
+        ) : running && (person.result === "member" || person.result === "limit") ? (
+          <form action={memberDoorCheckIn} className="flex flex-1">
+            <input type="hidden" name="event" value={eventId} />
+            <input type="hidden" name="contact" value={who} />
+            {person.result === "limit" && <input type="hidden" name="override" value="1" />}
+            <SubmitButton size="lg" className={cn(big, "flex-1")} variant={memberClear(person) ? "default" : "destructive"} data-confirm={memberClear(person) ? undefined : "door.screen.confirmAnyway"}>
+              {memberClear(person) ? t("door.member.admit") : t("door.member.override")}
+            </SubmitButton>
+          </form>
+        ) : undefined
+      }
+    >
+      {!running &&
+        types.length > 0 &&
         (offer?.methods.length ? (
-          <DoorActivate key={who} eventId={eventId} contactId={who!} name={person.name ?? "–"} options={types} methods={offer.methods} provider={offer.provider} />
+          <DoorActivate key={who} eventId={eventId} contactId={who} name={person.name ?? "–"} options={types} methods={offer.methods} provider={offer.provider} />
         ) : (
           <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
         ))}
       {history && (
-        <div className="grid gap-2 rounded-xl border p-4 text-sm">
+        <div className="grid gap-2 text-sm">
           <p className="flex flex-wrap gap-x-3 gap-y-1">
             {history.email && <a className="link" href={`mailto:${history.email}`}>{history.email}</a>}
             {history.phone && <a className="link" href={`tel:${history.phone}`}>{history.phone}</a>}
@@ -541,10 +475,9 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
               ))}
             </p>
           )}
-          <p className="font-medium">{t("door.history.title")}</p>
-          {history.items.length ? (
+          {history.items.length > 0 && (
             <ul className="grid gap-1">
-              {history.items.map((h, i) => (
+              {history.items.slice(0, 5).map((h, i) => (
                 <li key={i} className="flex gap-2">
                   <span className="w-24 shrink-0 text-muted-foreground tabular-nums">{t.date(h.date, { dateStyle: "medium" })}</span>
                   <span className="min-w-0 flex-1 truncate">
@@ -555,55 +488,134 @@ async function Members({ eventId, q, who, sp }: { eventId: string; q?: string; w
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-muted-foreground">{t("door.history.none")}</p>
           )}
         </div>
       )}
-      {/* Up to 500 load at once (members first, A–Z); 50 show, the rest opens below without reloading. */}
-      <ul className="grid gap-1">
-        {(found ?? []).slice(0, 50).map((m) => (
-            <li key={m.contact_id}>
-              <Link
-                href={withParams(sp, { who: m.contact_id })}
-                aria-current={m.contact_id === who ? "true" : undefined}
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 hover:bg-muted aria-[current=true]:bg-muted"
-              >
-                <span className="grid">
-                  <span className="font-medium">{m.name}</span>
-                  {!!m.tags?.length && <span className="text-xs text-muted-foreground">{m.tags.join(" · ")}</span>}
-                </span>
-                <span className="text-muted-foreground">
-                  {[m.active_type ?? t("door.member.noMembership"), m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ")}
-                </span>
+    </MemberCard>
+  )
+}
+
+// "Bereit": what to do next, the quick sale tiles (each opens the Abendkasse with that type in the cart) and the till.
+async function IdlePanel({ eventId, sells, members }: { eventId: string; sells: boolean; members: boolean }) {
+  const ctx = await getContext()
+  const t = await getT()
+  const offer = sells ? await doorOffer(ctx.org.id, eventId) : null
+  const href = (sale: string) => `/scan?${new URLSearchParams({ event: eventId, sale })}`
+  return (
+    <DoorPanel eyebrow={t("door.screen.ready")} title={t("door.screen.readyTitle")} subtitle={members ? t("door.screen.readyText") : t("door.screen.readyTextBasic")}>
+      {offer && (
+        <div className="grid gap-2">
+          <p className="text-sm text-muted-foreground">{t("door.screen.quickSale")}</p>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {offer.types.slice(0, 5).map((ty) => (
+              <Link key={ty.id} href={href(ty.id)} className="grid min-h-20 content-center gap-1 rounded-xl border bg-background/60 p-4 transition-colors hover:bg-muted active:scale-[0.98]">
+                <span className="line-clamp-2 font-medium">{ty.name}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">{t.money(ty.price)}</span>
               </Link>
-            </li>
-        ))}
-        {!found?.length && <li className="text-sm text-muted-foreground">{t("door.member.noneFound")}</li>}
-      </ul>
-      {(found?.length ?? 0) > 50 && (
-        <details className="grid gap-1">
-          <summary className="cursor-pointer text-sm text-[var(--link)]">{t("door.member.more", { count: found!.length - 50 })}</summary>
-          <ul className="mt-1 grid gap-1">
-            {found!.slice(50).map((m) => (
-            <li key={m.contact_id}>
-              <Link
-                href={withParams(sp, { who: m.contact_id })}
-                aria-current={m.contact_id === who ? "true" : undefined}
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2 hover:bg-muted aria-[current=true]:bg-muted"
-              >
-                <span className="grid">
-                  <span className="font-medium">{m.name}</span>
-                  {!!m.tags?.length && <span className="text-xs text-muted-foreground">{m.tags.join(" · ")}</span>}
-                </span>
-                <span className="text-muted-foreground">
-                  {[m.active_type ?? t("door.member.noMembership"), m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · ")}
-                </span>
-              </Link>
-            </li>
             ))}
-          </ul>
-        </details>
+            <Link href={href("free")} className="grid min-h-20 content-center gap-1 rounded-xl border border-dashed p-4 transition-colors hover:bg-muted">
+              <span className="font-medium">{t("door.sale.freeAmount")}</span>
+              <span className="text-sm text-muted-foreground">{t("door.screen.freeAmountHint")}</span>
+            </Link>
+          </div>
+        </div>
+      )}
+      <DoorCash eventId={eventId} />
+    </DoorPanel>
+  )
+}
+
+async function SalePanel({ eventId, initial, closeHref, settingsHref }: { eventId: string; initial: string; closeHref: string; settingsHref?: string }) {
+  const t = await getT()
+  return (
+    <DoorPanel
+      title={t("door.screen.sale")}
+      subtitle={t("door.screen.saleText")}
+      close={
+        <Link href={closeHref} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center self-start rounded-full border text-muted-foreground hover:bg-muted hover:text-foreground">
+          <XIcon className="size-5" />
+        </Link>
+      }
+    >
+      <Sale eventId={eventId} settingsHref={settingsHref} initial={initial} />
+    </DoorPanel>
+  )
+}
+
+// Zuletzt eingelassen: the last let-ins of tonight (tickets incl. door sales and member check-ins, guest lists), each with
+// Rückgängig (checked in by mistake).
+async function Recent({ eventId, canScan, canGuests }: { eventId: string; canScan: boolean; canGuests: boolean }) {
+  const ctx = await getContext()
+  const t = await getT()
+  const [{ data: tickets }, { data: guests }] = await Promise.all([
+    canScan
+      ? ctx.supabase
+          .from("tickets")
+          .select("id, holder_name, checked_in_at, ticket_types(name, for_members), pay_orders(customer_name, metadata)")
+          .eq("org_id", ctx.org.id)
+          .eq("event_id", eventId)
+          .eq("status", "used")
+          .not("checked_in_at", "is", null)
+          .order("checked_in_at", { ascending: false })
+          .limit(8)
+      : Promise.resolve({ data: [] }),
+    canGuests
+      ? ctx.supabase.from("guest_checkins").select("entry_id, checked_in_at, guest_entries(name, guest_lists(name))").eq("org_id", ctx.org.id).eq("event_id", eventId).order("checked_in_at", { ascending: false }).limit(8)
+      : Promise.resolve({ data: [] }),
+  ])
+  const rows = [
+    ...(tickets ?? []).map((k) => {
+      const door = (k.pay_orders?.metadata as Record<string, unknown> | null)?.door === true
+      return {
+        key: `t${k.id}`,
+        at: k.checked_in_at!,
+        title: k.holder_name ?? k.pay_orders?.customer_name ?? (door ? t("door.screen.door") : "–"),
+        meta: [k.ticket_types?.for_members ? t("door.kind.member") : door ? t("door.screen.door") : t("door.screen.tickets"), k.ticket_types?.name].filter(Boolean).join(" · "),
+        undo: (
+          <form action={ticketDoorUndo}>
+            <input type="hidden" name="event" value={eventId} />
+            <input type="hidden" name="id" value={k.id} />
+            <SubmitButton size="sm" variant="ghost">{t("door.undo")}</SubmitButton>
+          </form>
+        ),
+      }
+    }),
+    ...(guests ?? []).map((g) => ({
+      key: `g${g.entry_id}`,
+      at: g.checked_in_at,
+      title: g.guest_entries?.name ?? "–",
+      meta: t("door.onList", { list: g.guest_entries?.guest_lists?.name ?? "" }),
+      undo: (
+        <form action={guestCheckIn}>
+          <input type="hidden" name="event" value={eventId} />
+          <input type="hidden" name="entry" value={g.entry_id} />
+          <input type="hidden" name="undo" value="1" />
+          <SubmitButton size="sm" variant="ghost">{t("door.undo")}</SubmitButton>
+        </form>
+      ),
+    })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 8)
+  return (
+    <section className="grid gap-2" aria-label={t("door.screen.recent")}>
+      <h2 className="text-sm text-muted-foreground">{t("door.screen.recent")}</h2>
+      {rows.length ? (
+        <ul className="grid gap-2">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-center gap-3 rounded-xl bg-muted/50 py-2 pr-2 pl-4">
+              <span className="size-2.5 shrink-0 rounded-full bg-[var(--success)]" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{r.title}</p>
+                <p className="truncate text-sm text-muted-foreground">{r.meta}</p>
+              </div>
+              <span className="text-sm text-muted-foreground tabular-nums">{t.date(r.at, { timeStyle: "short" })}</span>
+              {r.undo}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("door.screen.noRecent")}</p>
       )}
     </section>
   )

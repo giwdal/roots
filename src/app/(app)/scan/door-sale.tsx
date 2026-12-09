@@ -48,15 +48,19 @@ const subscribe = (cb: () => void) => {
 // Door sale, made for a phone/tablet at the door: tap ticket types (or a free amount), pick how they pay, done.
 // Cash asks what was given (change); QR shows the online checkout for the buyer's phone; terminal sends the amount
 // to the card reader. Both card ways poll until the provider confirms; paid tickets are let in at once.
-export function DoorSale({ eventId, types, methods, provider, left, currency, settingsHref }: { eventId: string; types: Type[]; methods: DoorMethod[]; provider: string | null; left: number | null; currency: string; settingsHref?: string }) {
+export function DoorSale({ eventId, initial, types, methods, provider, left, currency, settingsHref }: { eventId: string; initial?: string; types: Type[]; methods: DoorMethod[]; provider: string | null; left: number | null; currency: string; settingsHref?: string }) {
   const t = useT()
   // "SumUp-Bezahlcode", "Stripe-Bezahlcode", "SumUp-Terminal": staff see which account takes the money.
   const providerName = provider === "sumup" ? "SumUp" : provider === "stripe" ? "Stripe" : ""
   const methodLabel = (m: DoorMethod) => (m !== "cash" && providerName ? t.dynamic(`door.sale.via.${m}`, { provider: providerName }) : t.dynamic(`door.sale.method.${m}`))
   const router = useRouter()
-  const [lines, setLines] = useState<DoorLine[]>([])
+  // Opened from a quick sale tile: that type is in the cart already ("free" = the custom amount form).
+  const [lines, setLines] = useState<DoorLine[]>(() => {
+    const ty = types.find((x) => x.id === initial)
+    return ty ? [{ typeId: ty.id, label: "", price: ty.price, quantity: 1 }] : []
+  })
   const [phase, setPhase] = useState<Phase>({ kind: "cart" })
-  const [free, setFree] = useState<{ amount: string; quantity: number } | null>(null)
+  const [free, setFree] = useState<{ amount: string; quantity: number } | null>(initial === "free" ? { amount: "", quantity: 1 } : null)
   // A custom amount = tickets of the main (first) type at that price; without types it's a plain amount.
   const mainType = types[0]
   const [buyer, setBuyer] = useState({ name: "", email: "" })

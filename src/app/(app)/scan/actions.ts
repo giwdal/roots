@@ -76,6 +76,24 @@ export async function admitMember(eventId: string, contactId: string, override =
   }
 }
 
+/** Scanner "Rückgängig" right after letting someone in: the ticket by its code, or the member's check-in (their member
+ * ticket at this event). */
+export async function undoScan(eventId: string, who: { code?: string; contactId?: string }): Promise<boolean> {
+  const ctx = await requirePerm("tickets.scan")
+  const code = String(who.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20)
+  if (!/^[0-9a-f-]{36}$/.test(eventId) || (!code && !/^[0-9a-f-]{36}$/.test(who.contactId ?? ""))) return false
+  const base = ctx.supabase.from("tickets").select("id, ticket_types!inner(for_members)").eq("org_id", ctx.org.id).eq("event_id", eventId).eq("status", "used")
+  const { data } = await (code ? base.eq("code", code) : base.eq("contact_id", who.contactId!).eq("ticket_types.for_members", true).order("checked_in_at", { ascending: false }).limit(1)).maybeSingle()
+  if (!data) return false
+  try {
+    await undoCheckIn(ctx.org.id, eventId, data.id)
+  } catch {
+    return false
+  }
+  refresh()
+  return true
+}
+
 // Offline: the members for the device (when the members module is on).
 export async function scanMembers(eventId: string): Promise<MemberAtDoor[]> {
   const ctx = await requirePerm("tickets.scan")

@@ -16,10 +16,6 @@ export function DoorStats({ eventId, initial }: { eventId: string; initial: Stat
   const t = useT()
   const [s, setS] = useState(initial)
   const [open, setOpen] = useState(false)
-  // Desktop (door dashboard): the rows per ticket type are open from the start.
-  useEffect(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) Promise.resolve().then(() => setOpen(true))
-  }, [])
 
   useEffect(() => {
     const load = () => navigator.onLine && doorStatsAction(eventId).then((x) => x && setS(x)).catch(() => null)
@@ -38,23 +34,38 @@ export function DoorStats({ eventId, initial }: { eventId: string; initial: Stat
   }, [eventId])
 
   if (!s) return null
-  const open_ = Math.max(0, s.expected - s.checkedIn)
-  const pct = s.expected ? Math.min(100, Math.round((s.checkedIn / s.expected) * 100)) : 0
   const low = s.sellable !== null && s.sellable < 10
   const name = (r: Stats["rows"][number]) => (r.kind === "shop" ? r.name : t.dynamic(`door.stats.${r.kind}`))
+  // One line, as on the door screen: "75 drin · Tickets 40/62 · Gäste 12/24 · Mitglieder 8 · Abendkasse 15 · noch 20 frei".
+  const sum = (kind: Stats["rows"][number]["kind"]) => {
+    const rows = s.rows.filter((r) => r.kind === kind)
+    if (!rows.length) return null
+    const inn = rows.reduce((n, r) => n + r.checkedIn, 0)
+    const exp = rows.every((r) => r.expected !== null) ? rows.reduce((n, r) => n + (r.expected ?? 0), 0) : null
+    return exp === null ? String(inn) : `${inn}/${exp}`
+  }
+  const parts = [
+    { label: t("door.screen.tickets"), value: sum("shop") },
+    { label: t("door.screen.guests"), value: sum("guests") },
+    { label: t("door.screen.members"), value: sum("members") },
+    { label: t("door.screen.door"), value: s.doorIn ? String(s.doorIn) : null },
+  ].filter((x) => x.value !== null)
 
   return (
     <div className="rounded-xl border">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="grid w-full gap-2 p-3 text-left">
-        <div className="flex items-start gap-4 sm:gap-8">
-          <Num label={t("door.stats.checkedIn")} value={`${s.checkedIn} / ${s.expected}`} />
-          <Num label={t("door.stats.open")} value={String(open_)} />
-          <Num label={t("door.stats.sellable")} value={s.sellable === null ? "∞" : s.sellable === 0 ? t("door.stats.soldOut") : String(s.sellable)} warn={low} />
-          <ChevronDownIcon className={cn("mt-5 ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("door.stats.checkedIn")}>
-          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
-        </div>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-3 text-left">
+        <span className="text-muted-foreground">
+          <span className="text-2xl font-semibold text-foreground tabular-nums">{s.checkedIn}</span> {t("door.screen.drin")}
+        </span>
+        {parts.map((x) => (
+          <span key={x.label} className="text-muted-foreground">
+            {x.label} <span className="tabular-nums">{x.value}</span>
+          </span>
+        ))}
+        {s.sellable !== null && (
+          <span className={cn("text-muted-foreground", low && "font-medium text-destructive")}>{s.sellable === 0 ? t("door.screen.soldOut") : t("door.screen.left", { count: s.sellable })}</span>
+        )}
+        <ChevronDownIcon className={cn("ml-auto size-4 shrink-0 self-center text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <table className="w-full border-t text-sm">
@@ -88,15 +99,6 @@ export function DoorStats({ eventId, initial }: { eventId: string; initial: Stat
           </tbody>
         </table>
       )}
-    </div>
-  )
-}
-
-function Num({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return (
-    <div className="grid min-w-0">
-      <span className="truncate text-xs text-muted-foreground">{label}</span>
-      <span className={cn("text-xl font-semibold tabular-nums sm:text-2xl", warn && "text-destructive")}>{value}</span>
     </div>
   )
 }

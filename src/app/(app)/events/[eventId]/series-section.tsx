@@ -35,20 +35,32 @@ export async function SeriesSection({ ctx, t, ev, sp, canManage }: { ctx: Ctx; t
       <Choice id="sr-scope" name="scope" label={t("eventsPage.series.scope")} required defaultValue="one" options={[{ value: "one", label: t("eventsPage.series.thisOne") }, { value: "following", label: t("eventsPage.series.following") }]} />
     </div>
   )
+  // This date and the next three; all of them behind "Alle n Termine".
+  const at = Math.max(0, dates?.findIndex((d) => d.id === ev.id) ?? 0)
+  const near = dates?.slice(at, at + 4) ?? []
+  const rest = (dates ?? []).filter((d) => !near.includes(d))
+  const row = (d: { id: string; starts_at: string; status: string }) => (
+    <li key={d.id}>
+      <Link href={`/events/${d.id}`} aria-current={d.id === ev.id ? "page" : undefined} className="flex min-h-9 items-center gap-2 rounded-lg px-2 hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium">
+        <span className="flex-1 tabular-nums">{t.date(d.starts_at, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+        {d.status !== "published" && <span className="text-xs text-muted-foreground">{t.dynamic(`eventsPage.statuses.${d.status}`)}</span>}
+      </Link>
+    </li>
+  )
   return (
     <>
       {dates && (
         <Section id="series" title={t("eventsPage.series.title", { count: dates.length })}>
-          <ul className="-mx-2 grid gap-0.5 text-sm">
-            {dates.map((d) => (
-              <li key={d.id}>
-                <Link href={`/events/${d.id}`} aria-current={d.id === ev.id ? "page" : undefined} className="flex min-h-9 items-center gap-2 rounded-lg px-2 hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium">
-                  <span className="flex-1 tabular-nums">{t.date(d.starts_at, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
-                  {d.status !== "published" && <span className="text-xs text-muted-foreground">{t.dynamic(`eventsPage.statuses.${d.status}`)}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {/* Opening "Alle n Termine" swaps the short list for the whole series. */}
+          <div className="group/series grid">
+          <ul className="-mx-2 grid gap-0.5 text-sm group-has-[details[open]]/series:hidden">{near.map(row)}</ul>
+          {rest.length > 0 && (
+            <details className="group -mx-2 text-sm">
+              <summary className="cursor-pointer list-none px-2 text-[var(--link)] hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">{t("eventsPage.series.allDates", { count: dates.length })}</summary>
+              <ul className="grid gap-0.5">{dates.map(row)}</ul>
+            </details>
+          )}
+          </div>
           {canManage && (
             <div className="grid gap-1">
               <AddLink href={`${base}?new=repeat`}>{t("eventsPage.series.more")}</AddLink>

@@ -1554,7 +1554,8 @@
         "promoters": "Promoters"
       },
       "onlyThis": "Only this one",
-      "scopeText": "This event belongs to a series. Should the change also apply to all following dates?"
+      "scopeText": "This event belongs to a series. Should the change also apply to all following dates?",
+      "allDates": "All {count} dates"
     },
     "venueNameShort": "Venue",
     "venueAddressShort": "Address",

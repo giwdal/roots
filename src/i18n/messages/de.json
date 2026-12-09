@@ -1554,7 +1554,8 @@
         "promoters": "Promoter"
       },
       "onlyThis": "Nur dieses",
-      "scopeText": "Dieses Event gehört zu einer Serie. Soll die Änderung auch für alle folgenden Termine gelten?"
+      "scopeText": "Dieses Event gehört zu einer Serie. Soll die Änderung auch für alle folgenden Termine gelten?",
+      "allDates": "Alle {count} Termine"
     },
     "venueNameShort": "Ort",
     "venueAddressShort": "Adresse",

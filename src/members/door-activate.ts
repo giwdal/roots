@@ -31,7 +31,10 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
 
   // The member number is fixed now, so it goes to the payment provider with the payment (found there later); an
   // earlier try's number is reused.
-  const reserved = (earlier ?? []).map((o) => (o.metadata as { activate?: { member_no?: string } } | null)?.activate?.member_no).find(Boolean)
+  // Any unpaid try counts, a cancelled one too (staff pressed Abbrechen, the buyer walked off and came back).
+  const { data: tries } = await db().from("pay_orders").select("metadata").eq("org_id", a.orgId).eq("source_module", "members")
+    .neq("status", "paid").eq("metadata->activate->>contact_id", contact.id).order("created_at", { ascending: false }).limit(5)
+  const reserved = (tries ?? []).map((o) => (o.metadata as { activate?: { member_no?: string } } | null)?.activate?.member_no).find(Boolean)
   const memberNo = reserved ?? (await db().rpc("reserve_member_no", { p_org: a.orgId, p_contact: contact.id, p_day: day })).data ?? null
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ")
 

@@ -3693,7 +3693,9 @@
     "confirmButton": "Confirm my details",
     "confirmPrompt": "Please confirm that your details are correct.",
     "confirmedText": "Thank you, your details are confirmed.",
-    "confirmInvalid": "This link is invalid or has already been used."
+    "confirmInvalid": "This link is invalid or has already been used.",
+    "submissions": "Submissions",
+    "view": "View"
   },
   "export": {
     "button": "Export",

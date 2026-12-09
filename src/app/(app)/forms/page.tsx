@@ -4,7 +4,9 @@ import { ActionsMenu, MenuLink } from "@/components/actions-menu"
 import { Choice } from "@/components/choice"
 import { EmptyState, Page, PageHeader } from "@/components/page"
 import { notFound } from "next/navigation"
-import { DataTable, ListToolbar, SearchBox } from "@/components/data-table"
+import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
+import { Segments } from "@/components/segments"
+import type { Submission } from "@/forms/elements"
 import { FilterMenu } from "@/components/filter-menu"
 import { SaveBar } from "@/components/save-bar"
 import { Notice } from "@/components/notice"
@@ -16,11 +18,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { param, withParams } from "@/lib/url"
+import { pageParam, param, withParams } from "@/lib/url"
 import { createForm, restoreForm } from "./actions"
-import { FormBadge } from "./badges"
+import { FormBadge, SubmissionBadge } from "./badges"
 
 const STATUSES = ["draft", "published", "closed"] as const
+const SUB_STATUSES = ["new", "accepted", "rejected", "pending"] as const
 
 export default async function FormsPage({ searchParams }: PageProps<"/forms">) {
   const ctx = await requirePerm("forms.view")
@@ -32,6 +35,8 @@ export default async function FormsPage({ searchParams }: PageProps<"/forms">) {
   const trash = canManage && param(sp, "trash") === "1"
   const q = param(sp, "q")?.replace(/[%,()*]/g, "").trim()
   const status = STATUSES.find((s) => s === param(sp, "status"))
+  // ?view=submissions: every form's submissions in one list (newest first), filter by state, search by email.
+  if (param(sp, "view") === "submissions" && !trash) return <AllSubmissions ctx={ctx} t={t} sp={sp} q={q} />
   // ponytail: every form of the org in one list (orgs have a handful); a Pager if that changes.
   let list = ctx.supabase.from("forms").select("id, title, purpose, status, slug, updated_at").eq("org_id", ctx.org.id)
   list = trash ? list.not("deleted_at", "is", null).order("deleted_at", { ascending: false }) : list.is("deleted_at", null).order("updated_at", { ascending: false })
@@ -65,6 +70,7 @@ export default async function FormsPage({ searchParams }: PageProps<"/forms">) {
       {(!!any || trash) && (
         <ListToolbar search={<SearchBox q={q} label={t("common.search")} keep={{ ...(trash && { trash: "1" }), ...(status && { status }) }} />}>
           {!trash && <FilterMenu param="status" label={t("forms.status")} options={STATUSES.map((s) => ({ value: s, label: t(`forms.statuses.${s}`) }))} />}
+          {!trash && <ViewSwitch t={t} sp={sp} />}
         </ListToolbar>
       )}
       {trash && <p className="text-sm text-muted-foreground">{t("forms.trashHint", { days: 30 })}</p>}
@@ -147,6 +153,61 @@ export default async function FormsPage({ searchParams }: PageProps<"/forms">) {
           </form>
         </UrlSheet>
       )}
+    </Page>
+  )
+}
+
+function ViewSwitch({ t, sp, submissions }: { t: Awaited<ReturnType<typeof getT>>; sp: Record<string, string | string[] | undefined>; submissions?: boolean }) {
+  return (
+    <Segments
+      label={t("forms.view")}
+      className="ml-auto"
+      items={[
+        { href: "/forms", current: !submissions, label: t("forms.title") },
+        { href: withParams(sp, { view: "submissions", status: undefined, q: undefined, page: undefined }), current: !!submissions, label: t("forms.submissions") },
+      ]}
+    />
+  )
+}
+
+async function AllSubmissions({ ctx, t, sp, q }: { ctx: Awaited<ReturnType<typeof requirePerm>>; t: Awaited<ReturnType<typeof getT>>; sp: Record<string, string | string[] | undefined>; q?: string }) {
+  const page = pageParam(sp)
+  const state = SUB_STATUSES.find((s) => s === param(sp, "state"))
+  let query = ctx.supabase
+    .from("form_submissions")
+    .select("id, form_id, email, status, created_at, data, forms(title)")
+    .eq("org_id", ctx.org.id)
+    .order("created_at", { ascending: false })
+    .range(...pageRange(page))
+  if (state) query = query.eq("status", state)
+  if (q) query = query.ilike("email", `%${q}%`)
+  const { data } = await query
+  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const name = (d: unknown) => {
+    const c = (d as Submission).contact
+    return [c?.first_name, c?.last_name].filter(Boolean).join(" ") || c?.company || c?.email || "–"
+  }
+  return (
+    <Page>
+      <PageHeader area="communication" title={t("forms.title")} />
+      <ListToolbar search={<SearchBox q={q} label={t("common.search")} keep={{ view: "submissions", ...(state && { state }) }} />}>
+        <FilterMenu param="state" label={t("forms.status")} options={SUB_STATUSES.map((s) => ({ value: s, label: t(`forms.subStatus.${s}`) }))} />
+        <ViewSwitch t={t} sp={sp} submissions />
+      </ListToolbar>
+      <DataTable
+        rows={rows}
+        rowKey={(r) => r.id}
+        rowHref={(r) => `/forms/${r.form_id}/submissions?edit=${r.id}`}
+        empty={t("forms.noSubmissions")}
+        columns={[
+          { header: t("forms.person"), cell: (r) => <span className="font-medium">{name(r.data)}</span> },
+          { header: t("contacts.email"), cell: (r) => <span className="break-all">{r.email}</span>, phone: false },
+          { header: t("forms.formTitle"), cell: (r) => r.forms?.title ?? "–" },
+          { header: t("forms.received"), cell: (r) => t.date(r.created_at, { dateStyle: "medium", timeStyle: "short" }), className: "whitespace-nowrap" },
+          { header: t("forms.status"), cell: (r) => <SubmissionBadge t={t} status={r.status} /> },
+        ]}
+      />
+      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

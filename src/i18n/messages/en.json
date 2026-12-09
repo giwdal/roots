@@ -2888,7 +2888,8 @@
       "door": "Box office",
       "left": "{count} left",
       "soldOut": "sold out",
-      "freeAmountHint": "Donation, drink …"
+      "freeAmountHint": "Donation, drink …",
+      "saleUnavailable": "No sales for this event (cancelled or deleted)."
     }
   },
   "shifts": {

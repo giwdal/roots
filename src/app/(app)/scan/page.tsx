@@ -217,7 +217,7 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
 async function Sale({ eventId, settingsHref, initial }: { eventId: string; settingsHref?: string; initial?: string }) {
   const ctx = await getContext()
   const [offer, stats] = await Promise.all([doorOffer(ctx.org.id, eventId), doorStats(ctx.org.id, eventId)])
-  if (!offer) return null
+  if (!offer) return <p className="text-sm text-muted-foreground">{(await getT())("door.screen.saleUnavailable")}</p>
   return (
     <DoorSale
       key={`${eventId}-${initial ?? ""}`}

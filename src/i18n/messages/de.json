@@ -3734,7 +3734,7 @@
     "confirmSubjectLabel": "Betreff",
     "confirmBody": "Text",
     "confirmDefaultSubject": "Bitte bestätige deine Angaben",
-    "confirmDefaultBody": "<p>Hallo {first_name},</p><p>danke für deine Anmeldung bei {org}. Bitte bestätige deine Angaben:</p><p>{confirm_button}</p>",
+    "confirmDefaultBody": "<p>Hallo {first_name},</p><p>danke für deine Anmeldung bei {org}. Bitte bestätige deine Angaben:</p><p>{answers}</p><p>{confirm_button}</p>",
     "confirmMissing": "Betreff und Text der Bestätigungs-E-Mail fehlen.",
     "confirmNoLink": "Die Bestätigungs-E-Mail braucht {confirm_button} oder {confirm_link}.",
     "confirmButton": "Angaben bestätigen",

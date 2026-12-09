@@ -3734,7 +3734,7 @@
     "confirmSubjectLabel": "Subject",
     "confirmBody": "Text",
     "confirmDefaultSubject": "Please confirm your details",
-    "confirmDefaultBody": "<p>Hi {first_name},</p><p>thanks for signing up with {org}. Please confirm your details:</p><p>{confirm_button}</p>",
+    "confirmDefaultBody": "<p>Hi {first_name},</p><p>thanks for signing up with {org}. Please confirm your details:</p><p>{answers}</p><p>{confirm_button}</p>",
     "confirmMissing": "The confirmation email needs a subject and a text.",
     "confirmNoLink": "The confirmation email needs {confirm_button} or {confirm_link}.",
     "confirmButton": "Confirm my details",

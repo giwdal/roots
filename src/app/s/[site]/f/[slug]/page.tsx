@@ -8,6 +8,7 @@ import { getSite } from "../../data"
 import type { PublicForm } from "./data"
 import { FormRenderer } from "./form-renderer"
 import { confirmForm } from "./actions"
+import { AutoSubmit } from "./auto-submit"
 import { SubmitButton } from "@/components/submit-button"
 
 export async function generateMetadata({ params }: PageProps<"/s/[site]/f/[slug]">): Promise<Metadata> {
@@ -38,6 +39,7 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
         <input type="hidden" name="$site" value={site} />
         <input type="hidden" name="$slug" value={slug} />
         <input type="hidden" name="token" value={confirmToken} />
+        <AutoSubmit />
         <p>{t("forms.confirmPrompt")}</p>
         <SubmitButton className="w-fit">{t("forms.confirmButton")}</SubmitButton>
       </form>

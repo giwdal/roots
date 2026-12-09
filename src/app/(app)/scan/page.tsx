@@ -44,6 +44,7 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
     .select("id, title, starts_at, door")
     .eq("org_id", ctx.org.id)
     .eq("status", "published")
+    .is("deleted_at", null) // platform admins see the trash too
     .gte("starts_at", new Date(now - 7 * 86_400_000).toISOString())
     .order("starts_at")
     .limit(20)

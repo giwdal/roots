@@ -7,7 +7,7 @@ import { Segment, SegmentGroup } from "@/components/choice"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import type { DoorMethod } from "@/tickets/door-fields"
-import { admitMember, doorActivate, doorActivationFailed, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
+import { doorActivate, doorActivationFailed, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
 import { CashStep } from "./cash-step"
 import { doorChanged } from "./door-stats"
 
@@ -37,17 +37,13 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
 
-  // Paid: the membership exists now → let in. If this payment created none (the person got it another way meanwhile),
-  // say so: the money has to go back.
+  // Paid: the membership exists now. Letting in is its own step (Einlassen on the person's panel, after printing the
+  // card if wanted). If this payment created none (the person got it another way meanwhile), say so: the money has to go back.
   const letIn = async (orderId: string) => {
     if (await doorActivationFailed(orderId)) return setPhase({ kind: "failed", error: t("door.activate.failedUsed") })
-    const m = await admitMember(eventId, contactId)
-    if (m.result === "ok" || m.result === "already") {
-      setPhase({ kind: "done", name })
-      doorChanged()
-      // Reload in place: the person now shows as a member, checked in just now (green card).
-      router.refresh()
-    } else setPhase({ kind: "failed", error: m.result === "error" ? m.message : t("door.activate.failedUsed") })
+    setPhase({ kind: "done", name })
+    doorChanged()
+    router.refresh() // the person now shows as a member with Einlassen
   }
   const handle = async (r: DoorPay) => {
     if (r.error) return r.orderId ? setPhase({ kind: "failed", orderId: r.orderId, error: r.error }) : setError(r.error)

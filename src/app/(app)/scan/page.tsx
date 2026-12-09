@@ -427,12 +427,18 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
   const running = person.state === "active" || person.state === "upcoming"
   const [history, types, offer] = await Promise.all([doorHistory(ctx.org.id, who), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
   const clear = withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })
+  const big = "h-14 text-base"
+  // New or lost card: print it right here (the org's label printer), before or after letting them in.
+  const print = member.membership_id && ctx.can("members.view") && (
+    <Button render={<a href={`/members/${member.membership_id}/card.pdf`} target="_blank" rel="noopener" />} nativeButton={false} size="lg" variant="outline" className={big}>
+      <PrinterIcon /> {t("door.screen.printCard")}
+    </Button>
+  )
   const close = (
     <Link href={withParams(sp, { who: undefined, ok: undefined, error: undefined })} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center self-start rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
       <XIcon className="size-5" />
     </Link>
   )
-  const big = "h-14 text-base"
   return (
     <MemberCard
       t={t}
@@ -441,17 +447,14 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
       actions={
         person.result === "ok" ? (
           <>
-            {/* New or lost card: print it right here (the org's label printer), then OK. */}
-            {person.membership_id && ctx.can("members.view") && (
-              <Button render={<a href={`/members/${person.membership_id}/card.pdf`} target="_blank" rel="noopener" />} nativeButton={false} size="lg" variant="outline" className={big}>
-                <PrinterIcon /> {t("door.screen.printCard")}
-              </Button>
-            )}
+            {print}
             <Button render={<Link href={clear} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
               {t("door.member.next")}
             </Button>
           </>
         ) : running && (person.result === "member" || person.result === "limit") ? (
+          <>
+          {print}
           <form action={memberDoorCheckIn} className="flex flex-1">
             <input type="hidden" name="event" value={eventId} />
             <input type="hidden" name="contact" value={who} />
@@ -460,6 +463,7 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
               {memberClear(person) ? t("door.member.admit") : t("door.member.override")}
             </SubmitButton>
           </form>
+          </>
         ) : undefined
       }
     >

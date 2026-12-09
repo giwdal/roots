@@ -929,14 +929,14 @@ isOneToOne: false
                   ]
                 },"form_submissions": {
                   Row: {
-                    "confirm_token": string | null,"contact_id": string | null,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"email": string | null,"form_id": string,"id": string,"membership_id": string | null,"org_id": string,"status": string,"updated_at": string,"updated_by": string | null
+                    "confirm_token": string | null,"confirmed_at": string | null,"contact_id": string | null,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"email": string | null,"form_id": string,"id": string,"membership_id": string | null,"org_id": string,"status": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "confirm_token"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data": NonNullable<Json>,"email"?: string | null,"form_id": string,"id"?: string,"membership_id"?: string | null,"org_id": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "confirm_token"?: string | null,"confirmed_at"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data": NonNullable<Json>,"email"?: string | null,"form_id": string,"id"?: string,"membership_id"?: string | null,"org_id": string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "confirm_token"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data"?: NonNullable<Json>,"email"?: string | null,"form_id"?: string,"id"?: string,"membership_id"?: string | null,"org_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "confirm_token"?: string | null,"confirmed_at"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"data"?: NonNullable<Json>,"email"?: string | null,"form_id"?: string,"id"?: string,"membership_id"?: string | null,"org_id"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

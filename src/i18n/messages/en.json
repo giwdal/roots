@@ -3571,7 +3571,7 @@
     "stepHint": "Everything from here on is its own step; the page shows one step at a time (Next / Back).",
     "paymentHint": "Shows the first amount at the end (pro rata by the membership type) to pay right away through your payment provider. With payment, new members are accepted immediately.",
     "paymentCash": "Allow cash",
-    "next": "Next",
+    "next": "Afterwards go to",
     "back": "Back",
     "stepOf": "Step {n} of {total}",
     "firstAmount": "First payment",
@@ -3773,7 +3773,12 @@
     "confirmedText": "Thank you, your details are confirmed.",
     "confirmInvalid": "This link is invalid or has already been used.",
     "submissions": "Submissions",
-    "view": "View"
+    "view": "View",
+    "nextThanks": "Thank-you text (stays on the page)",
+    "nextPortal": "Member area",
+    "nextForm": "Form: {form}",
+    "nextUrl": "Web page (URL below)",
+    "nextHint": "After submitting – with double opt-in after confirming, with a payment after paying. A form opens as a personal link with the person's details. The member area only when it has something for them."
   },
   "export": {
     "button": "Export",

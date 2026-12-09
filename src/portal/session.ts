@@ -1,4 +1,4 @@
-// Customer portal sessions: magic link → one-time login token → session cookie for one org (30 days).
+// Customer portal sessions: magic link (or another personal link) → session cookie for one org, 30 days from the last visit.
 // Tokens are stored as SHA-256 hashes in portal_tokens (service role only). Every portal read/write must go
 // through getPortalContact() and filter by the contact it returns.
 import { createHash, randomBytes } from "node:crypto"
@@ -53,11 +53,19 @@ export async function signIn(orgId: string, token: string) {
     .select("contact_id")
     .maybeSingle()
   if (!login) return false
-  const session = newToken()
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000)
-  await db.from("portal_tokens").insert({ org_id: orgId, contact_id: login.contact_id, token_hash: hash(session), kind: "session", expires_at: expires.toISOString() })
-  ;(await cookies()).set(cookieName(orgId), session, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires })
+  await signInContact(orgId, login.contact_id)
   return true
+}
+
+/** A session for a contact whose email was just proven (a personal link from a mail: double opt-in, form link). Server
+ * actions / route handlers only (sets the cookie). The session lasts SESSION_DAYS from the last visit; the cookie
+ * itself is long-lived, the database decides. */
+export async function signInContact(orgId: string, contactId: string) {
+  const session = newToken()
+  await createAdminClient()
+    .from("portal_tokens")
+    .insert({ org_id: orgId, contact_id: contactId, token_hash: hash(session), kind: "session", expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString() })
+  ;(await cookies()).set(cookieName(orgId), session, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 400 * 86_400 })
 }
 
 /** The signed-in contact of this org's portal, or null. */
@@ -75,7 +83,8 @@ export async function getPortalContact(orgId: string) {
     .maybeSingle()
   if (!data?.contacts || data.contacts.deleted_at) return null
   if (!data.last_seen_at || Date.now() - new Date(data.last_seen_at).getTime() > 3_600_000)
-    await db.from("portal_tokens").update({ last_seen_at: new Date().toISOString() }).eq("id", data.id)
+    // Every visit (checked at most hourly) moves the end to SESSION_DAYS from now.
+    await db.from("portal_tokens").update({ last_seen_at: new Date().toISOString(), expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString() }).eq("id", data.id)
   return { sessionId: data.id, contact: data.contacts }
 }
 

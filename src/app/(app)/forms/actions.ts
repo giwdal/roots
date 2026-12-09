@@ -1,5 +1,7 @@
 "use server"
 
+import { readNext } from "@/forms/links"
+
 import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
@@ -69,6 +71,7 @@ export async function saveForm(fd: FormData) {
         auto_accept: fd.get("auto_accept") === "on",
         access: fd.get("access") === "link" ? "link" : "public",
         ...(confirm && { confirm }),
+        next: readNext(fd.get("next") === "url" ? String(fd.get("next_url") ?? "") : String(fd.get("next") ?? "")),
       },
       elements: elements as never,
     })

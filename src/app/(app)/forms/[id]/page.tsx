@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
-import { accessOf } from "@/forms/links"
+import { accessOf, nextOf } from "@/forms/links"
 import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
 import { RichTextEditor } from "@/components/rich-text-editor"
 import { getT } from "@/i18n/server"
@@ -25,11 +25,12 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   const ctx = await requirePerm("forms.view")
   const t = await getT()
   const canManage = ctx.can("forms.manage")
-  const [{ form, header }, defs, { data: tagRows }, { data: types }] = await Promise.all([
+  const [{ form, header }, defs, { data: tagRows }, { data: types }, { data: others }] = await Promise.all([
     formHeader(ctx, id, "builder", param(sp, "new")),
     loadFields(ctx.supabase, ctx.org.id, "contacts"),
     ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
     ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),
+    ctx.supabase.from("forms").select("id, title").eq("org_id", ctx.org.id).neq("id", id).is("deleted_at", null).order("title").limit(50),
   ])
   const purpose = form.purpose as Purpose
   // Choice fields carry their choices, so the builder can limit what this form offers.
@@ -42,6 +43,8 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   ]
   const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
   const confirm = confirmOf(form.settings)
+  const next = nextOf(form.settings)
+  const nextChoice = !next ? "" : "portal" in next ? "portal" : "form" in next ? `form:${next.form}` : "url"
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")
 
   return (
@@ -83,6 +86,24 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                   <Label htmlFor="s-tags">{t("forms.tags")}</Label>
                   <TagSelect id="s-tags" name="tags" options={(tagRows ?? []) as unknown as string[]} defaultValue={settings.tags ?? []} creatable disabled={!canManage} />
                   <p className="text-xs text-muted-foreground">{t("forms.tagsHelp")}</p>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="s-next">{t("forms.next")}</Label>
+                  <Choice
+                    id="s-next"
+                    name="next"
+                    label={t("forms.next")}
+                    dropdown
+                    emptyLabel={t("forms.nextThanks")}
+                    defaultValue={nextChoice}
+                    options={[
+                      { value: "portal", label: t("forms.nextPortal") },
+                      ...(others ?? []).map((o) => ({ value: `form:${o.id}`, label: t("forms.nextForm", { form: o.title }) })),
+                      { value: "url", label: t("forms.nextUrl") },
+                    ]}
+                  />
+                  <Input name="next_url" type="url" placeholder="https://" maxLength={2000} defaultValue={next && "url" in next ? next.url : ""} aria-label={t("forms.nextUrl")} />
+                  <p className="text-xs text-muted-foreground">{t("forms.nextHint")}</p>
                 </div>
                 {form.purpose === "membership" && (
                   <div className="grid gap-1">

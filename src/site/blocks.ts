@@ -19,7 +19,7 @@ export type Block = {
   on: boolean
   title?: string
   text?: string // hero/portal: a short text; text block: Markdown
-  button_label?: string
+  button_label?: string // hero; form: own text instead of "Formular öffnen"
   button_href?: string
   limit?: number // events, shop
   category?: string // shop: only this category
@@ -67,6 +67,7 @@ export function readBlocks(input: unknown): Block[] {
     if (type === "form") {
       if (typeof b.form_slug !== "string" || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(b.form_slug)) return []
       block.form_slug = b.form_slug
+      block.button_label = str(b.button_label, 60)
     }
     if (type === "links") {
       block.items = (Array.isArray(b.items) ? b.items : [])

@@ -151,7 +151,7 @@ function BlockView({ b, t, slug, path, upcoming, picked, forms, wiki, products }
           <h2 className="font-heading text-xl font-semibold">{b.title || f.title}</h2>
           {f.intro && <p className="whitespace-pre-line text-muted-foreground">{f.intro}</p>}
           <Button className="justify-self-start" render={<Link href={sitePath(slug, `/f/${f.slug}`)} />} nativeButton={false}>
-            {t("site.openForm")}
+            {b.button_label || t("site.openForm")}
           </Button>
         </section>
       )

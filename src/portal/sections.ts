@@ -42,3 +42,10 @@ export const PORTAL_SECTIONS: {
   { module: "events", Section: EventsSection, tabs: [{ key: "events", label: "portal.tabs.events", icon: "calendar" }], show: hasEvents },
   { module: "wiki", Section: WikiSection, tabs: [{ key: "wiki", label: "portal.tabs.wiki", icon: "book" }] },
 ]
+
+/** Does the member area have something for this person (a section with data for them)? Sections shown to everyone
+ * (wiki) don't count. */
+export async function portalHasContent(orgId: string, contactId: string) {
+  const checks = await Promise.all(PORTAL_SECTIONS.filter((s) => s.show).map((s) => s.show!(orgId, contactId)))
+  return checks.some(Boolean)
+}

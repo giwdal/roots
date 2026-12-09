@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
-import { formGate } from "@/forms/links"
+import { notFound, redirect } from "next/navigation"
+import { formGate, nextUrl } from "@/forms/links"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getPortalContact } from "@/portal/session"
 import { getT } from "@/i18n/server"
 import { param } from "@/lib/url"
 import { cachedForm } from "@/lib/public-cache"
@@ -30,6 +32,14 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
   const [t, gate] = await Promise.all([getT(), formGate(form.id, param(sp, "l"))])
   // A personal link prefills the person; a link-only form without a live link says so.
   const initial = gate.link ? Object.fromEntries(Object.entries({ email: gate.link.email, first_name: gate.link.first_name, last_name: gate.link.last_name }).filter(([, v]) => v)) as Record<string, string> : {}
+  // Done (submitted / paid) or confirmed: on to the form's next step (another form, a page, the member area). Not when
+  // the page has something to say (mail failed, pay in cash, payment cancelled).
+  const moveOn = param(sp, "confirmed") === "1" || (param(sp, "done") === "1" && !param(sp, "unpaid") && !param(sp, "cash"))
+  if (moveOn) {
+    const [{ data: f }, me] = await Promise.all([createAdminClient().from("forms").select("settings").eq("id", form.id).single(), getPortalContact(s.org.id)])
+    const to = await nextUrl(s.org.id, site, f?.settings, me && { id: me.contact.id, email: me.contact.email })
+    if (to) redirect(to)
+  }
   const confirmToken = param(sp, "c")
   const body = () =>
     param(sp, "confirmed") ? (

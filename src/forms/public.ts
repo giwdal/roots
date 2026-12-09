@@ -25,7 +25,7 @@ export async function submitPublicForm(
   t: T,
   urls?: { done: string; unpaid: string }, // where the payment provider sends the person back (hosted page)
   linkToken?: string, // personal link (?l=): required on link-only forms, used up by this submission
-): Promise<{ error: string; field?: string } | { id: string; mailFailed: boolean; payUrl?: string; cash?: number }> {
+): Promise<{ error: string; field?: string } | { id: string; mailFailed: boolean; payUrl?: string; cash?: number; signIn?: string }> {
   const gate = await formGate(form.id, linkToken)
   if (!gate.open) return { error: "forms.linkOnly" }
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
@@ -93,6 +93,7 @@ export async function submitPublicForm(
     try {
       const m = await membershipFromSubmission(db, org.id, r.data, row.created_at, tags, (type) => t("membership.entryFeeText", { type }))
       await db.from("form_submissions").update({ status: "accepted", contact_id: m.contactId, membership_id: m.membershipId }).eq("id", row.id)
+      contactId = m.contactId
       if (r.data.payment) {
         const due = await firstDues(db, org.id, m.membershipId, form, r.data.membership!.type_id)
         if (due.total > 0 && r.data.payment === "cash") cash = due.total
@@ -126,7 +127,9 @@ export async function submitPublicForm(
       html: text.split("\n").map((l) => `<p style="margin:0 0 4px">${l.replace(/[<>&]/g, (x) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[x]!)}</p>`).join(""),
     }, { kind: "form.confirmation", entity: "forms", entityId: form.id }).catch(() => false))
   }
-  return { id: row.id, mailFailed, ...(payUrl && { payUrl }), ...(cash && { cash }) }
+  // A personal link from a mail proves the email: the person is signed in to the member area (when they kept its address).
+  const proven = !!gate.link?.email && gate.link.email.toLowerCase() === r.data.contact.email?.toLowerCase()
+  return { id: row.id, mailFailed, ...(payUrl && { payUrl }), ...(cash && { cash }), ...(proven && contactId && { signIn: contactId }) }
 }
 
 // The first period's (pro-rata) fee as a dues entry due today, plus the entry fee entry membershipFromSubmission made.
@@ -213,27 +216,33 @@ async function sendConfirmMail(orgId: string, form: PublicForm, s: Submission, m
 /**
  * The person clicked "confirm" (public, token only): now the form does what it does for its purpose (contact form →
  * contact + tags, membership form with direct acceptance → member, else → waits for the board as "new"), the contact
- * counts as confirmed and form.submitted fires (DB trigger on leaving pending). False = unknown or used token.
+ * counts as confirmed and form.submitted fires (DB trigger on leaving pending). The link keeps working for 30 days
+ * (a later click only signs in again and continues). Returns the contact (if there is one yet), false = unknown,
+ * expired or failed.
  */
-export async function confirmSubmission(orgId: string, token: string) {
+export async function confirmSubmission(orgId: string, token: string): Promise<{ contactId: string | null } | false> {
   if (!/^[a-f0-9]{32}$/.test(token)) return false
   const db = createAdminClient()
   const t = await orgT(orgId)
-  // Claim it: the token goes, so a second click (or a mail scanner) can't run it twice.
+  // Claim it: confirmed_at is set once, so a second click (or a mail scanner) can't run it twice.
   const { data: sub } = await db
     .from("form_submissions")
-    .update({ confirm_token: null })
+    .update({ confirmed_at: new Date().toISOString() })
     .eq("org_id", orgId)
     .eq("confirm_token", token)
     .eq("status", "pending")
+    .is("confirmed_at", null)
     .select("id, data, created_at, forms(purpose, settings)")
     .maybeSingle()
-  if (!sub) return false
+  if (!sub) {
+    const { data: done } = await db.from("form_submissions").select("contact_id, confirmed_at").eq("org_id", orgId).eq("confirm_token", token).neq("status", "pending").maybeSingle()
+    return done?.confirmed_at && Date.now() - new Date(done.confirmed_at).getTime() < 30 * 86_400_000 ? { contactId: done.contact_id } : false
+  }
   const settings = sub.forms?.settings as { tags?: string[]; auto_accept?: boolean } | null
   const tags = (settings?.tags ?? []).slice(0, 20)
   const data = sub.data as unknown as Submission
+  let patch: { status: string; contact_id?: string; membership_id?: string }
   try {
-    let patch: { status: string; contact_id?: string; membership_id?: string }
     if (sub.forms?.purpose === "membership") {
       if (settings?.auto_accept) {
         const m = await membershipFromSubmission(db, orgId, data, sub.created_at, tags, (type) => t("membership.entryFeeText", { type }))
@@ -245,9 +254,9 @@ export async function confirmSubmission(orgId: string, token: string) {
     if (error) throw error
   } catch (e) {
     console.error("confirm submission", e)
-    await db.from("form_submissions").update({ confirm_token: token }).eq("id", sub.id) // try again with the same link
+    await db.from("form_submissions").update({ confirmed_at: null }).eq("id", sub.id) // try again with the same link
     return false
   }
   deliverSoon()
-  return true
+  return { contactId: patch.contact_id ?? null }
 }

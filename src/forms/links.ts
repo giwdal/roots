@@ -5,7 +5,7 @@ import { orgT } from "@/i18n/server"
 import { sendOrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { createClient } from "@/lib/supabase/server"
-import { siteUrl } from "@/lib/url"
+import { siteActionPath, siteUrl } from "@/lib/url"
 
 type Db = ReturnType<typeof createAdminClient> | Awaited<ReturnType<typeof createClient>>
 export type FormAccess = "public" | "link"
@@ -68,4 +68,45 @@ export async function formGate(formId: string, token: string | null | undefined)
 // ponytail: marked after the submission is stored, so two parallel submits with one token can both pass; claim it first if that ever matters.
 export async function markLinkUsed(linkId: string, submissionId: string) {
   await createAdminClient().from("form_links").update({ used_at: new Date().toISOString(), submission_id: submissionId }).eq("id", linkId).is("used_at", null)
+}
+
+// ---- What comes after a form (settings.next) ----
+
+/** settings.next: "portal" (the member area), "form:<id>" (another form, as a personal link when we know the person)
+ * or an http(s) URL. Pure. */
+export type Next = { portal: true } | { form: string } | { url: string }
+export function nextOf(settings: unknown): Next | null {
+  const n = (settings as { next?: unknown } | null)?.next
+  if (typeof n !== "string") return null
+  if (n === "portal") return { portal: true }
+  if (/^form:[0-9a-f-]{36}$/.test(n)) return { form: n.slice(5) }
+  return /^https?:\/\/\S+$/.test(n) && n.length <= 2000 ? { url: n } : null
+}
+export const readNext = (v: string) => {
+  const n = v.trim()
+  return nextOf({ next: n }) ? n : undefined
+}
+
+/**
+ * Where a person goes after a form (submitted, confirmed, paid), or null (= the form's own thank-you text). `contact`
+ * = the person signed in to the member area (proven email), else unknown. The next form: a personal, prefilled link
+ * (an unused one is reused); when they already sent it, the member area if it has something for them.
+ */
+export async function nextUrl(orgId: string, site: string, settings: unknown, contact: { id: string; email: string | null } | null): Promise<string | null> {
+  const n = nextOf(settings)
+  if (!n) return null
+  if ("url" in n) return n.url
+  const { portalHasContent } = await import("@/portal/sections")
+  const portal = async () => (contact && (await portalHasContent(orgId, contact.id)) ? siteActionPath(site, "/portal") : null)
+  if ("portal" in n) return portal()
+  const db = createAdminClient()
+  const { data: f } = await db.from("forms").select("id, slug").eq("id", n.form).eq("org_id", orgId).eq("status", "published").is("deleted_at", null).maybeSingle()
+  if (!f) return null
+  if (!contact) return siteActionPath(site, `/f/${f.slug}`)
+  const who = contact.email ? `contact_id.eq.${contact.id},email.eq."${contact.email.replace(/"/g, "")}"` : `contact_id.eq.${contact.id}`
+  const { count } = await db.from("form_submissions").select("id", { count: "exact", head: true }).eq("form_id", f.id).neq("status", "pending").or(who)
+  if (count) return portal()
+  const { data: open } = await db.from("form_links").select("token").eq("form_id", f.id).eq("contact_id", contact.id).is("used_at", null).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle()
+  const token = open?.token ?? (await createFormLink(db, orgId, f.id, { contact_id: contact.id })).token
+  return siteActionPath(site, `/f/${f.slug}?l=${token}`)
 }

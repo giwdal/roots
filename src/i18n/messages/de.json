@@ -3571,7 +3571,7 @@
     "stepHint": "Alles ab hier erscheint als eigener Schritt; die Seite zeigt einen Schritt nach dem anderen (Weiter / Zurück).",
     "paymentHint": "Zeigt am Ende den ersten Betrag (anteilig nach der Mitgliedsart) zum direkten Bezahlen über euren Zahlungsanbieter. Mit Zahlung werden neue Mitglieder sofort aufgenommen.",
     "paymentCash": "Barzahlung erlauben",
-    "next": "Weiter",
+    "next": "Danach weiter zu",
     "back": "Zurück",
     "stepOf": "Schritt {n} von {total}",
     "firstAmount": "Erste Zahlung",
@@ -3773,7 +3773,12 @@
     "confirmedText": "Danke, deine Angaben sind bestätigt.",
     "confirmInvalid": "Dieser Link ist ungültig oder wurde schon benutzt.",
     "submissions": "Einsendungen",
-    "view": "Ansicht"
+    "view": "Ansicht",
+    "nextThanks": "Danke-Text (bleibt auf der Seite)",
+    "nextPortal": "Mitgliederbereich",
+    "nextForm": "Formular: {form}",
+    "nextUrl": "Webseite (URL unten)",
+    "nextHint": "Nach dem Absenden – mit Double-Opt-in nach dem Bestätigen, mit Zahlung nach dem Bezahlen. Ein Formular öffnet sich als persönlicher Link mit den Daten der Person. Der Mitgliederbereich nur, wenn es dort etwas für sie gibt."
   },
   "export": {
     "button": "Exportieren",

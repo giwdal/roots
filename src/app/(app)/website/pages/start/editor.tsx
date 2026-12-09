@@ -126,7 +126,14 @@ export function SiteEditor({ initial, types, events, forms, categories = [] }: {
               </div>
             )}
             {b.type === "event" && <Picker id={id("ev")} label={t("site.pickEvent")} value={b.event_id} options={events} onChange={(v) => update(b.id, { event_id: v })} />}
-            {b.type === "form" && <Picker id={id("form")} label={t("site.pickForm")} value={b.form_slug} options={forms} onChange={(v) => update(b.id, { form_slug: v })} />}
+            {b.type === "form" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Picker id={id("form")} label={t("site.pickForm")} value={b.form_slug} options={forms} onChange={(v) => update(b.id, { form_slug: v })} />
+                <Field id={id("fbl")} label={t("site.buttonLabel")}>
+                  <Input id={id("fbl")} value={b.button_label ?? ""} maxLength={60} onChange={(e) => update(b.id, { button_label: e.target.value })} placeholder={t("site.openForm")} />
+                </Field>
+              </div>
+            )}
             {b.type === "links" && (
               <div className="grid gap-2">
                 {(b.items ?? []).map((item, j) => (

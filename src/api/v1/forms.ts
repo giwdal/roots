@@ -4,7 +4,7 @@ import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
 import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
-import { accessOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
+import { accessOf, nextOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
@@ -40,19 +40,26 @@ const ConfirmMail = z.object({
   subject: z.string().trim().min(1).max(200),
   body: z.string().min(1).max(100_000).describe(`Rich text (HTML). Placeholders: ${CONFIRM_PLACEHOLDERS.map((p) => `{${p}}`).join(", ")}; must contain {confirm_button} or {confirm_link}`),
 })
+const Next = z
+  .string()
+  .max(2000)
+  .refine((v) => !!nextOf({ next: v }), "portal, form:<id> or an http(s) URL")
+  .nullable()
+  .describe("Where the person goes after submitting (after confirming, with double opt-in; after paying): 'portal' = the member area (only when it has something for them), 'form:<form id>' = that form as a personal prefilled link (when the person is known: personal link / confirmed email), or an http(s) URL. null = the form's thank-you text. A personal link or confirmation link also signs the person in to the member area.")
 const FormDetail = Form.extend({
   intro: z.string().nullable(),
   success_text: z.string().nullable(),
   tags: z.array(z.string()).describe("Tags added to contacts created from submissions"),
   auto_accept: z.boolean().describe("Membership forms: submissions become members right away (no acceptance under submissions); always the case with a payment element"),
   access: z.enum(["public", "link"]).describe("public = anyone with the address; link = only through personal links (POST /forms/{id}/links)"),
-  confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. null = off"),
+  confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. The link works for 30 days. null = off"),
+  next: Next,
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), next: (settings as { next?: string })?.next ?? null, elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
@@ -179,6 +186,7 @@ export const endpoints: Endpoint[] = [
         auto_accept: z.boolean(),
         access: z.enum(["public", "link"]),
         confirm: ConfirmMail.nullable(),
+        next: Next,
         elements: z.array(ElementIn).max(100),
       })
       .partial()
@@ -186,15 +194,19 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, auto_accept, access, confirm, elements: els, slug, intro, success_text, ...rest } = body
+      const { tags, auto_accept, access, confirm, next, elements: els, slug, intro, success_text, ...rest } = body
       if (confirm && !confirm.body.includes("{confirm_")) throw new ApiError(422, "invalid_confirm", "The confirmation mail needs {confirm_button} or {confirm_link}.")
       const patch: Database["public"]["Tables"]["forms"]["Update"] = { ...rest }
       if (slug !== undefined) patch.slug = slugify(slug)
       if (intro !== undefined) patch.intro = intro?.trim() || null
       if (success_text !== undefined) patch.success_text = success_text?.trim() || null
-      if (tags || auto_accept !== undefined || access || confirm !== undefined) {
+      if (next) {
+        const f = nextOf({ next })
+        if (f && "form" in f && !(await db.from("forms").select("id").eq("id", f.form).eq("org_id", orgId).maybeSingle()).data) throw new ApiError(422, "invalid_next", "The next form is not in this org.")
+      }
+      if (tags || auto_accept !== undefined || access || confirm !== undefined || next !== undefined) {
         const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
-        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }) }
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }), ...(next !== undefined && { next: next ?? undefined }) }
       }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)

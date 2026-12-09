@@ -1182,7 +1182,9 @@
     "sources": {
       "test": "Test payment",
       "tickets": "Tickets",
-      "shop": "Shop"
+      "shop": "Shop",
+      "members": "Membership",
+      "forms": "Form"
     },
     "order": "Order",
     "items": "Items",
@@ -3783,7 +3785,13 @@
     "memberFromAuto": "Automatic (with a SEPA mandate: submitting, else: payment)",
     "memberFromSubmit": "Submitting (dues open until paid)",
     "memberFromPayment": "Payment (cash = at the door)",
-    "memberFromHint": "From payment: the membership only comes into being once paid online; whoever wants to pay cash becomes a member at the door."
+    "memberFromHint": "From payment: the membership only comes into being once paid online; whoever wants to pay cash becomes a member at the door.",
+    "createFrom": "Sign-up counts from",
+    "createFromAuto": "Automatic (payment)",
+    "createFromHint": "From payment: contact and tags only come once paid; until then the submission waits as “new”.",
+    "priceLabel": "What for",
+    "priceLabelPlaceholder": "e.g. workshop ticket",
+    "price": "Price (€)"
   },
   "export": {
     "button": "Export",

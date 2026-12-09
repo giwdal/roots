@@ -1182,7 +1182,9 @@
     "sources": {
       "test": "Testzahlung",
       "tickets": "Tickets",
-      "shop": "Shop"
+      "shop": "Shop",
+      "members": "Mitgliedschaft",
+      "forms": "Formular"
     },
     "order": "Bestellung",
     "items": "Positionen",
@@ -3783,7 +3785,13 @@
     "memberFromAuto": "Automatisch (mit SEPA-Mandat: Absenden, sonst: Zahlung)",
     "memberFromSubmit": "Absenden (Beitrag offen bis bezahlt)",
     "memberFromPayment": "Zahlung (bar = an der Tür)",
-    "memberFromHint": "Ab Zahlung: Die Mitgliedschaft entsteht erst, wenn online bezahlt ist; wer bar zahlen will, wird an der Tür Mitglied."
+    "memberFromHint": "Ab Zahlung: Die Mitgliedschaft entsteht erst, wenn online bezahlt ist; wer bar zahlen will, wird an der Tür Mitglied.",
+    "createFrom": "Anmeldung gilt ab",
+    "createFromAuto": "Automatisch (Zahlung)",
+    "createFromHint": "Ab Zahlung: Kontakt und Tags kommen erst, wenn bezahlt ist; bis dahin liegt die Einsendung als „neu“ da.",
+    "priceLabel": "Wofür",
+    "priceLabelPlaceholder": "z. B. Workshop-Teilnahme",
+    "price": "Preis (€)"
   },
   "export": {
     "button": "Exportieren",

@@ -5,7 +5,7 @@ import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { randomBytes } from "node:crypto"
 import { button, renderMail, type Markup } from "@/email/render"
-import { CONTACT_INPUTS, memberFrom, readSubmission, type Submission } from "@/forms/elements"
+import { CONTACT_INPUTS, createFrom, readSubmission, type Submission } from "@/forms/elements"
 import { imageUrlOn } from "@/lib/images"
 import { siteUrl } from "@/lib/url"
 import { formGate, markLinkUsed } from "@/forms/links"
@@ -62,7 +62,10 @@ export async function submitPublicForm(
   // Membership forms with "Direkt aufnehmen" or a payment step make the member right away (no board acceptance).
   const direct = form.purpose === "membership" && (!!(f?.settings as { auto_accept?: boolean })?.auto_accept || !!r.data.payment)
   let contactId: string | null = null
-  if (form.purpose === "contact") {
+  // A priced form (not a membership) "ab Zahlung": the contact / tags come once paid (formPaid), the submission waits.
+  const price = form.purpose !== "membership" && r.data.payment ? form.elements.find((e): e is Extract<typeof e, { kind: "payment" }> => e.kind === "payment") : undefined
+  const waitForPay = !!price && createFrom(form.elements, false) === "payment"
+  if (form.purpose === "contact" && !waitForPay) {
     try {
       contactId = await upsertContact(db, org.id, r.data, tags)
     } catch (e) {
@@ -78,7 +81,7 @@ export async function submitPublicForm(
       data: r.data as never,
       email: r.data.contact.email,
       contact_id: contactId,
-      status: form.purpose === "contact" ? "accepted" : "new",
+      status: form.purpose === "contact" && !waitForPay ? "accepted" : "new",
     })
     .select("id, created_at")
     .single()
@@ -89,11 +92,28 @@ export async function submitPublicForm(
   if (gate.link) await markLinkUsed(gate.link.id, row.id)
   let payUrl: string | undefined
   let cash: number | undefined
+  if (price?.amount_cents && urls) {
+    // Its fixed price (online only); the order points back to the submission.
+    try {
+      const order = await createOrder({
+        orgId: org.id,
+        sourceModule: "forms",
+        sourceId: row.id,
+        customerEmail: r.data.contact.email ?? undefined,
+        customerName: [r.data.contact.first_name, r.data.contact.last_name].filter(Boolean).join(" ") || undefined,
+        metadata: { submission_id: row.id, ...(waitForPay && { accept: true }) },
+        items: [{ description: (price.label || form.title).slice(0, 140), quantity: 1, unitAmount: price.amount_cents }],
+      })
+      payUrl = await startCheckout(order, { successUrl: `${urls.done}&o=${order}`, cancelUrl: urls.unpaid })
+    } catch (e) {
+      console.error("form payment", e)
+    }
+  }
   // "Mitglied ab Zahlung" (the payment element's `from`, by default without a SEPA mandate, e.g. a trial): like the door,
   // the membership only comes into being once the money is in (activate_membership via the order's metadata.activate);
   // an abandoned payment leaves a contact and an unaccepted submission, no member; cash = come and pay at the door.
   // "ab Absenden" (default with a mandate): the member exists at once (below), the first dues paid online or left open.
-  if (direct && r.data.payment && memberFrom(form.elements, !!r.data.membership?.iban) === "payment") {
+  if (direct && r.data.payment && createFrom(form.elements, !!r.data.membership?.iban) === "payment") {
     try {
       contactId = await upsertContact(db, org.id, r.data, tags)
       await db.from("form_submissions").update({ contact_id: contactId }).eq("id", row.id)

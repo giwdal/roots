@@ -1,6 +1,7 @@
 import { issueTickets, voidTickets } from "@/tickets/server"
 import { shopPaid, shopRefunded } from "@/shop/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { formPaid } from "@/forms/server"
 
 // Sign-up payments (form payment step): the order carries the dues it pays.
 const dueIds = (o: PaidOrder) => ((o.metadata as { due_ids?: string[] } | null)?.due_ids ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x))
@@ -43,5 +44,6 @@ export const fulfilment: Record<string, Handlers> = {
   test: {}, // test payments from /payments: nothing to deliver
   tickets: { onPaid: (o) => issueTickets(o), onRefunded: (o) => voidTickets(o) },
   shop: { onPaid: (o) => shopPaid(o), onRefunded: (o) => shopRefunded(o) },
+  forms: { onPaid: (o) => formPaid(o) }, // priced forms (not memberships): src/forms/server.ts
   members: { onPaid: (o) => (isActivation(o) ? activate(o) : duesPaid(o)), onRefunded: (o) => (isActivation(o) ? refundActivation(o) : duesRefunded(o)) },
 }

@@ -107,3 +107,17 @@ export async function acceptSubmission(db: Db, orgId: string, id: string, opts: 
   if (error) throw error
   return { contactId, membershipId: null }
 }
+
+/** A priced form "ab Zahlung" was paid (fulfilment of source_module forms): now its purpose happens (contact + tags)
+ * and the submission is accepted. Idempotent: only a submission still "new". */
+export async function formPaid(o: { org_id: string; metadata: unknown }) {
+  const m = o.metadata as { submission_id?: string; accept?: boolean } | null
+  if (!m?.accept || !m.submission_id) return
+  const { createAdminClient } = await import("@/lib/supabase/admin")
+  const db = createAdminClient()
+  const { data: sub } = await db.from("form_submissions").select("id, status, data, forms(purpose, settings)").eq("id", m.submission_id).eq("org_id", o.org_id).maybeSingle()
+  if (!sub || sub.status !== "new" || sub.forms?.purpose !== "contact") return
+  const tags = ((sub.forms.settings as { tags?: string[] } | null)?.tags ?? []).slice(0, 20)
+  const contactId = await upsertContact(db, o.org_id, sub.data as unknown as Submission, tags)
+  await db.from("form_submissions").update({ status: "accepted", contact_id: contactId }).eq("id", sub.id).eq("status", "new")
+}

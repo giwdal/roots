@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { checkElements, memberFrom, readElements, readSubmission, template } from "./elements.ts"
+import { checkElements, createFrom, readElements, readSubmission, template } from "./elements.ts"
 
 const els = template("membership", { privacy: "Datenschutz", statutes: "Satzung" })
 const ctx = { purpose: "membership", customDefs: [], typeIds: ["t1"], today: "2027-01-01" }
@@ -101,10 +101,19 @@ test("a consent's title is kept for the confirmation mail", () => {
   assert.deepEqual(readSubmission(form, get("on"), cx).data.consents, [{ label: "I want it", accepted: true, title: "Newsletter", tag: "Newsletter" }])
 })
 
-test("memberFrom: the payment element's setting, else submit with a mandate, payment without", () => {
+test("createFrom: the payment element's setting, else submit with a mandate, payment without", () => {
   const pay = (from) => [{ id: "p", kind: "payment", cash: false, ...(from && { from }) }]
-  assert.equal(memberFrom(pay(), true), "submit")
-  assert.equal(memberFrom(pay(), false), "payment")
-  assert.equal(memberFrom(pay("submit"), false), "submit")
-  assert.equal(memberFrom(pay("payment"), true), "payment")
+  assert.equal(createFrom(pay(), true), "submit")
+  assert.equal(createFrom(pay(), false), "payment")
+  assert.equal(createFrom(pay("submit"), false), "submit")
+  assert.equal(createFrom(pay("payment"), true), "payment")
+})
+
+test("payment outside membership forms needs a price and a label", () => {
+  const pay = (x) => [{ id: "f", kind: "field", field: "email", required: true }, { id: "p", kind: "payment", cash: false, ...x }]
+  assert.equal(checkElements(pay({}), "contact", []), "errors.invalid_input")
+  assert.equal(checkElements(pay({ amount_cents: 2500 }), "contact", []), "errors.invalid_input")
+  assert.equal(checkElements(pay({ amount_cents: 2500, label: "Workshop" }), "contact", []), null)
+  const r = readSubmission(pay({ amount_cents: 2500, label: "Workshop", cash: true }), (k) => ({ email: "a@b.de", payment: "cash" })[k] ?? "", { purpose: "contact", customDefs: [], typeIds: [], today: "2026-12-10" })
+  assert.equal(r.data.payment, "online") // no cash outside memberships
 })

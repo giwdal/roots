@@ -141,6 +141,13 @@ export function FormRenderer({ form, site, slug, org, link, initial = {} }: { fo
               {e.required && <span aria-hidden> *</span>}
             </span>
           </label>
+        ) : e.kind === "payment" && form.purpose !== "membership" ? (
+          // A fixed price (online only).
+          <fieldset key={e.id} className="grid gap-1 rounded-lg border p-4">
+            <legend className="px-1 font-medium">{e.label}</legend>
+            <p className="text-2xl font-semibold tabular-nums">{t.money(e.amount_cents ?? 0)}</p>
+            <input type="hidden" name="payment" value="online" />
+          </fieldset>
         ) : e.kind === "payment" ? (
           <fieldset key={e.id} className="grid gap-3 rounded-lg border p-4">
             <legend className="px-1 font-medium">{t("forms.firstAmount")}</legend>

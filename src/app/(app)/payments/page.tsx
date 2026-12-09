@@ -24,7 +24,7 @@ import { cancelTicketAction, createTestPayment, refund } from "./actions"
 import { PayStatusBadge } from "./badges"
 
 const STATUSES = ["open", "paid", "partially_refunded", "refunded", "failed", "expired"]
-const SOURCES = ["tickets", "shop", "test"]
+const SOURCES = ["tickets", "shop", "members", "forms", "test"]
 const UUID = /^[0-9a-f-]{36}$/
 type Ctx = Awaited<ReturnType<typeof requirePerm>>
 

@@ -15,12 +15,15 @@ export type Element =
   | { id: string; kind: "consent"; label: string; required: boolean; tag?: string; title?: string }
   | { id: string; kind: "mandate" } // SEPA direct debit mandate: holder, IBAN, BIC + legal text
   | { id: string; kind: "step"; title: string } // starts a new step: the public form shows one step at a time (Weiter / Zurück)
-  | { id: string; kind: "payment"; cash: boolean; from?: MemberFrom } // membership forms: pay the first amount right away (online, or cash if allowed)
+  // Pay right away: membership forms the type's first amount (online, or cash if allowed); other forms a fixed price
+  // (amount_cents + label, online only).
+  | { id: string; kind: "payment"; cash: boolean; from?: CreateFrom; amount_cents?: number; label?: string }
 
-/** When a payment form makes the member: "submit" = at once (the first dues open until paid), "payment" = once paid
- * (cash = at the door). Unset: "submit" with a SEPA mandate (the money is secured), else "payment". Pure. */
-export type MemberFrom = "submit" | "payment"
-export const memberFrom = (els: Element[], hasMandate: boolean): MemberFrom => {
+/** When a payment form does what its purpose does (makes the member, the contact): "submit" = at once (the amount open
+ * until paid), "payment" = once paid (membership cash = at the door). Unset: "submit" with a SEPA mandate (the money is
+ * secured), else "payment". Pure. */
+export type CreateFrom = "submit" | "payment"
+export const createFrom = (els: Element[], hasMandate: boolean): CreateFrom => {
   const p = els.find((e) => e.kind === "payment")
   return p?.kind === "payment" && p.from ? p.from : hasMandate ? "submit" : "payment"
 }
@@ -121,8 +124,8 @@ export function readSubmission(
   }
   let payment: Submission["payment"]
   const pay = els.find((e): e is Extract<Element, { kind: "payment" }> => e.kind === "payment")
-  if (pay && ctx.purpose === "membership") {
-    payment = get("payment") === "cash" && pay.cash ? "cash" : "online"
+  if (pay && (ctx.purpose === "membership" || (pay.amount_cents ?? 0) > 0)) {
+    payment = get("payment") === "cash" && pay.cash && ctx.purpose === "membership" ? "cash" : "online"
   }
   const consents: Submission["consents"] = []
   for (const e of els)
@@ -153,7 +156,8 @@ export function checkElements(els: Element[], purpose: Purpose, customKeys: stri
     }
     if (e.kind === "consent" && !e.label.trim()) return "errors.invalid_input"
     if (e.kind === "mandate" && (purpose !== "membership" || ++mandates > 1)) return "errors.invalid_input"
-    if (e.kind === "payment" && (purpose !== "membership" || ++payments > 1)) return "errors.invalid_input"
+    // Payment: once; outside membership forms with its own price and label.
+    if (e.kind === "payment" && (++payments > 1 || (purpose !== "membership" && (!(e.amount_cents! > 0) || !e.label?.trim())))) return "errors.invalid_input"
   }
   return els.length > 100 ? "errors.invalid_input" : null
 }
@@ -185,7 +189,17 @@ export function readElements(raw: string): Element[] | null {
       return [{ id: eid, kind: "consent", label: s(e.label, 1000), required: e.required === true, ...(s(e.tag, 40) && { tag: s(e.tag, 40) }), ...(s(e.title, 200) && { title: s(e.title, 200) }) }]
     if (e.kind === "mandate") return [{ id: eid, kind: "mandate" }]
     if (e.kind === "step") return [{ id: eid, kind: "step", title: s(e.title, 200) }]
-    if (e.kind === "payment") return [{ id: eid, kind: "payment", cash: e.cash === true, ...((e.from === "submit" || e.from === "payment") && { from: e.from }) }]
+    if (e.kind === "payment") {
+      const cents = Math.round(Number(e.amount_cents))
+      return [{
+        id: eid,
+        kind: "payment",
+        cash: e.cash === true,
+        ...((e.from === "submit" || e.from === "payment") && { from: e.from }),
+        ...(cents > 0 && cents <= 10_000_000 && { amount_cents: cents }),
+        ...(s(e.label, 140) && { label: s(e.label, 140) }),
+      }]
+    }
     return []
   })
 }

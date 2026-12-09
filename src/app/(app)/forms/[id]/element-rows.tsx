@@ -131,18 +131,31 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             )}
             {e.kind === "payment" && (
               <div className="grid gap-2">
-                <p className="text-xs text-muted-foreground">{t("forms.paymentHint")}</p>
-                <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
-                  <input type="checkbox" checked={e.cash} onChange={(v) => patch(e.key, { cash: v.target.checked })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.paymentCash")}
-                </label>
+                {membership && <p className="text-xs text-muted-foreground">{t("forms.paymentHint")}</p>}
+                {membership ? (
+                  <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+                    <input type="checkbox" checked={e.cash} onChange={(v) => patch(e.key, { cash: v.target.checked })} disabled={disabled} className="size-4 accent-primary" /> {t("forms.paymentCash")}
+                  </label>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-[1fr_8rem]">
+                    <div className="grid gap-1">
+                      <Label htmlFor={`pl-${e.key}`}>{t("forms.priceLabel")}</Label>
+                      <Input id={`pl-${e.key}`} value={e.label ?? ""} maxLength={140} required onChange={(v) => patch(e.key, { label: v.target.value })} disabled={disabled} placeholder={t("forms.priceLabelPlaceholder")} />
+                    </div>
+                    <div className="grid gap-1">
+                      <Label htmlFor={`pa-${e.key}`}>{t("forms.price")}</Label>
+                      <Input id={`pa-${e.key}`} type="number" inputMode="decimal" min="0.5" step="0.01" required value={e.amount_cents ? e.amount_cents / 100 : ""} onChange={(v) => patch(e.key, { amount_cents: Math.round(Number(v.target.value) * 100) || undefined })} disabled={disabled} className="tabular-nums" />
+                    </div>
+                  </div>
+                )}
                 <div className="grid gap-1">
-                  <Label htmlFor={`from-${e.key}`}>{t("forms.memberFrom")}</Label>
+                  <Label htmlFor={`from-${e.key}`}>{t(membership ? "forms.memberFrom" : "forms.createFrom")}</Label>
                   <NativeSelect id={`from-${e.key}`} value={e.from ?? ""} onChange={(v) => patch(e.key, { from: (v.target.value || undefined) as "submit" | "payment" | undefined })} disabled={disabled} className="w-full max-w-xs">
-                    <NativeSelectOption value="">{t("forms.memberFromAuto")}</NativeSelectOption>
+                    <NativeSelectOption value="">{t(membership ? "forms.memberFromAuto" : "forms.createFromAuto")}</NativeSelectOption>
                     <NativeSelectOption value="submit">{t("forms.memberFromSubmit")}</NativeSelectOption>
                     <NativeSelectOption value="payment">{t("forms.memberFromPayment")}</NativeSelectOption>
                   </NativeSelect>
-                  <p className="text-xs text-muted-foreground">{t("forms.memberFromHint")}</p>
+                  <p className="text-xs text-muted-foreground">{t(membership ? "forms.memberFromHint" : "forms.createFromHint")}</p>
                 </div>
               </div>
             )}
@@ -177,7 +190,7 @@ export function ElementRows({ initial, fields, membership, disabled }: { initial
             <DropdownMenuItem onClick={() => add({ id: "", kind: "consent", label: t("forms.consent"), required: true })}>{t("forms.kinds.consent")}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => add({ id: "", kind: "step", title: "" })}>{t("forms.kinds.step")}</DropdownMenuItem>
             {membership && !rows.some((r) => r.kind === "mandate") && <DropdownMenuItem onClick={() => add({ id: "", kind: "mandate" })}>{t("forms.mandate")}</DropdownMenuItem>}
-            {membership && !rows.some((r) => r.kind === "payment") && <DropdownMenuItem onClick={() => add({ id: "", kind: "payment", cash: true })}>{t("forms.kinds.payment")}</DropdownMenuItem>}
+            {!rows.some((r) => r.kind === "payment") && <DropdownMenuItem onClick={() => add({ id: "", kind: "payment", cash: membership })}>{t("forms.kinds.payment")}</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

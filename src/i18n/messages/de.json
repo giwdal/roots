@@ -7430,6 +7430,7 @@
     "mailSend": "Senden",
     "mailDefault": "roots-Standard (keine Vorlage)",
     "mailOpen": "Öffnen",
+    "mailTemplateGone": "Die gewählte Vorlage gibt es nicht mehr. Nichts wurde gespeichert.",
     "mailNewTemplate": "+ Neue Vorlage für den Shop",
     "mailSent": "Mail gesendet.",
     "mailNotSent": "Die Mail wurde nicht gesendet (abgeschaltet oder kein E-Mail-Versand eingerichtet).",
@@ -7905,8 +7906,6 @@
         "one": "{count} Tag",
         "other": "{count} Tage"
       },
-      "text": "Text",
-      "ownText": "Eigener Text",
       "markdownHint": "Markdown: **fett**, *kursiv*, # Überschrift, - Liste. So steht es auf der Seite im Shop."
     }
   },

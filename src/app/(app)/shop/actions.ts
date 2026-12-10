@@ -253,7 +253,7 @@ async function patchShop(ctx: Awaited<ReturnType<typeof manager>>["ctx"], patch:
 
 const SWITCHES = ["pay_online", "pay_transfer", "pay_on_pickup", "pickup", "shipping", "auto_invoice"] as const
 
-/** A settings switch (payment methods, delivery, automatic invoices, one buyer mail on/off): saved as it is flipped. */
+/** A settings switch (payment methods, delivery, automatic invoices): saved as it is flipped. */
 export async function setShopSwitch(key: string, on: boolean): Promise<{ error?: string }> {
   const { ctx, t } = await manager()
   const flag = SWITCHES.find((k) => k === key)
@@ -267,12 +267,9 @@ export async function saveShopMails(fd: FormData) {
   const { ctx, t } = await manager()
   const [{ data: templates }, s] = await Promise.all([ctx.supabase.from("email_templates").select("id").eq("org_id", ctx.org.id), shopSettings(ctx.org.id)])
   const ids = new Set((templates ?? []).map((x) => x.id))
-  const raw = Object.fromEntries(
-    MAIL_KINDS.map((k) => {
-      const id = String(fd.get(`template_${k}`) ?? "")
-      return [k, { off: fd.get(`send_${k}`) !== "on", template_id: ids.has(id) ? id : undefined }]
-    }),
-  )
+  const picked = MAIL_KINDS.map((k) => String(fd.get(`template_${k}`) ?? ""))
+  if (picked.some((id) => id && !ids.has(id))) back("/shop/settings#mails", { error: t("store.mailTemplateGone") })
+  const raw = Object.fromEntries(MAIL_KINDS.map((k, i) => [k, { off: fd.get(`send_${k}`) !== "on", template_id: picked[i] || undefined }]))
   const { error } = await patchShop(ctx, { mails: readMails(raw, s.mails) })
   if (error) back("/shop/settings#mails", { error: dbError(t, error) })
   back("/shop/settings#mails", { ok: t("store.saved") })

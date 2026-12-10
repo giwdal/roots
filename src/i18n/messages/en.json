@@ -7430,6 +7430,7 @@
     "mailSend": "Send",
     "mailDefault": "roots default (no template)",
     "mailOpen": "Open",
+    "mailTemplateGone": "The chosen template no longer exists. Nothing was saved.",
     "mailNewTemplate": "+ New template for the shop",
     "mailSent": "Email sent.",
     "mailNotSent": "The email wasn't sent (switched off or no email sending set up).",
@@ -7905,8 +7906,6 @@
         "one": "{count} day",
         "other": "{count} days"
       },
-      "text": "Text",
-      "ownText": "Own text",
       "markdownHint": "Markdown: **bold**, *italic*, # heading, - list. Shown like this on the shop's page."
     }
   },

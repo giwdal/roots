@@ -602,7 +602,7 @@ export const endpoints: Endpoint[] = [
     permission: "shop.manage",
     tag: TAG,
     summary: "Change the shop settings",
-    description: "Payment methods, pickup/shipping (rates: [{name, cents, free_from, countries}]), automatic invoices, legal texts (Markdown), mails ({confirmation|paid|ready|shipped|refunded|cancelled|released: {off, template_id}}): `template_id` = an email template of the org used for that buyer mail (none = the org's default template, else the roots mail; unknown id = 400). The template can use {name}, {email}, {org}, {number}, {total}, {amount}, {title}, {message}, {details}, {button}, {link}. Own texts (`message`) are no longer accepted; an old stored one is kept until it is moved into a template.",
+    description: "Payment methods, pickup/shipping (rates: [{name, cents, free_from, countries}]), automatic invoices, legal texts (Markdown), mails ({confirmation|paid|ready|shipped|refunded|cancelled|released: {off, template_id}}): `template_id` = an email template of the org used for that buyer mail (none = the org's default template, else the roots mail; unknown id = 400). The template can use {name}, {email}, {org}, {number}, {total}, {amount}, {title}, {message}, {details}, {button}, {link}. `mails` replaces all kinds: send every kind you want to keep. Own texts (`message`) are no longer accepted; an old stored one is kept until it is moved into a template.",
     body: z
       .object({
         title: z.string().max(200).nullable(),

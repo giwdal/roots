@@ -9,7 +9,7 @@ export const PRODUCT_STATUSES = ["draft", "published", "archived"] as const
 export const DELIVERIES = ["pickup", "shipping", "digital"] as const
 export const PAYMENTS = ["online", "transfer", "pickup"] as const
 export const ORDER_STATUSES = ["new", "ready", "shipped", "completed", "cancelled"] as const
-/** Mails the shop sends to buyers; each can be switched off and given its own text (Shop → Einstellungen). */
+/** Mails the shop sends to buyers; each can be switched off and given an email template (Shop → Einstellungen). */
 export const MAIL_KINDS = ["confirmation", "paid", "ready", "shipped", "refunded", "cancelled", "released"] as const
 export type Delivery = (typeof DELIVERIES)[number]
 export type Payment = (typeof PAYMENTS)[number]

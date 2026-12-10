@@ -64,7 +64,7 @@ export const NODE_DATA = {
     field: text(100).default(""),
     label: text(60).default(""),
   }),
-  send_email: z.object({ to: text(320).default("{contact.email}"), subject: text(200), body: text(100_000) }), // to: an address or a placeholder
+  send_email: z.object({ to: text(320).default("{contact.email}"), subject: text(200), body: text(100_000), template_id: z.string().uuid().optional() }), // to: an address or a placeholder
   add_tag: z.object({ tag: text(40) }),
   remove_tag: z.object({ tag: text(40) }),
   set_field: z.object({ field: text(100), value: text(2000) }),
@@ -165,7 +165,7 @@ function filled(type: NodeType, d: Record<string, unknown>) {
     case "condition":
       return (d.rules as { field: string }[]).length > 0 && (d.rules as { field: string }[]).every((r) => /^[a-z_]+\.[a-z_]/.test(r.field))
     case "send_email":
-      return !!d.subject && !!d.body && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z_.]+\}$/.test(String(d.to)))
+      return (!!d.template_id || (!!d.subject && !!d.body)) && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z_.]+\}$/.test(String(d.to)))
     case "add_tag":
     case "remove_tag":
       return !!d.tag
@@ -221,7 +221,9 @@ function hasCycle(g: Graph) {
   return g.nodes.some((n) => visit(n.id))
 }
 
-export const triggerOf = (g: Graph) => g.nodes.find((n) => n.type === "trigger")
+/** Email templates the graph's send_email nodes use. */
+export const templateIdsOf = (g: Graph) => [...new Set(g.nodes.flatMap((n) => (n.type === "send_email" && typeof n.data.template_id === "string" ? [n.data.template_id] : [])))]
+export const triggerOf =(g: Graph) => g.nodes.find((n) => n.type === "trigger")
 /** What a run's context calls its trigger: the event, or "schedule:<object>" for schedules over records. */
 export const triggerKey = (d: Record<string, unknown> | undefined) => (d?.event === "schedule" ? (d.object ? `schedule:${d.object}` : "schedule") : String(d?.event ?? ""))
 /** The node after `id` (for a condition: the yes/no branch); null = end of the flow. */

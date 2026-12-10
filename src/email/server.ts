@@ -4,7 +4,9 @@ import { sendOrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
 import { APP_URL } from "@/lib/url"
-import { contactVars, renderMail } from "./render"
+import { contactVars, memberVars, renderMail } from "./render"
+import { sendSource } from "./source"
+import { templateIdsOf, type Graph } from "@/automations/graph"
 
 type Db = SupabaseClient<Database>
 /** Who a campaign goes to; every condition that is set must hold (tags AND active members AND event buyers). */
@@ -71,23 +73,28 @@ export async function processEmailQueue(limit = 100) {
   let sent = 0
   if (batch?.length) {
     const ids = (k: "campaign_id" | "automation_id" | "workflow_id" | "contact_id" | "org_id") => [...new Set(batch.map((s) => s[k]).filter((v): v is string => !!v))]
-    const [{ data: campaigns }, { data: automations }, { data: workflows }, { data: contacts }, { data: orgs }] = await Promise.all([
+    // Templates are only known once the workflows are loaded, so that query chains on them inside the same round.
+    const loadWorkflows = async () => {
+      const { data } = await db.from("workflows").select("id, graph, deleted_at").in("id", ids("workflow_id"))
+      const tplIds = [...new Set((data ?? []).flatMap((w) => templateIdsOf(w.graph as Graph)))]
+      const { data: templates } = tplIds.length ? await db.from("email_templates").select("id, org_id, subject, body, format").in("id", tplIds) : { data: [] }
+      return { workflows: data, templates }
+    }
+    const [{ data: campaigns }, { data: automations }, { workflows, templates }, { data: contacts }, { data: orgs }] = await Promise.all([
       db.from("email_campaigns").select("id, subject, body, format, deleted_at").in("id", ids("campaign_id")),
       db.from("email_automations").select("id, subject, body, format, active").in("id", ids("automation_id")),
-      db.from("workflows").select("id, graph, deleted_at").in("id", ids("workflow_id")),
+      loadWorkflows(),
       db.from("contacts").select("id, first_name, last_name, company, email, unsubscribed_at, deleted_at, member_code, memberships(member_no, starts_on)").in("id", ids("contact_id")),
       db.from("orgs").select("id, name").in("id", ids("org_id")),
     ])
     for (const s of batch) {
-      // Workflow mails: subject + body (rich text) live on the send_email node of the workflow's graph.
-      const wfNode = (workflows?.find((w) => w.id === s.workflow_id && !w.deleted_at)?.graph as { nodes?: { id: string; data: { subject?: string; body?: string } }[] } | undefined)?.nodes?.find((n) => n.id === s.workflow_node)
-      const tpl = s.campaign_id
-        ? campaigns?.find((c) => c.id === s.campaign_id && !c.deleted_at)
-        : s.workflow_id
-          ? wfNode && { subject: wfNode.data.subject ?? "", body: wfNode.data.body ?? "", format: "rich" }
-          : automations?.find((a) => a.id === s.automation_id && a.active)
+      const tpl = sendSource(s, { campaigns, automations, workflows, templates })
       const contact = contacts?.find((c) => c.id === s.contact_id) ?? null
       const org = orgs?.find((o) => o.id === s.org_id)?.name ?? ""
+      if (tpl === "missing") {
+        await db.from("email_sends").update({ status: "failed", error: "Template not found" }).eq("id", s.id)
+        continue
+      }
       if (!tpl || contact?.unsubscribed_at || contact?.deleted_at) {
         await db.from("email_sends").update({ status: "skipped" }).eq("id", s.id)
         continue
@@ -150,17 +157,4 @@ export async function recordDelivery(sendId: string, delivery: Delivery, opts: {
   const { data, error } = await q.select("id")
   if (error) throw error
   if (data.length && (delivery === "complained" || (delivery === "bounced" && opts.hard))) await unsubscribe(sendId)
-}
-
-/** {member_no}, {member_code} and {member_qr} (the member card's QR as an image) of the person, empty without a card. */
-function memberVars(c: { member_code: string | null; memberships: { member_no: string | null; starts_on: string }[] } | null) {
-  const latest = [...(c?.memberships ?? [])].sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0]
-  const code = c?.member_code
-  return {
-    member_no: latest?.member_no ?? "",
-    member_code: code ?? "",
-    member_qr: code
-      ? { html: `<img src="${APP_URL}/api/qr/${code}" width="180" height="180" alt="${code}" style="display:block;width:180px;height:180px">`, text: code }
-      : "",
-  }
 }

@@ -5,6 +5,8 @@
 // {placeholders} come from the contact and (for automations) the event payload; values are HTML-escaped.
 // Every mail gets a footer (with the unsubscribe link for campaigns/automations) and a plain-text version.
 // A value { html, text } is a piece of our own markup (e.g. the {button} of event mails): HTML formats get it as is.
+import { APP_URL } from "../lib/url.ts"
+
 export type Vars = Record<string, unknown>
 export type Markup = { html: string; text: string }
 export type Format = "text" | "rich" | "html"
@@ -108,3 +110,16 @@ export const button = (url: string, label: string): Markup => ({
   html: `<a href="${esc(url)}" style="display:inline-block;background:#15803d;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">${esc(label)}</a>`,
   text: `${label}: ${url}`,
 })
+
+/** {member_no}, {member_code} and {member_qr} (the member card's QR as an image) of the person, empty without a card. */
+export function memberVars(c: { member_code: string | null; memberships: { member_no: string | null; starts_on: string }[] } | null) {
+  const latest = [...(c?.memberships ?? [])].sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0]
+  const code = c?.member_code
+  return {
+    member_no: latest?.member_no ?? "",
+    member_code: code ?? "",
+    member_qr: code
+      ? { html: `<img src="${APP_URL}/api/qr/${code}" width="180" height="180" alt="${code}" style="display:block;width:180px;height:180px">`, text: code }
+      : "",
+  }
+}

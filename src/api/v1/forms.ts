@@ -3,7 +3,7 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
-import { CONFIRM_PLACEHOLDERS, confirmOf, confirmProblem } from "@/forms/confirm"
+import { CONFIRM_PLACEHOLDERS, confirmOf, confirmProblem, sendsThanks } from "@/forms/confirm"
 import { accessOf, nextOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
@@ -57,13 +57,14 @@ const FormDetail = Form.extend({
   access: z.enum(["public", "link"]).describe("public = anyone with the address; link = only through personal links (POST /forms/{id}/links)"),
   confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. The link works for 30 days. Either { template_id } (an email template with the link) or { subject, body } (quick reply). null = off"),
   reply_template_id: uuid.nullable().describe("Email template for the thank-you mail sent after submitting (placeholders: first_name, last_name, name, email, org, form, answers). null = the standard text"),
+  reply_mail: z.boolean().describe("Whether the thank-you mail goes out after submitting (false = no thank-you mail; the page still shows success_text)"),
   next: Next,
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), reply_template_id: (settings as { reply_template_id?: string })?.reply_template_id ?? null, next: (settings as { next?: string })?.next ?? null, elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), reply_template_id: (settings as { reply_template_id?: string })?.reply_template_id ?? null, reply_mail: sendsThanks(settings), next: (settings as { next?: string })?.next ?? null, elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
@@ -178,7 +179,7 @@ export const endpoints: Endpoint[] = [
     tag: "Forms",
     summary: "Change a form",
     description:
-      "Publish (`status: published`), close or move back to draft; change texts, slug, tags; `confirm` (double opt-in mail: an email template or a quick reply) and `reply_template_id` (thank-you mail template); `elements` replaces the whole element list (same rules as the form builder: known fields only, each once, the mandate only on membership forms). Keep the `id` of existing elements.",
+      "Publish (`status: published`), close or move back to draft; change texts, slug, tags; `confirm` (double opt-in mail: an email template or a quick reply) `reply_template_id` (thank-you mail template) and `reply_mail` (false = no thank-you mail); `elements` replaces the whole element list (same rules as the form builder: known fields only, each once, the mandate only on membership forms). Keep the `id` of existing elements.",
     body: z
       .object({
         title: z.string().trim().min(1).max(200),
@@ -191,6 +192,7 @@ export const endpoints: Endpoint[] = [
         access: z.enum(["public", "link"]),
         confirm: ConfirmMail.nullable(),
         reply_template_id: uuid.nullable(),
+        reply_mail: z.boolean(),
         next: Next,
         elements: z.array(ElementIn).max(100),
       })
@@ -199,7 +201,7 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, auto_accept, access, confirm, reply_template_id, next, elements: els, slug, intro, success_text, ...rest } = body
+      const { tags, auto_accept, access, confirm, reply_template_id, reply_mail, next, elements: els, slug, intro, success_text, ...rest } = body
       const template = async (id: string) => {
         const { data } = await db.from("email_templates").select("body").eq("id", id).eq("org_id", orgId).maybeSingle()
         if (!data) throw new ApiError(400, "unknown_template", "Unknown template")
@@ -217,9 +219,9 @@ export const endpoints: Endpoint[] = [
         const f = nextOf({ next })
         if (f && "form" in f && !(await db.from("forms").select("id").eq("id", f.form).eq("org_id", orgId).maybeSingle()).data) throw new ApiError(422, "invalid_next", "The next form is not in this org.")
       }
-      if (tags || auto_accept !== undefined || access || confirm !== undefined || reply_template_id !== undefined || next !== undefined) {
+      if (tags || auto_accept !== undefined || access || confirm !== undefined || reply_template_id !== undefined || reply_mail !== undefined || next !== undefined) {
         const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
-        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }), ...(reply_template_id !== undefined && { reply_template_id: reply_template_id ?? undefined }), ...(next !== undefined && { next: next ?? undefined }) }
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }), ...(reply_template_id !== undefined && { reply_template_id: reply_template_id ?? undefined }), ...(reply_mail !== undefined && { reply_off: reply_mail ? undefined : true }), ...(next !== undefined && { next: next ?? undefined }) }
       }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)

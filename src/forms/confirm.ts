@@ -12,5 +12,8 @@ export const CONFIRM_PLACEHOLDERS = ["first_name", "last_name", "name", "email",
 /** The thank-you mail has the same values, minus the confirmation link. */
 export const FORM_PLACEHOLDERS = CONFIRM_PLACEHOLDERS.filter((p) => !p.startsWith("confirm_"))
 
+/** The thank-you mail after submitting goes out unless the form switched it off (settings.reply_off). */
+export const sendsThanks = (settings: unknown) => (settings as { reply_off?: boolean } | null)?.reply_off !== true
+
 /** A confirmation template without the link would leave submissions pending forever. */
 export const confirmProblem = (t: { body: string } | null): "forms.confirmNeedsLink" | null => (t && !/\{confirm_(button|link)\}/.test(t.body) ? "forms.confirmNeedsLink" : null)

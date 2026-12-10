@@ -4,7 +4,7 @@
 import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { randomBytes } from "node:crypto"
-import { confirmOf, type ConfirmMail } from "@/forms/confirm"
+import { confirmOf, sendsThanks, type ConfirmMail } from "@/forms/confirm"
 import { button, renderMail, type Markup } from "@/email/render"
 import { CONTACT_INPUTS, createFrom, readSubmission, type Submission } from "@/forms/elements"
 import { imageUrlOn } from "@/lib/images"
@@ -173,7 +173,7 @@ export async function submitPublicForm(
   deliverSoon()
   // Confirmation to the submitter; the submission counts either way, the page says when the mail couldn't go out.
   let mailFailed = false
-  if (r.data.contact.email) {
+  if (r.data.contact.email && sendsThanks(f?.settings)) {
     const text = [form.success_text || t("forms.thanks"), "", `— ${org.name}`].join("\n")
     let mail: { subject: string; text: string; html: string } = {
       subject: t("forms.confirmSubject", { form: form.title }),

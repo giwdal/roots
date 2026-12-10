@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
 import { accessOf, nextOf } from "@/forms/links"
-import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/confirm"
+import { CONFIRM_PLACEHOLDERS, confirmOf, sendsThanks } from "@/forms/confirm"
 import { RichTextEditor } from "@/components/rich-text-editor"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
@@ -17,7 +17,7 @@ import { param, siteUrl } from "@/lib/url"
 import { saveForm } from "../actions"
 import { ElementRows } from "./element-rows"
 import { formHeader } from "./header"
-import { ConfirmMode } from "./confirm-mode"
+import { ConfirmMode, ReplyMode } from "./confirm-mode"
 
 // Aufbau: the form's elements (inline rows) and its settings in one form with one SaveBar, like Tally's builder.
 export default async function FormBuilderPage({ params, searchParams }: PageProps<"/forms/[id]">) {
@@ -45,6 +45,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   ]
   const settings = form.settings as { tags?: string[]; auto_accept?: boolean; reply_template_id?: string }
   const confirm = confirmOf(form.settings)
+  const mailTemplates = (tpls ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, hasLink: /\{confirm_(button|link)\}/.test(x.body) }))
   const next = nextOf(form.settings)
   const nextChoice = !next ? "" : "portal" in next ? "portal" : "form" in next ? `form:${next.form}` : "url"
   const urlPrefix = siteUrl(ctx.org.slug, "/f/", ctx.org.site_domain).replace(/^https?:\/\//, "")
@@ -79,10 +80,6 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                 <div className="grid gap-2">
                   <Label htmlFor="s-intro">{t("forms.intro")}</Label>
                   <Textarea id="s-intro" name="intro" rows={3} maxLength={5000} defaultValue={form.intro ?? ""} />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="s-success">{t("forms.successText")}</Label>
-                  <Textarea id="s-success" name="success_text" rows={3} maxLength={2000} defaultValue={form.success_text ?? ""} />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="s-tags">{t("forms.tags")}</Label>
@@ -129,9 +126,8 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                 <input type="checkbox" name="confirm" value="on" defaultChecked={!!confirm} className="size-4 accent-primary" /> {t("forms.confirmOn")}
               </label>
               <ConfirmMode
-                templates={(tpls ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, hasLink: /\{confirm_(button|link)\}/.test(x.body) }))}
+                templates={mailTemplates}
                 confirmTemplate={confirm && "template_id" in confirm ? confirm.template_id : null}
-                replyTemplate={settings.reply_template_id ?? null}
                 mode={confirm && "template_id" in confirm ? "template" : "quick"}
                 canSaveTemplate={ctx.can("email.manage")}
                 disabled={!canManage}
@@ -149,6 +145,11 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
                 }
               />
             </fieldset>
+          </FormCard>
+          <FormCard id="thanks" title={t("forms.thanksTitle")}>
+            <div className="grid gap-4">
+              <ReplyMode templates={mailTemplates} replyTemplate={settings.reply_template_id ?? null} on={sendsThanks(form.settings)} successText={form.success_text ?? ""} disabled={!canManage} />
+            </div>
           </FormCard>
         </RecordLayout>
         {canManage && <SaveBar />}

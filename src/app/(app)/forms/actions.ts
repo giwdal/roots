@@ -71,7 +71,8 @@ export async function saveForm(fd: FormData) {
       if (!confirm.body.includes("confirm_")) back(here, { error: t("forms.confirmNoLink") })
     }
   }
-  const reply = fd.get("reply_mode") === "template" ? await tplOf(str(fd, "reply_template", 36)) : null
+  const replyOn = fd.get("reply_on") === "on"
+  const reply = replyOn && fd.get("reply_mode") === "template" ? await tplOf(str(fd, "reply_template", 36)) : null
   // The status changes through the header's actions (Veröffentlichen, ⋯ Schließen, Wieder öffnen), not the settings.
   const status = fd.get("publish") ? "published" : form.status
   const { error } = await ctx.supabase
@@ -88,6 +89,7 @@ export async function saveForm(fd: FormData) {
         access: fd.get("access") === "link" ? "link" : "public",
         ...(confirm && { confirm }),
         ...(reply && { reply_template_id: reply.id }),
+        ...(!replyOn && { reply_off: true }),
         next: readNext(fd.get("next") === "url" ? String(fd.get("next_url") ?? "") : String(fd.get("next") ?? "")),
       },
       elements: elements as never,

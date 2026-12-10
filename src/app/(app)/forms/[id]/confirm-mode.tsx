@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Segment, SegmentGroup } from "@/components/choice"
 import { SubmitButton } from "@/components/submit-button"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useT } from "@/i18n/client"
 import { saveConfirmAsTemplate } from "../actions"
@@ -26,13 +27,11 @@ function Preview({ tpl, needsLink }: { tpl: MailTemplate | undefined; needsLink?
   )
 }
 
-/** Confirmation mail: a template or the quick reply (`quick` = subject + editor). Also the thank-you mail's template. */
-export function ConfirmMode({ templates, confirmTemplate, replyTemplate, mode, canSaveTemplate, disabled, quick }: { templates: MailTemplate[]; confirmTemplate: string | null; replyTemplate: string | null; mode: "template" | "quick"; canSaveTemplate: boolean; disabled: boolean; quick: React.ReactNode }) {
+/** Confirmation mail: a template or the quick reply (`quick` = subject + editor). */
+export function ConfirmMode({ templates, confirmTemplate, mode, canSaveTemplate, disabled, quick }: { templates: MailTemplate[]; confirmTemplate: string | null; mode: "template" | "quick"; canSaveTemplate: boolean; disabled: boolean; quick: React.ReactNode }) {
   const t = useT()
   const [m, setM] = useState(mode)
   const [pick, setPick] = useState(confirmTemplate ?? "")
-  const [replyMode, setReplyMode] = useState(replyTemplate ? "template" : "default")
-  const [replyPick, setReplyPick] = useState(replyTemplate ?? "")
   const find = (id: string) => templates.find((x) => x.id === id)
   return (
     <>
@@ -63,26 +62,49 @@ export function ConfirmMode({ templates, confirmTemplate, replyTemplate, mode, c
           )}
         </>
       )}
+    </>
+  )
+}
+
+/** After submitting: the page text, and the thank-you mail (on/off, the page text or a template). */
+export function ReplyMode({ templates, replyTemplate, on, successText, disabled }: { templates: MailTemplate[]; replyTemplate: string | null; on: boolean; successText: string; disabled: boolean }) {
+  const t = useT()
+  const [send, setSend] = useState(on)
+  const [replyMode, setReplyMode] = useState(replyTemplate ? "template" : "default")
+  const [replyPick, setReplyPick] = useState(replyTemplate ?? "")
+  return (
+    <>
+      <div className="grid gap-2">
+        <Label htmlFor="s-success">{t("forms.successText")}</Label>
+        <Textarea id="s-success" name="success_text" rows={3} maxLength={2000} defaultValue={successText} disabled={disabled} />
+        <p className="text-xs text-muted-foreground">{t("forms.successTextHint")}</p>
+      </div>
       <div className="grid gap-2 border-t pt-4">
-        <Label>{t("forms.replyTitle")}</Label>
-        <SegmentGroup label={t("forms.replyTitle")}>
-          <Segment name="reply_mode" value="default" label={t("forms.replyDefault")} checked={replyMode === "default"} onPick={setReplyMode} disabled={disabled} />
-          <Segment name="reply_mode" value="template" label={t("forms.replyTemplate")} checked={replyMode === "template"} onPick={setReplyMode} disabled={disabled} />
-        </SegmentGroup>
-        {replyMode === "template" && (
+        <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+          <input type="checkbox" name="reply_on" value="on" checked={send} onChange={(e) => setSend(e.target.checked)} disabled={disabled} className="size-4 accent-primary" /> {t("forms.replyOn")}
+        </label>
+        {send && (
           <>
-            <NativeSelect name="reply_template" aria-label={t("forms.replyTemplate")} value={replyPick} onChange={(e) => setReplyPick(e.target.value)} disabled={disabled} className="w-full max-w-xs">
-              <NativeSelectOption value="">–</NativeSelectOption>
-              {templates.map((x) => (
-                <NativeSelectOption key={x.id} value={x.id}>
-                  {x.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <Preview tpl={find(replyPick)} />
+            <SegmentGroup label={t("forms.replyTitle")}>
+              <Segment name="reply_mode" value="default" label={t("forms.replyDefault")} checked={replyMode === "default"} onPick={setReplyMode} disabled={disabled} />
+              <Segment name="reply_mode" value="template" label={t("forms.replyTemplate")} checked={replyMode === "template"} onPick={setReplyMode} disabled={disabled} />
+            </SegmentGroup>
+            {replyMode === "template" && (
+              <>
+                <NativeSelect name="reply_template" aria-label={t("forms.replyTemplate")} value={replyPick} onChange={(e) => setReplyPick(e.target.value)} disabled={disabled} className="w-full max-w-xs">
+                  <NativeSelectOption value="">–</NativeSelectOption>
+                  {templates.map((x) => (
+                    <NativeSelectOption key={x.id} value={x.id}>
+                      {x.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Preview tpl={templates.find((x) => x.id === replyPick)} />
+              </>
+            )}
+            <p className="text-xs text-muted-foreground">{t("forms.replyHint")}</p>
           </>
         )}
-        <p className="text-xs text-muted-foreground">{t("forms.replyHint")}</p>
       </div>
     </>
   )

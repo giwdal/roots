@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/supabase/types"
-import { usageOf, type Usage } from "./usage"
+import { confirmFormName, usageOf, type Usage } from "./usage"
 
 /**
  * Where each of the org's templates is used, in one round. With the person's client it shows what they may see; the
@@ -16,4 +16,9 @@ export async function templateUsage(db: SupabaseClient<Database>, orgId: string)
   ])
   const rows = { workflows: workflows.data ?? [], forms: forms.data ?? [], shop: shop.data?.mails ?? null, events: events.data ?? [] }
   return new Map((templates.data ?? []).map((x) => [x.id, usageOf(x.id, { ...rows, isDefault: x.is_default })]))
+}
+
+/** Name of the form that sends this template as its double opt-in mail (it must keep a confirm link), if any. */
+export async function confirmFormOf(db: SupabaseClient<Database>, orgId: string, templateId: string) {
+  return confirmFormName((await templateUsage(db, orgId)).get(templateId) ?? [])
 }

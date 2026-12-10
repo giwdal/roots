@@ -3869,7 +3869,6 @@
     "title": "Email",
     "tabs": {
       "campaigns": "Campaigns",
-      "automations": "Automations",
       "log": "Sent"
     },
     "newCampaign": "New campaign",
@@ -3919,22 +3918,9 @@
     "trashed": "Campaign moved to the trash.",
     "stats": "{sent} sent · {queued} queued · {failed} failed · {skipped} skipped",
     "testFirstName": "Test",
-    "automationsHint": "An event sends an email to the person it's about, after a delay. Several automations on the same event with different delays make a sequence (e.g. welcome right away, info after 7 days).",
-    "newAutomation": "New automation",
-    "automationPlaceholder": "e.g. Welcome mail",
-    "trigger": "Trigger",
-    "delay": "Delay",
-    "unit": "Unit",
-    "units": {
-      "minutes": "minutes",
-      "hours": "hours",
-      "days": "days"
-    },
     "active": "Active",
     "delete": "Delete",
     "deleted": "Deleted.",
-    "automationInvalid": "Name, trigger, subject and text are required.",
-    "eventVars": "Also: {vars}.",
     "emptyLog": "Nothing sent yet.",
     "to": "To",
     "source": "Campaign / automation",

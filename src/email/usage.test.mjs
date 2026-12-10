@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { usageOf } from "./usage.ts"
+import { confirmFormName, usageOf } from "./usage.ts"
 
 const none = { workflows: [], forms: [], shop: null, events: [], isDefault: false }
 const flow = (over) => ({
@@ -39,4 +39,9 @@ test("an event and the default", () => {
 
 test("nothing uses it", () => {
   assert.deepEqual(usageOf("t1", { ...none, workflows: [flow({ graph: { nodes: [], edges: [] } })], shop: {}, events: [{ id: "e1", title: "x", email_template_id: "t2", deleted_at: null }] }), [])
+})
+
+test("confirmFormName: the form that sends it as confirmation mail", () => {
+  assert.equal(confirmFormName([{ kind: "form", id: "f1", name: "Beitritt", field: "reply" }]), undefined)
+  assert.equal(confirmFormName([{ kind: "default" }, { kind: "form", id: "f1", name: "Beitritt", field: "confirm" }]), "Beitritt")
 })

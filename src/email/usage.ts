@@ -19,6 +19,8 @@ export type UsageRows = {
   isDefault: boolean
 }
 
+export const confirmFormName = (usage: Usage[]) => usage.flatMap((u) => (u.kind === "form" && u.field === "confirm" ? [u.name] : []))[0]
+
 export function usageOf(templateId: string, rows: UsageRows): Usage[] {
   const out: Usage[] = []
   for (const w of rows.workflows) {

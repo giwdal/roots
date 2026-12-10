@@ -5,7 +5,7 @@ import { saveTemplate } from "@/email/event-mail"
 import { contactVars, FORMATS, renderMail } from "@/email/render"
 import { renderSample, sampleContext, samples } from "@/email/samples"
 import { queueCampaign, sendProblem, type Audience } from "@/email/server"
-import { templateUsage } from "@/email/usage-server"
+import { confirmFormOf, templateUsage } from "@/email/usage-server"
 import { confirmProblem } from "@/forms/confirm"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
@@ -146,7 +146,7 @@ export async function saveTemplateAction(fd: FormData) {
   if (!row.name || !row.subject || !hasText(row.body)) back(retry, { error: t("email.templates.invalid") })
   if (id) {
     // Service role (org-filtered): a form the person can't see still needs its link.
-    const form = ((await templateUsage(createAdminClient(), ctx.org.id)).get(id) ?? []).flatMap((u) => (u.kind === "form" && u.field === "confirm" ? [u.name] : []))[0]
+    const form = await confirmFormOf(createAdminClient(), ctx.org.id, id)
     if (form && confirmProblem(row)) back(retry, { error: t("email.templates.confirmNeedsLink", { form }) })
   }
   const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, id, row)

@@ -8,10 +8,6 @@
       "href": "/email"
     },
     {
-      "label": "E-Mail-Automationen",
-      "href": "/email/automations"
-    },
-    {
       "label": "E-Mail-Vorlagen",
       "href": "/email/templates"
     },
@@ -97,7 +93,7 @@
       ],
       "redesign": {
         "sweep": {"done": true, "date": "2026-11-19", "note": "Phone cards said 'Versendet · 3 · 19.11.2026' (a bare number): now status badge + '3 Personen' for sent campaigns, the change date for drafts (phone-only column; table unchanged). /email/new checked: the SaveBar showed 'Ungespeicherte Änderungen' + Abbrechen on load because MultiSelect (tags) fired an input event on mount in dev Strict Mode; fixed in components/multi-select.tsx (compares with the last value), which fixes every form with chips."},
-        "job": "See every campaign and its state, open one, start a new one; switch to automations or the send log.",
+        "job": "See every campaign and its state, open one, start a new one; switch to the send log.",
         "phone": "Top bar: Kommunikation › E-Mails, ⋯ (gear E-Mail-Einstellungen, Papierkorb). Round + = Neue Kampagne. Toolbar: search, then a scroll row: Status filter, Segments Kampagnen · Automationen · Versand. Cards: name + status badge, subject, recipients/date.",
         "desktop": "<ListToolbar> search · Status FilterMenu · (event chip) · Segments on the right. Table: Name (+ Betreff), Status badge (colour per state, date when scheduled), Empfänger:innen, Datum.",
         "moves": [
@@ -305,164 +301,6 @@
         1,
         2,
         3
-      ]
-    },
-    {
-      "route": "/email/automations",
-      "file": "src/app/(app)/email/automations/page.tsx",
-      "title": "Automationen",
-      "purpose": "Event + delay → email to the person concerned; several on one event form a sequence.",
-      "permission": "email.view",
-      "size": "list (no <Page>)",
-      "header": {
-        "area": "communication",
-        "description": "email.automationsHint",
-        "primary": {
-          "label": "Neue Automation",
-          "key": "email.newAutomation",
-          "href": "/email/automations?new=1",
-          "permission": "email.manage"
-        }
-      },
-      "urlState": [
-        {
-          "param": "new",
-          "meaning": "1 = create sheet"
-        },
-        {
-          "param": "edit",
-          "meaning": "<id> = edit sheet"
-        }
-      ],
-      "sections": [
-        {
-          "title": "Automationen",
-          "kind": "DataTable",
-          "columns": [
-            "Name (+ Betreff)",
-            "Auslöser (event type)",
-            "Wartezeit (sofort / n Tage/Stunden/Minuten)",
-            "Status (aktiv / pausiert)"
-          ],
-          "notes": "Row → ?edit=<id>; sorted by event then delay"
-        }
-      ],
-      "overlays": [
-        {
-          "param": "?new=1 | ?edit=<id>",
-          "component": "UrlSheet (wide)",
-          "title": "Neue Automation / name",
-          "fields": [
-            {
-              "name": "name",
-              "label": "Name",
-              "key": "email.name",
-              "type": "text",
-              "component": "Input",
-              "required": true
-            },
-            {
-              "name": "event_type",
-              "label": "Auslöser",
-              "key": "email.trigger",
-              "type": "select",
-              "component": "NativeSelect",
-              "notes": "AUTOMATION_EVENTS of enabled modules"
-            },
-            {
-              "name": "delay",
-              "label": "Wartezeit",
-              "key": "email.delay",
-              "type": "number",
-              "component": "Input type=number"
-            },
-            {
-              "name": "unit",
-              "label": "Einheit",
-              "key": "email.unit",
-              "type": "select",
-              "component": "NativeSelect",
-              "notes": "Minuten / Stunden / Tage"
-            },
-            {
-              "name": "subject",
-              "label": "Betreff",
-              "key": "email.subject",
-              "type": "text",
-              "component": "Input",
-              "required": true
-            },
-            {
-              "name": "format + body",
-              "type": "richtext|html|text",
-              "component": "EmailBodyField",
-              "notes": "placeholders = base + event vars; new automations start in format 'text'"
-            },
-            {
-              "name": "active",
-              "label": "aktiv",
-              "key": "email.active",
-              "type": "checkbox",
-              "notes": "default on"
-            }
-          ],
-          "actions": [
-            {
-              "label": "Anlegen / Speichern",
-              "key": "email.create",
-              "where": "savebar",
-              "kind": "serverAction",
-              "target": "saveAutomation",
-              "result": "toast email.saved; missing fields → email.automationInvalid"
-            },
-            {
-              "label": "Löschen",
-              "key": "email.delete",
-              "where": "sheet",
-              "kind": "serverAction",
-              "target": "deleteAutomation (hard delete)",
-              "confirm": false,
-              "notes": "red ghost button at the bottom"
-            }
-          ]
-        }
-      ],
-      "links": [],
-      "empty": "EmptyState 'Noch keine Automationen.' (no text, no action button)",
-      "uxNotes": [
-        "Delete is a bottom ghost button without confirm (templates sheet uses a ⋯ destructive item with confirm).",
-        "No test-send for automations (campaigns and templates have one).",
-        "New automations default to plain 'Text' format, new campaigns/templates to the editor.",
-        "Overlaps with the separate Automations module (/automations workflows) which can also send emails – two places for 'send an email when X'.",
-        "Area page shows a description sentence (guide: no intro sentences on overviews)."
-      ],
-      "redesign": {
-        "sweep": {"done": true, "date": "2026-11-19", "note": "Wartezeit said '1 Stunden' (no plural): now 'nach 1 Stunde' / 'nach 7 Tagen' via plural keys email.after.*; status badges 'Aktiv' / 'Pausiert' capitalised. Sheet: Wartezeit and Einheit were two fields with two labels: now one sentence-like row 'Wartezeit [1] [Minuten | Stunden | Tage]' (patterns §4)."},
-        "job": "See which mails go out automatically on which event, switch one on/off, edit or add one.",
-        "phone": "Same top bar/⋯ as Kampagnen; round + = Neue Automation. Toolbar: Segments Kampagnen · Automationen · Versand. Cards: name + Aktiv/Pausiert badge, trigger · delay. Sheet full width: name, Auslöser, Wartezeit + Einheit, Betreff, body, aktiv; ⋯ Löschen (red, confirm).",
-        "desktop": "Toolbar with the Segments on the right; table Name (+ Betreff), Auslöser, Wartezeit, Status. Edit sheet (wide).",
-        "moves": [
-          "header description → removed (area pages carry no intro sentence); the explanation sits in the EmptyState text and the sheet",
-          "primary Neue Automation → unchanged (?new=1)",
-          "columns → unchanged; Status badge success/secondary",
-          "sheet Name → unchanged",
-          "sheet Auslöser NativeSelect → <Choice> (≤ 15 → dropdown)",
-          "sheet Wartezeit → <TypedInput kind=number>",
-          "sheet Einheit NativeSelect → <Choice> segments (Minuten · Stunden · Tage)",
-          "sheet Betreff, body → unchanged; new automations start in the editor format (rich), like campaigns",
-          "sheet aktiv checkbox → unchanged",
-          "sheet SaveBar Anlegen/Speichern → unchanged",
-          "sheet Löschen (ghost button, no confirm) → sheet ⋯ red item with confirm email.confirmDeleteAutomation",
-          "empty state → <EmptyState> with text + Neue Automation",
-          "sidebar E-Mail-Automationen → Segment 'Automationen' on E-Mails"
-        ],
-        "kept": "uxNote 2 (no test send for automations) and 4 (overlap with the Automationen module) kept: out of a UX pass.",
-        "built": true
-      },
-      "uxNotesDone": [
-        0,
-        2,
-        4
       ]
     },
     {

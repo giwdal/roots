@@ -3869,7 +3869,6 @@
     "title": "E-Mail",
     "tabs": {
       "campaigns": "Kampagnen",
-      "automations": "Automationen",
       "log": "Versand"
     },
     "newCampaign": "Neue Kampagne",
@@ -3919,22 +3918,9 @@
     "trashed": "Kampagne in den Papierkorb verschoben.",
     "stats": "{sent} versendet · {queued} in der Warteschlange · {failed} fehlgeschlagen · {skipped} übersprungen",
     "testFirstName": "Test",
-    "automationsHint": "Ein Ereignis löst nach einer Wartezeit eine E-Mail an die betroffene Person aus. Mehrere Automationen zum selben Ereignis mit unterschiedlicher Wartezeit ergeben eine Serie (z. B. Willkommen sofort, Infos nach 7 Tagen).",
-    "newAutomation": "Neue Automation",
-    "automationPlaceholder": "z. B. Willkommensmail",
-    "trigger": "Auslöser",
-    "delay": "Wartezeit",
-    "unit": "Einheit",
-    "units": {
-      "minutes": "Minuten",
-      "hours": "Stunden",
-      "days": "Tage"
-    },
     "active": "Aktiv",
     "delete": "Löschen",
     "deleted": "Gelöscht.",
-    "automationInvalid": "Name, Auslöser, Betreff und Text sind nötig.",
-    "eventVars": "Außerdem: {vars}.",
     "emptyLog": "Noch nichts versendet.",
     "to": "An",
     "source": "Kampagne / Automation",

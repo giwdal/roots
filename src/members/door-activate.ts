@@ -6,6 +6,7 @@ import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { activationFailed } from "@/members/door"
 import { activationDues, firstPayment, type Interval } from "@/members/dues"
+import { gigPlan, type GigMembership } from "@/members/gig"
 import { periodLabel, today } from "@/members/server"
 import { cancelCollect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
@@ -95,4 +96,51 @@ export async function doorHistory(orgId: string, contactId: string) {
     ...(os ?? []).map((o) => ({ kind: "order" as const, date: o.placed_at ?? o.created_at, label: `#${o.number}`, detail: o.status })),
   ].sort((a, b) => b.date.localeCompare(a.date))
   return { email: c.email, phone: c.phone, tags: c.tags, since: c.created_at, items: items.slice(0, 12) }
+}
+
+// ---------- Door → "DJ-Gig" (rules in src/members/gig.ts) ----------
+
+/** What a gig would do for this contact today (null = the org has no gig type). Service role; callers check tickets.scan. */
+export async function gigPreview(orgId: string, eventId: string, contactId: string) {
+  const [{ data: type }, { data: ms }] = await Promise.all([
+    db().from("membership_types").select("id, name, gig_months").eq("org_id", orgId).eq("active", true).not("gig_months", "is", null).maybeSingle(),
+    db().from("memberships").select("id, type_id, starts_on, ends_on, fee_cents, fee_interval, fee_free_until, meta, types:membership_types(fee_cents, interval)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null),
+  ])
+  if (!type?.gig_months) return null
+  const day = today()
+  const r = (ms ?? []).find((m) => m.starts_on <= day && (!m.ends_on || m.ends_on >= day))
+  const running: GigMembership | null = r
+    ? {
+        id: r.id,
+        type_id: r.type_id,
+        starts_on: r.starts_on,
+        ends_on: r.ends_on,
+        interval: (r.fee_interval ?? r.types?.interval ?? "none") as Interval,
+        fee_cents: r.fee_cents ?? r.types?.fee_cents ?? 0,
+        fee_free_until: r.fee_free_until,
+        gig_event: (r.meta as { gig_event?: string } | null)?.gig_event ?? null,
+      }
+    : null
+  const upcoming = (ms ?? []).some((m) => m.starts_on > day)
+  const plan = gigPlan({ today: day, eventId, gigTypeId: type.id, months: type.gig_months, running, upcoming })
+  return { type: { id: type.id, name: type.name, months: type.gig_months }, meta: (r?.meta ?? {}) as Record<string, unknown>, plan }
+}
+
+/** Books the gig (throws door.gig.* keys) and returns what it did. The same event's gig twice changes nothing. */
+export async function bookGig(orgId: string, eventId: string, contactId: string) {
+  const p = await gigPreview(orgId, eventId, contactId)
+  if (!p) throw new Error("door.gig.noType")
+  const { plan } = p
+  if (plan.kind === "blocked") throw new Error("door.gig.blocked")
+  const meta = { ...p.meta, gig_event: eventId } // remembers the event, so a second tap doesn't add another gig
+  const check = ({ error }: { error: { message: string } | null }) => {
+    if (error) throw new Error(error.message.includes("membership_overlap") ? "door.gig.blocked" : error.message)
+  }
+  const m = () => db().from("memberships")
+  if (plan.kind === "pause") check(await m().update({ fee_free_until: plan.fee_free_until, meta }).eq("id", plan.id).eq("org_id", orgId))
+  if (plan.kind === "extend") check(await m().update({ ends_on: plan.ends_on, meta }).eq("id", plan.id).eq("org_id", orgId))
+  if (plan.kind === "switch") check(await m().update({ ends_on: plan.end_on }).eq("id", plan.end_id).eq("org_id", orgId))
+  if (plan.kind === "new" || plan.kind === "switch")
+    check(await m().insert({ org_id: orgId, contact_id: contactId, type_id: p.type.id, starts_on: plan.starts_on, ends_on: plan.ends_on, meta: { gig_event: eventId } }))
+  return p
 }

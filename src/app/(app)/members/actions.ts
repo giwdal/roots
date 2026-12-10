@@ -252,6 +252,10 @@ export async function saveType(fd: FormData) {
       const n = Math.floor(Number(fd.get("visit_limit")))
       return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit
     })(),
+    gig_months: (() => {
+      const n = Math.floor(Number(fd.get("gig_months")))
+      return n >= 1 ? Math.min(36, n) : null // empty = not the gig type
+    })(),
   }
   const { error } = id
     ? await ctx.supabase.from("membership_types").update(row).eq("id", id).eq("org_id", ctx.org.id)

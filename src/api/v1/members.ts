@@ -43,8 +43,9 @@ const MembershipType = z.object({
   prorate: z.boolean(),
   prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
+  gig_months: z.number().int().nullable().describe("The org's gig type (one per org): a gig at the door (POST /pos/members/{contact_id}/gig) gives this type for that many months; null = not the gig type"),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, gig_months"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -58,6 +59,7 @@ const TypeInput = z
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
     prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
+    gig_months: z.number().int().min(1).max(36).nullable().describe("Make this the gig type (e.g. DJ): months a gig at the door gives; null = off. Only one type per org"),
   })
   .partial()
   .strict()
@@ -81,6 +83,7 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
   ...(b.active !== undefined && { active: b.active }),
+  ...(b.gig_months !== undefined && { gig_months: b.gig_months }),
 })
 
 const maskIban = (iban: string | null) => (iban ? `${iban.slice(0, 4)}…${iban.slice(-4)}` : null)

@@ -66,6 +66,7 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
                   x.notice_months ? t("membership.noticeShortValue", { n: x.notice_months }) : null,
                   x.prorate && t.dynamic(`membership.prorateBy.${x.prorate_by}`),
                   x.visit_limit ? t("membership.visitLimitShort", { n: x.visit_limit }) : null,
+                  x.gig_months ? t("membership.gigShort", { n: x.gig_months }) : null,
                   x.visit_limit && x.visit_event_types
                     ? t("membership.countRuleShort", { types: t.list(x.visit_event_types.map((id) => eventTypes?.find((e) => e.id === id)?.name ?? "?")) })
                     : null,
@@ -207,6 +208,11 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
         <div className="grid content-start gap-2">
           <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
           <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} placeholder="∞" />
+        </div>
+        <div className="grid content-start gap-2">
+          <Label htmlFor={`t-gig-${id}`}>{t("membership.gigMonths")}</Label>
+          <TypedInput kind="number" id={`t-gig-${id}`} name="gig_months" min={1} max={36} defaultValue={type?.gig_months ?? ""} />
+          <p className="text-xs text-muted-foreground">{t("membership.gigMonthsHint")}</p>
         </div>
         {offered.length > 0 && (
           <fieldset className="grid gap-2">

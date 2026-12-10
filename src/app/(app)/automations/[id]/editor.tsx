@@ -927,7 +927,7 @@ function Inspector({
                 <div className="grid gap-0.5 rounded-md bg-muted p-2 text-xs">
                   <span className="truncate font-medium">{chosen.subject}</span>
                   <span className="text-muted-foreground">{chosen.format}</span>
-                  <Link href={`/email/settings?edit=${chosen.id}`} target="_blank" className="text-[var(--link)]">
+                  <Link href={`/email/templates/${chosen.id}`} target="_blank" className="text-[var(--link)]">
                     {t("automations.openTemplate")}
                   </Link>
                 </div>

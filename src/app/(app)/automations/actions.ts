@@ -12,6 +12,7 @@ import { contextForEvent, dataStep, scheduleNext } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { TEMPLATES } from "@/automations/templates"
 import { saveTemplate } from "@/email/event-mail"
+import { toTemplatePlaceholders } from "@/automations/placeholders"
 
 const UUID = /^[0-9a-f-]{36}$/
 async function manager() {
@@ -205,12 +206,15 @@ export async function testRun(input: { eventId: string; graph: unknown; picks?: 
 }
 
 /** "Als Vorlage speichern": the send step's own subject + text become an email template (same save path as the email area). */
-export async function saveStepAsTemplate(subject: string, body: string): Promise<{ id: string; name: string } | { error: string }> {
+export async function saveStepAsTemplate(subject: string, body: string): Promise<{ id: string; name: string; subject: string; warn?: string } | { error: string }> {
   const ctx = await requirePerm("email.manage")
   const t = await getT()
-  subject = subject.trim().slice(0, 300)
-  if (!subject || !body.replace(/<[^>]+>/g, "").trim()) return { error: t("email.templates.invalid") }
-  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { name: subject.slice(0, 200), subject, body: body.slice(0, 200000), format: "rich", is_default: false })
+  // Dotted workflow placeholders become flat template ones where one exists; the rest stays and is reported.
+  const s = toTemplatePlaceholders(subject.trim().slice(0, 300))
+  const b = toTemplatePlaceholders(body.slice(0, 200000))
+  if (!s.text || !b.text.replace(/<[^>]+>/g, "").trim()) return { error: t("email.templates.invalid") }
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { name: s.text.slice(0, 200), subject: s.text, body: b.text, format: "rich", is_default: false })
   if (error || !data) return { error: error ? dbError(t, error) : t("errors.not_allowed") }
-  return { id: data.id, name: data.name }
+  const unknown = [...new Set([...s.unknown, ...b.unknown])]
+  return { id: data.id, name: data.name, subject: data.subject, ...(unknown.length ? { warn: t("automations.templateUnknown", { list: unknown.map((k) => `{${k}}`).join(", ") }) } : {}) }
 }

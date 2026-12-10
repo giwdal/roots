@@ -5865,6 +5865,7 @@
     "pickTemplate": "Vorlage wählen…",
     "openTemplate": "Vorlage öffnen →",
     "saveAsTemplate": "Als Vorlage speichern",
+    "templateUnknown": "Diese Platzhalter gibt es in Vorlagen nicht: {list}",
     "linkedTo": "Wird automatisch verknüpft mit: {what}",
     "schedule": "Zeitplan",
     "every": "Wie oft",

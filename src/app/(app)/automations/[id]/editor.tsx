@@ -950,7 +950,8 @@ function Inspector({
                     startSaving(async () => {
                       const r = await saveStepAsTemplate(String(d.subject ?? ""), String(d.body ?? ""))
                       if ("error" in r) return void toast.error(r.error)
-                      setMade((m) => [...m, { id: r.id, name: r.name, subject: String(d.subject ?? ""), format: "rich" }])
+                      setMade((m) => [...m, { id: r.id, name: r.name, subject: r.subject, format: "rich" }])
+                      if (r.warn) toast.warning(r.warn)
                       setMailMode("template")
                       onChange({ template_id: r.id })
                     })

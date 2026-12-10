@@ -5865,6 +5865,7 @@
     "pickTemplate": "Pick a template…",
     "openTemplate": "Open template →",
     "saveAsTemplate": "Save as template",
+    "templateUnknown": "These placeholders do not exist in templates: {list}",
     "linkedTo": "Linked automatically with: {what}",
     "schedule": "Schedule",
     "every": "How often",

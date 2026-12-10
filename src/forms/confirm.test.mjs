@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { confirmOf, confirmProblem, FORM_PLACEHOLDERS } from "./confirm.ts"
+import { confirmOf, confirmProblem, FORM_PLACEHOLDERS, sendsThanks } from "./confirm.ts"
+
+test("sendsThanks: on unless the form switched the thank-you mail off", () => {
+  assert.equal(sendsThanks(null), true)
+  assert.equal(sendsThanks({}), true)
+  assert.equal(sendsThanks({ reply_template_id: "t1" }), true)
+  assert.equal(sendsThanks({ reply_off: true }), false)
+})
 
 test("confirmOf reads a template or the quick reply", () => {
   assert.deepEqual(confirmOf({ confirm: { template_id: "t1" } }), { template_id: "t1" })

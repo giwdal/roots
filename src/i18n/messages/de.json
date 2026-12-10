@@ -3802,6 +3802,19 @@
     "confirmDefaultBody": "<p>Hallo {first_name},</p><p>danke für deine Anmeldung bei {org}. Bitte bestätige deine Angaben:</p><p>{answers}</p><p>{confirm_button}</p>",
     "confirmMissing": "Betreff und Text der Bestätigungs-E-Mail fehlen.",
     "confirmNoLink": "Die Bestätigungs-E-Mail braucht {confirm_button} oder {confirm_link}.",
+    "confirmSource": "Quelle der Bestätigungs-E-Mail",
+    "confirmSourceTemplate": "Vorlage",
+    "confirmSourceQuick": "Schnelle Antwort",
+    "confirmTemplate": "Vorlage",
+    "confirmHasLink": "✓ enthält {confirm_button} oder {confirm_link}",
+    "confirmNeedsLink": "Die Vorlage braucht {confirm_button} oder {confirm_link}.",
+    "openTemplate": "Vorlage öffnen →",
+    "confirmSaveAsTemplate": "Als Vorlage speichern",
+    "confirmSavedAsTemplate": "Als Vorlage gespeichert. Das Formular nutzt sie jetzt.",
+    "replyTitle": "Danke-Mail",
+    "replyDefault": "Standardtext",
+    "replyTemplate": "Vorlage",
+    "replyHint": "Die E-Mail, die nach dem Absenden kommt. Platzhalter wie {first_name}, {org}, {form} und {answers} gehen.",
     "confirmButton": "Angaben bestätigen",
     "confirmPrompt": "Bitte bestätige, dass deine Angaben stimmen.",
     "confirmedText": "Danke, deine Angaben sind bestätigt.",
@@ -3856,7 +3869,6 @@
     "title": "E-Mail",
     "tabs": {
       "campaigns": "Kampagnen",
-      "automations": "Automationen",
       "log": "Versand"
     },
     "newCampaign": "Neue Kampagne",
@@ -3906,22 +3918,9 @@
     "trashed": "Kampagne in den Papierkorb verschoben.",
     "stats": "{sent} versendet · {queued} in der Warteschlange · {failed} fehlgeschlagen · {skipped} übersprungen",
     "testFirstName": "Test",
-    "automationsHint": "Ein Ereignis löst nach einer Wartezeit eine E-Mail an die betroffene Person aus. Mehrere Automationen zum selben Ereignis mit unterschiedlicher Wartezeit ergeben eine Serie (z. B. Willkommen sofort, Infos nach 7 Tagen).",
-    "newAutomation": "Neue Automation",
-    "automationPlaceholder": "z. B. Willkommensmail",
-    "trigger": "Auslöser",
-    "delay": "Wartezeit",
-    "unit": "Einheit",
-    "units": {
-      "minutes": "Minuten",
-      "hours": "Stunden",
-      "days": "Tage"
-    },
     "active": "Aktiv",
     "delete": "Löschen",
     "deleted": "Gelöscht.",
-    "automationInvalid": "Name, Auslöser, Betreff und Text sind nötig.",
-    "eventVars": "Außerdem: {vars}.",
     "emptyLog": "Noch nichts versendet.",
     "to": "An",
     "source": "Kampagne / Automation",
@@ -3966,24 +3965,65 @@
     "emptyCampaignsText": "Eine Kampagne ist ein Newsletter an viele: an Tags, aktive Mitglieder oder die Käufer:innen eines Events – sofort oder geplant.",
     "templates": {
       "title": "E-Mail-Vorlagen",
-      "hint": "Wie Ticket-, Gästelisten- und Wartelisten-Mails aussehen. Eine Vorlage passt für alle drei; die Standardvorlage gilt für jedes Event, das keine eigene wählt.",
       "new": "Neue E-Mail-Vorlage",
       "default": "Standard",
-      "makeDefault": "Standardvorlage für alle Events",
+      "makeDefault": "Als Standard für Event-Mails",
       "namePlaceholder": "z. B. Sommer-Look",
-      "placeholderHint": "{message} sagt, worum es geht (Tickets im Anhang, Gästeliste, Platz frei), {button} verlinkt Tickets bzw. Platz. {list} und {until} sind nur bei Gästeliste bzw. Warteliste gefüllt. Das Ticket-PDF hängt automatisch an.",
-      "test": "Testmail an mich",
-      "confirmDelete": "Vorlage löschen? Events damit nutzen danach die Standardvorlage.",
+      "confirmDelete": "Vorlage löschen?",
       "invalid": "Name, Betreff und Text ausfüllen.",
-      "builtIn": "roots-Standard",
-      "builtInHint": "So sehen eure Event-Mails aus, solange ihr keine eigene Standardvorlage habt. Kopiert sie, um Text und Aussehen anzupassen – im Editor oder als eigenes HTML (Platzhalter funktionieren in beiden).",
-      "copy": "Kopieren & anpassen",
-      "placeholders": "Platzhalter",
-      "copyName": "Meine Event-Mail",
-      "shopMails": "Shop-Mails",
-      "shopMailsHint": "Was Käufer:innen nach einer Bestellung bekommen – im Design der Standardvorlage oben. Welche Mails rausgehen und ihre Texte stellst du im Shop ein.",
-      "shopMailsLink": "Shop-Mails in den Shop-Einstellungen",
-      "create": "E-Mail-Vorlage anlegen"
+      "create": "E-Mail-Vorlage anlegen",
+      "unsetDefault": "Nicht mehr Standard",
+      "defaultSet": "Ist jetzt der Standard für Event- und Shop-Mails.",
+      "defaultUnset": "Kein Standard mehr. Events und Shop nutzen die roots-Mail.",
+      "empty": "Noch keine E-Mail-Vorlagen.",
+      "emptyText": "Eine Vorlage ist eine fertige Mail mit Betreff und Text. Automationen, Formulare, der Shop und Events senden sie.",
+      "noMatch": "Keine Vorlage passt.",
+      "usage": "Verwendet in",
+      "usageNone": "Noch nirgends verwendet.",
+      "used": {
+        "one": "{count} Verwendung",
+        "other": "{count} Verwendungen"
+      },
+      "activeIn": {
+        "one": "Aktiv in {count} Automation",
+        "other": "Aktiv in {count} Automationen"
+      },
+      "unused": "nicht verwendet",
+      "uses": {
+        "all": "Alle",
+        "used": "Verwendet",
+        "unused": "Nicht verwendet"
+      },
+      "inactive": "Inaktiv",
+      "usageKinds": {
+        "workflow": "Automation",
+        "confirm": "Formular · Bestätigungs-Mail (Double Opt-in)",
+        "reply": "Formular · Danke-Mail",
+        "shop": "Shop · {kind}",
+        "event": "Event",
+        "default": "Standard für Event- und Shop-Mails"
+      },
+      "sample": "Beispieldaten",
+      "width": {
+        "desktop": "Desktop",
+        "phone": "Handy"
+      },
+      "view": {
+        "edit": "Bearbeiten",
+        "preview": "Vorschau"
+      },
+      "testTo": "Test an",
+      "testSend": "Test senden",
+      "testSending": "Wird gesendet …",
+      "testInvalid": "Gib eine gültige E-Mail-Adresse ein.",
+      "confirmSend": "Testmail senden?",
+      "confirmSendHint": "Die Vorlage geht mit den Beispieldaten an die eingegebene Adresse. Der Betreff beginnt mit [Test].",
+      "duplicate": "Duplizieren",
+      "copyOf": "{name} (Kopie)",
+      "deleteBlocked": "Löschen gesperrt: {count}× verwendet",
+      "inUse": "Die Vorlage wird noch verwendet (siehe „Verwendet in“). Löschen geht erst, wenn nichts sie mehr nutzt.",
+      "confirmNeedsLink": "„{form}“ sendet diese Vorlage als Bestätigungs-Mail. Sie braucht {confirm_button} oder {confirm_link}.",
+      "created": "Vorlage angelegt."
     },
     "eventMail": {
       "greeting": "Hallo {name},",
@@ -4105,7 +4145,21 @@
     "createAutomation": "Automation anlegen",
     "confirmDeleteAutomation": "Automation löschen?",
     "confirmDeleteAutomationHint": "Mails dieser Automation, die noch warten, gehen nicht mehr raus.",
-    "workflowMails": "Aus Automationen (Workflows, die E-Mails senden)"
+    "workflowMails": "Aus Automationen (Workflows, die E-Mails senden)",
+    "startWithTemplate": "Mit Vorlage starten",
+    "pickTemplate": "Vorlage wählen",
+    "pickTemplateHint": "Betreff und Text werden in die neue Kampagne kopiert. Danach gehören sie der Kampagne.",
+    "samples": {
+      "member": "Mitgliedschaft",
+      "form": "Formular",
+      "shop": "Shop",
+      "event": "Event",
+      "firstName": "Erika",
+      "lastName": "Muster",
+      "item": "T-Shirt",
+      "formName": "Mitgliedsantrag",
+      "answers": "Name: {name}\n\nE-Mail: {email}"
+    }
   },
   "editor": {
     "toolbar": "Formatierung",
@@ -5254,6 +5308,7 @@
     "activeHint": "Aktiv: Änderungen gelten für neue Schritte, auch bei Durchläufen, die gerade warten.",
     "fixBeforeActivate": "Bitte erst die markierten Hinweise beheben.",
     "fixBeforeSave": "Eine aktive Automation muss vollständig sein – bitte die Hinweise beheben oder sie erst deaktivieren.",
+    "unknownTemplate": "Eine E-Mail-Vorlage in diesem Ablauf gehört nicht zu deiner Organisation.",
     "graphInvalid": "Die Automation ist beschädigt und kann nicht gespeichert werden.",
     "toTrash": "In den Papierkorb",
     "trashed": "Automation in den Papierkorb gelegt.",
@@ -5859,6 +5914,13 @@
     "pickChat": "Chat wählen…",
     "telegramOff": "Erst Telegram unter Einstellungen → Integrationen verbinden.",
     "toHint": "{contact.email} = die Person dieses Ablaufs (mit Abmeldelink). Eine feste Adresse geht direkt raus.",
+    "mailSource": "Inhalt der E-Mail",
+    "mailTemplate": "Vorlage",
+    "mailQuick": "Schneller Text",
+    "pickTemplate": "Vorlage wählen…",
+    "openTemplate": "Vorlage öffnen →",
+    "saveAsTemplate": "Als Vorlage speichern",
+    "templateUnknown": "Diese Platzhalter gibt es in Vorlagen nicht: {list}",
     "linkedTo": "Wird automatisch verknüpft mit: {what}",
     "schedule": "Zeitplan",
     "every": "Wie oft",
@@ -6325,7 +6387,9 @@
     "events": "Events",
     "finance": "Finanzen",
     "communication": "Kommunikation",
-    "emails": "E-Mails"
+    "emails": "Kampagnen",
+    "emailTemplates": "E-Mail-Vorlagen",
+    "emailLog": "Versand"
   },
   "projects": {
     "descriptionPlaceholder": "Beschreibung hinzufügen …",
@@ -7406,9 +7470,12 @@
       "refunded": "Wenn ihr einen Teil einer Bestellung erstattet. Mit Stornorechnung und neuer Rechnung."
     },
     "mails": "E-Mails an Käufer:innen",
-    "mailsHint": "Welche E-Mails rausgehen. Eigener Text ersetzt den Standardsatz oben in der Mail; Platzhalter: {number}, {name}, {total}, {org}.",
-    "mailText": "Eigener Text",
-    "mailTemplateHint": "Aussehen: eure Standard-Vorlage unter Kommunikation → Vorlagen (sonst die roots-Mail).",
+    "mailsHint": "Welche E-Mails rausgehen und mit welcher Vorlage. Ohne Vorlage: eure Standard-Vorlage, sonst die roots-Mail.",
+    "mailSend": "Senden",
+    "mailDefault": "roots-Standard (keine Vorlage)",
+    "mailOpen": "Öffnen",
+    "mailTemplateGone": "Die gewählte Vorlage gibt es nicht mehr. Nichts wurde gespeichert.",
+    "mailNewTemplate": "+ Neue Vorlage für den Shop",
     "mailSent": "Mail gesendet.",
     "mailNotSent": "Die Mail wurde nicht gesendet (abgeschaltet oder kein E-Mail-Versand eingerichtet).",
     "product": "Produkt",
@@ -7883,8 +7950,6 @@
         "one": "{count} Tag",
         "other": "{count} Tage"
       },
-      "text": "Text",
-      "ownText": "Eigener Text",
       "markdownHint": "Markdown: **fett**, *kursiv*, # Überschrift, - Liste. So steht es auf der Seite im Shop."
     }
   },

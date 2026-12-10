@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test as it } from "node:test"
-import { calc, fill, GraphInput, layout, next, passes, test, validate, waitMs } from "./graph.ts"
+import { calc, fill, GraphInput, layout, next, passes, templateIdsOf, test, validate, waitMs } from "./graph.ts"
 
 const n = (id, type, data = {}) => ({ id, type, position: { x: 0, y: 0 }, data })
 const e = (source, target, sourceHandle) => ({ id: `${source}-${target}`, source, target, sourceHandle })
@@ -14,6 +14,20 @@ const good = {
   ],
   edges: [e("t", "c"), e("c", "w", "yes"), e("c", "x", "no"), e("w", "m")],
 }
+
+it("send_email can use a template instead of subject and body", () => {
+  const T = "11111111-1111-4111-8111-111111111111"
+  const g = (d) => ({ ...good, nodes: good.nodes.map((x) => (x.id === "m" ? n("m", "send_email", d) : x)) })
+  assert.deepEqual(validate(g({ template_id: T, subject: "", body: "" })), [])
+  assert.deepEqual(validate(g({ subject: "", body: "" })).map((p) => p.key), ["incomplete"])
+  const two = { ...good, nodes: [...good.nodes, n("m2", "send_email", { template_id: T })] }
+  assert.deepEqual(templateIdsOf(two), [T])
+})
+
+it("templateIdsOf survives graphs that are not shaped like a Graph", () => {
+  assert.deepEqual(templateIdsOf({}), [])
+  assert.deepEqual(templateIdsOf({ nodes: [{ id: "a", type: "send_email" }, null] }), [])
+})
 
 it("valid graph and walking it", () => {
   assert.deepEqual(validate(good), [])

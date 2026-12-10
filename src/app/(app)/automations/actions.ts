@@ -8,9 +8,11 @@ import type { Json } from "@/lib/supabase/types"
 import { back } from "@/lib/back"
 import { Graph, GraphInput, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
 import { def, OBJECTS, objectsFor, parseRecordTrigger, type ObjectKey } from "@/automations/objects"
-import { contextForEvent, dataStep, scheduleNext } from "@/automations/server"
+import { contextForEvent, dataStep, scheduleNext, templatesInOrg } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { TEMPLATES } from "@/automations/templates"
+import { saveTemplate } from "@/email/event-mail"
+import { toTemplatePlaceholders } from "@/automations/placeholders"
 
 const UUID = /^[0-9a-f-]{36}$/
 async function manager() {
@@ -59,6 +61,7 @@ export async function saveWorkflow(input: { id: string; name: string; descriptio
   if (!UUID.test(input.id)) return { error: t("errors.invalid_input") }
   const parsed = Graph.safeParse(input.graph)
   if (!parsed.success) return { error: t("automations.graphInvalid") }
+  if (!(await templatesInOrg(ctx.supabase, ctx.org.id, parsed.data))) return { error: t("automations.unknownTemplate") }
   const problems = validate(parsed.data)
   const { data: wf } = await ctx.supabase.from("workflows").select("active").eq("id", input.id).eq("org_id", ctx.org.id).maybeSingle()
   if (!wf) return { error: t("errors.not_allowed") }
@@ -201,4 +204,18 @@ export async function testRun(input: { eventId: string; graph: unknown; picks?: 
   // Data steps really read (search/count, nothing changes), so later steps see real results.
   const trace = await simulate(parsed.data, data, (_node, d, c) => dataStep(db, ctx.org.id, d, c))
   return { trace, data }
+}
+
+/** "Als Vorlage speichern": the send step's own subject + text become an email template (same save path as the email area). */
+export async function saveStepAsTemplate(subject: string, body: string): Promise<{ id: string; name: string; subject: string; warn?: string } | { error: string }> {
+  const ctx = await requirePerm("email.manage")
+  const t = await getT()
+  // Dotted workflow placeholders become flat template ones where one exists; the rest stays and is reported.
+  const s = toTemplatePlaceholders(subject.trim().slice(0, 300))
+  const b = toTemplatePlaceholders(body.slice(0, 200000))
+  if (!s.text || !b.text.replace(/<[^>]+>/g, "").trim()) return { error: t("email.templates.invalid") }
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { name: s.text.slice(0, 200), subject: s.text, body: b.text, format: "rich", is_default: false })
+  if (error || !data) return { error: error ? dbError(t, error) : t("errors.not_allowed") }
+  const unknown = [...new Set([...s.unknown, ...b.unknown])]
+  return { id: data.id, name: data.name, subject: data.subject, ...(unknown.length ? { warn: t("automations.templateUnknown", { list: unknown.map((k) => `{${k}}`).join(", ") }) } : {}) }
 }

@@ -7,7 +7,7 @@ import { requirePerm } from "@/lib/context"
 import { removeImage, replaceImage } from "@/lib/images"
 import { moneyCents } from "@/lib/inputs"
 import { back } from "@/lib/back"
-import { MAIL_KINDS, PRODUCT_STATUSES, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant } from "@/shop/fields"
+import { MAIL_KINDS, PRODUCT_STATUSES, readMails, unknownTemplate, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant } from "@/shop/fields"
 import { bookStock, stockItem } from "@/shop/stock"
 import { DEFAULT_SETTINGS, shopSettings, applyOptions, cancelOrder, createTeamOrder, ensureInvoice, issueMissingInvoices, mail, markOrderPaid, refundShopOrder, setOrderStatus } from "@/shop/server"
 import { deleteTrack, finishTrackUpload, startTrackUpload, updateTrack } from "@/shop/audio"
@@ -253,23 +253,29 @@ async function patchShop(ctx: Awaited<ReturnType<typeof manager>>["ctx"], patch:
 
 const SWITCHES = ["pay_online", "pay_transfer", "pay_on_pickup", "pickup", "shipping", "auto_invoice"] as const
 
-/** A settings switch (payment methods, delivery, automatic invoices, one buyer mail on/off): saved as it is flipped. */
+/** A settings switch (payment methods, delivery, automatic invoices): saved as it is flipped. */
 export async function setShopSwitch(key: string, on: boolean): Promise<{ error?: string }> {
   const { ctx, t } = await manager()
   const flag = SWITCHES.find((k) => k === key)
-  const mailKind = MAIL_KINDS.find((k) => `mail_${k}` === key)
-  if (!flag && !mailKind) return { error: t("errors.invalid_input") }
-  let patch: ShopPatch
-  if (flag) patch = { [flag]: !!on }
-  else {
-    const mails = ((await shopSettings(ctx.org.id)).mails ?? {}) as Record<string, { off?: boolean; message?: string }>
-    patch = { mails: { ...mails, [mailKind!]: { ...mails[mailKind!], off: !on } } }
-  }
-  const { error } = await patchShop(ctx, patch)
+  if (!flag) return { error: t("errors.invalid_input") }
+  const { error } = await patchShop(ctx, { [flag]: !!on })
   return error ? { error: dbError(t, error) } : {}
 }
 
-/** One settings sheet (?edit=<part>): shop page text, reservation days, pickup text, shipping rates, legal texts, one mail's text. */
+/** Buyer mails: per kind send yes/no and the template (must be one of the org's; else none). */
+export async function saveShopMails(fd: FormData) {
+  const { ctx, t } = await manager()
+  const [{ data: templates }, s] = await Promise.all([ctx.supabase.from("email_templates").select("id").eq("org_id", ctx.org.id), shopSettings(ctx.org.id)])
+  const ids = new Set((templates ?? []).map((x) => x.id))
+  const picked = MAIL_KINDS.map((k) => String(fd.get(`template_${k}`) ?? ""))
+  if (unknownTemplate(picked, ids)) back("/shop/settings#mails", { error: t("store.mailTemplateGone") })
+  const raw = Object.fromEntries(MAIL_KINDS.map((k, i) => [k, { off: fd.get(`send_${k}`) !== "on", template_id: picked[i] || undefined }]))
+  const { error } = await patchShop(ctx, { mails: readMails(raw, s.mails) })
+  if (error) back("/shop/settings#mails", { error: dbError(t, error) })
+  back("/shop/settings#mails", { ok: t("store.saved") })
+}
+
+/** One settings sheet (?edit=<part>): shop page text, reservation days, pickup text, shipping rates, legal texts. */
 export async function saveShopPart(fd: FormData) {
   const { ctx, t } = await manager()
   const part = String(fd.get("part") ?? "")
@@ -292,11 +298,6 @@ export async function saveShopPart(fd: FormData) {
       countries: list("rate_countries")[i] || "DE",
     }))
     patch = { shipping_rates: readShippingRates(rates) }
-  }
-  const mailKind = MAIL_KINDS.find((k) => `mail-${k}` === part)
-  if (mailKind) {
-    const mails = ((await shopSettings(ctx.org.id)).mails ?? {}) as Record<string, { off?: boolean; message?: string }>
-    patch = { mails: { ...mails, [mailKind]: { ...mails[mailKind], message: text("message", 2000) ?? undefined } } }
   }
   if (!patch) back("/shop/settings", { error: t("errors.invalid_input") })
   const { error } = await patchShop(ctx, patch)

@@ -483,14 +483,14 @@ isOneToOne: false
                   ]
                 },"email_automations": {
                   Row: {
-                    "active": boolean,"body": string,"created_at": string,"created_by": string | null,"delay_minutes": number,"event_type": string,"format": string,"id": string,"name": string,"org_id": string,"subject": string,"updated_at": string,"updated_by": string | null
+                    "active": boolean,"body": string,"created_at": string,"created_by": string | null,"delay_minutes": number,"event_type": string,"format": string,"id": string,"migrated_at": string | null,"name": string,"org_id": string,"subject": string,"updated_at": string,"updated_by": string | null,"workflow_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"body": string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type": string,"format"?: string,"id"?: string,"name": string,"org_id": string,"subject": string,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"body": string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type": string,"format"?: string,"id"?: string,"migrated_at"?: string | null,"name": string,"org_id": string,"subject": string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"body"?: string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type"?: string,"format"?: string,"id"?: string,"name"?: string,"org_id"?: string,"subject"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "active"?: boolean,"body"?: string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type"?: string,"format"?: string,"id"?: string,"migrated_at"?: string | null,"name"?: string,"org_id"?: string,"subject"?: string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -498,6 +498,12 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "email_automations_workflow_id_fkey"
+      columns: ["workflow_id"]
+isOneToOne: false
+      referencedRelation: "workflows"
       referencedColumns: ["id"]
     }
                   ]
@@ -3039,6 +3045,12 @@ isOneToOne: false
                            },
 "merge_contacts":
 { Args: { "p_drop": string,"p_keep": string,"p_note"?: string,"p_take"?: (string)[] }; Returns: string
+                           },
+"migrate_email_automation":
+{ Args: { "p_automation": string,"p_graph": Json,"p_node": string,"p_template": Json }; Returns: string
+                           },
+"migrate_shop_mails":
+{ Args: { "p_mails": Json,"p_org": string,"p_templates": Json }; Returns: number
                            },
 "module_enabled":
 { Args: { "p_key": string,"p_org": string }; Returns: boolean

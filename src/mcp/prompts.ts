@@ -20,7 +20,7 @@ Checklist (skip what doesn't apply, ask before each block):
 3. Membership types and fees: name, amount in cents, interval, notice period → POST /membership-types. Creditor data for SEPA (name, IBAN, creditor ID) → PATCH /member-settings, only with values the person gives.
 4. Team: GET /roles, ask who should get access with which role → POST /invites (roots_danger: it emails them; owner roles only in the App).
 5. Membership form: POST /forms with purpose membership (fields: name, email, address, membership type, SEPA mandate, consent); tell the person the public link and that new submissions are accepted under Formulare → Einsendungen.
-6. Welcome email: GET /email/automation-events, then POST /email/automations on the membership-accepted event (subject + friendly text with placeholders). Created inactive; switch on only after the person read it.
+6. Welcome email: POST /email/templates (subject + friendly text, placeholders from GET /email/template-placeholders), then a workflow on the membership-accepted trigger with a send step with template_id (GET /workflows/catalog, validate, create inactive). Switch on only after the person read it.
 7. Summary: what was created (links), what's still open (e.g. importing existing members: prompt mitglieder_importieren).`,
   },
   {

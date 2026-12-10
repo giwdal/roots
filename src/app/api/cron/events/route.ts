@@ -6,6 +6,7 @@ import { pollTelegram } from "@/integrations/telegram"
 import { deliverDue } from "@/events/worker"
 import { processSchedules, processWorkflowRuns } from "@/automations/server"
 import { processEmailQueue } from "@/email/server"
+import { migrateMails } from "@/email/migrate-server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { offerWaitlist } from "@/tickets/waitlist"
 import { fulfilPending } from "@/payments/server"
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
   await createAdminClient().rpc("renew_rentals") // contracts that renew themselves (no notice) run on
   await fulfilPending().catch(console.error) // paid orders whose fulfilment crashed or failed
   await shopReleases().catch(console.error) // shop pre-orders: release day unlocks downloads + mails the buyers
+  await migrateMails().catch(console.error) // old email automations + own shop texts → templates/workflows (idempotent)
   if ((await createAdminClient().rpc("audio_due")).data) kickAudio() // shop music: conversions / album ZIPs (own route with ffmpeg)
   // Empty the trash (soft-deleted rows past their retention).
   const { data: purged } = await createAdminClient().rpc("purge_deleted")

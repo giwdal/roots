@@ -3,7 +3,7 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
-import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
+import { CONFIRM_PLACEHOLDERS, confirmOf, confirmProblem } from "@/forms/confirm"
 import { accessOf, nextOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
@@ -36,10 +36,13 @@ const elementSchemas = (id: z.ZodType<string | undefined>) =>
 const ElementOut = elementSchemas(elementId)
 const ElementIn = elementSchemas(elementId.optional().describe("Keep existing ids; omit for new elements"))
 
-const ConfirmMail = z.object({
-  subject: z.string().trim().min(1).max(200),
-  body: z.string().min(1).max(100_000).describe(`Rich text (HTML). Placeholders: ${CONFIRM_PLACEHOLDERS.map((p) => `{${p}}`).join(", ")}; must contain {confirm_button} or {confirm_link}`),
-})
+const ConfirmMail = z.union([
+  z.object({ template_id: uuid.describe("An email template of this org (GET /email/templates); it must contain {confirm_button} or {confirm_link}") }).strict(),
+  z.object({
+    subject: z.string().trim().min(1).max(200),
+    body: z.string().min(1).max(100_000).describe(`Quick reply: rich text (HTML). Placeholders: ${CONFIRM_PLACEHOLDERS.map((p) => `{${p}}`).join(", ")}; must contain {confirm_button} or {confirm_link}`),
+  }).strict(),
+])
 const Next = z
   .string()
   .max(2000)
@@ -52,14 +55,15 @@ const FormDetail = Form.extend({
   tags: z.array(z.string()).describe("Tags added to contacts created from submissions"),
   auto_accept: z.boolean().describe("Membership forms: submissions become members right away (no acceptance under submissions); always the case with a payment element"),
   access: z.enum(["public", "link"]).describe("public = anyone with the address; link = only through personal links (POST /forms/{id}/links)"),
-  confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. The link works for 30 days. null = off"),
+  confirm: ConfirmMail.nullable().describe("Double opt-in: submissions wait (status pending) until the person clicks the link in this mail; then the contact / membership is made and form.submitted fires. The link works for 30 days. Either { template_id } (an email template with the link) or { subject, body } (quick reply). null = off"),
+  reply_template_id: uuid.nullable().describe("Email template for the thank-you mail sent after submitting (placeholders: first_name, last_name, name, email, org, form, answers). null = the standard text"),
   next: Next,
   elements: z.array(ElementOut),
   deleted_at: ts.nullable(),
 })
 const DETAIL_COLS = "id, title, slug, purpose, status, created_at, updated_at, intro, success_text, settings, elements, deleted_at"
 type FormRow = { settings: unknown; elements: unknown } & Record<string, unknown>
-const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), next: (settings as { next?: string })?.next ?? null, elements: elements as Element[] })
+const formOut = ({ settings, elements, ...f }: FormRow) => ({ ...f, tags: (settings as { tags?: string[] })?.tags ?? [], auto_accept: !!(settings as { auto_accept?: boolean })?.auto_accept, access: accessOf(settings), confirm: confirmOf(settings), reply_template_id: (settings as { reply_template_id?: string })?.reply_template_id ?? null, next: (settings as { next?: string })?.next ?? null, elements: elements as Element[] })
 
 const Submission = z.object({
   id: uuid,
@@ -174,7 +178,7 @@ export const endpoints: Endpoint[] = [
     tag: "Forms",
     summary: "Change a form",
     description:
-      "Publish (`status: published`), close or move back to draft; change texts, slug, tags; `elements` replaces the whole element list (same rules as the form builder: known fields only, each once, the mandate only on membership forms). Keep the `id` of existing elements.",
+      "Publish (`status: published`), close or move back to draft; change texts, slug, tags; `confirm` (double opt-in mail: an email template or a quick reply) and `reply_template_id` (thank-you mail template); `elements` replaces the whole element list (same rules as the form builder: known fields only, each once, the mandate only on membership forms). Keep the `id` of existing elements.",
     body: z
       .object({
         title: z.string().trim().min(1).max(200),
@@ -186,6 +190,7 @@ export const endpoints: Endpoint[] = [
         auto_accept: z.boolean(),
         access: z.enum(["public", "link"]),
         confirm: ConfirmMail.nullable(),
+        reply_template_id: uuid.nullable(),
         next: Next,
         elements: z.array(ElementIn).max(100),
       })
@@ -194,8 +199,16 @@ export const endpoints: Endpoint[] = [
     response: FormDetail,
     async handler({ db, orgId, params, body }) {
       const form = await getForm(db, orgId, params.id)
-      const { tags, auto_accept, access, confirm, next, elements: els, slug, intro, success_text, ...rest } = body
-      if (confirm && !confirm.body.includes("{confirm_")) throw new ApiError(422, "invalid_confirm", "The confirmation mail needs {confirm_button} or {confirm_link}.")
+      const { tags, auto_accept, access, confirm, reply_template_id, next, elements: els, slug, intro, success_text, ...rest } = body
+      const template = async (id: string) => {
+        const { data } = await db.from("email_templates").select("body").eq("id", id).eq("org_id", orgId).maybeSingle()
+        if (!data) throw new ApiError(400, "unknown_template", "Unknown template")
+        return data
+      }
+      if (confirm && "template_id" in confirm) {
+        if (confirmProblem(await template(confirm.template_id))) throw new ApiError(400, "invalid_confirm", "The confirmation template needs {confirm_button} or {confirm_link}.")
+      } else if (confirm && !confirm.body.includes("{confirm_")) throw new ApiError(422, "invalid_confirm", "The confirmation mail needs {confirm_button} or {confirm_link}.")
+      if (reply_template_id) await template(reply_template_id)
       const patch: Database["public"]["Tables"]["forms"]["Update"] = { ...rest }
       if (slug !== undefined) patch.slug = slugify(slug)
       if (intro !== undefined) patch.intro = intro?.trim() || null
@@ -204,9 +217,9 @@ export const endpoints: Endpoint[] = [
         const f = nextOf({ next })
         if (f && "form" in f && !(await db.from("forms").select("id").eq("id", f.form).eq("org_id", orgId).maybeSingle()).data) throw new ApiError(422, "invalid_next", "The next form is not in this org.")
       }
-      if (tags || auto_accept !== undefined || access || confirm !== undefined || next !== undefined) {
+      if (tags || auto_accept !== undefined || access || confirm !== undefined || reply_template_id !== undefined || next !== undefined) {
         const { data: old } = await db.from("forms").select("settings").eq("id", params.id).eq("org_id", orgId).single()
-        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }), ...(next !== undefined && { next: next ?? undefined }) }
+        patch.settings = { ...(old?.settings as object), ...(tags && { tags: parseTags(tags.join(",")).slice(0, 20) }), ...(auto_accept !== undefined && { auto_accept }), ...(access && { access }), ...(confirm !== undefined && { confirm: confirm ?? undefined }), ...(reply_template_id !== undefined && { reply_template_id: reply_template_id ?? undefined }), ...(next !== undefined && { next: next ?? undefined }) }
       }
       if (els) {
         const elements = els.map((e) => ({ ...e, id: e.id ?? Math.random().toString(36).slice(2, 10) }) as Element)

@@ -103,9 +103,10 @@ export const NAV: Area[] = [
     icon: MessagesSquareIcon,
     children: [
       { href: "/email", label: "nav.emails", module: "email", permission: "email.view" },
+      { href: "/email/templates", label: "nav.emailTemplates", module: "email", permission: "email.view", setup: true },
       { href: "/forms", label: "forms.nav", module: "forms", permission: "forms.view" },
+      { href: "/email/log", label: "nav.emailLog", module: "email", permission: "email.view" },
       { href: "/email/settings", label: "email.settings.title", module: "email", permission: "email.view", gear: true },
-      { href: "/email/settings#templates", label: "email.templates.title", module: "email", permission: "email.view", gear: true },
     ],
   },
   { key: "automations", label: "automations.nav", icon: WorkflowIcon, children: [{ href: "/automations", label: "automations.nav", module: "automations", permission: "automations.view" }] },

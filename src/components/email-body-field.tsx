@@ -15,12 +15,16 @@ const toParagraphs = (text: string) =>
     .map((p) => `<p>${p.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!).replace(/\n/g, "<br>")}</p>`)
     .join("")
 
-/** Email body: the rich text editor, or pasted HTML (with a sandboxed preview). */
-export function EmailBodyField({ id, format: initialFormat, body: initialBody, placeholders, disabled }: { id: string; format: Format; body: string; placeholders: string[]; disabled?: boolean }) {
+/** Email body: the rich text editor, or pasted HTML (with a sandboxed preview unless the page shows its own: `onChange`). */
+export function EmailBodyField({ id, format: initialFormat, body: initialBody, placeholders, disabled, onChange }: { id: string; format: Format; body: string; placeholders: string[]; disabled?: boolean; onChange?: (format: Format, body: string) => void }) {
   const t = useT()
   // Two choices: the editor or own HTML. Old plain-text bodies open in the editor as paragraphs.
   const [format, setFormat] = useState<Format>(initialFormat === "html" ? "html" : "rich")
-  const [body, setBody] = useState(initialFormat === "text" && initialBody.trim() ? toParagraphs(initialBody) : initialBody)
+  const [body, setBodyState] = useState(initialFormat === "text" && initialBody.trim() ? toParagraphs(initialBody) : initialBody)
+  const setBody = (b: string) => {
+    setBodyState(b)
+    onChange?.(format, b)
+  }
   return (
     <div className="grid gap-2">
       <input type="hidden" name="format" value={format} />
@@ -28,7 +32,7 @@ export function EmailBodyField({ id, format: initialFormat, body: initialBody, p
         <Label htmlFor={id}>{t("email.body")}</Label>
         <SegmentGroup label={t("email.format")}>
           {(["rich", "html"] as const).map((f) => (
-            <Segment key={f} name={`${id}-format`} value={f} label={t(`email.formats.${f}`)} checked={format === f} onPick={() => setFormat(f)} disabled={disabled} />
+            <Segment key={f} name={`${id}-format`} value={f} label={t(`email.formats.${f}`)} checked={format === f} onPick={() => (setFormat(f), onChange?.(f, body))} disabled={disabled} />
           ))}
         </SegmentGroup>
       </div>
@@ -48,7 +52,7 @@ export function EmailBodyField({ id, format: initialFormat, body: initialBody, p
         />
       )}
       <p className="text-xs text-muted-foreground">{t(`email.formatHelp.${format}`, { placeholders: placeholders.map((p) => `{${p}}`).join(", ") })}</p>
-      {format === "html" && body.trim() && (
+      {format === "html" && body.trim() && !onChange && (
         <div className="grid gap-1">
           <span className="text-xs font-medium text-muted-foreground">{t("email.preview")}</span>
           {/* sandbox without permissions: the pasted HTML can't run scripts or reach the app */}

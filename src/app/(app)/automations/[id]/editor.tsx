@@ -3,7 +3,8 @@
 import "@xyflow/react/dist/style.css"
 import "./flow.css"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { DateInput } from "@/components/date-input"
 import {
   addEdge,
@@ -43,7 +44,8 @@ import { usePhone } from "@/lib/use-phone"
 import { cn } from "@/lib/utils"
 import { ACTIONS, DATA_STEPS, stepKey, triggerKey, validate, WAIT_UNITS, GraphInput, type Graph, type NodeType, type TraceStep } from "@/automations/graph"
 import { creatableFor, deletableFor, def, OBJECTS, searchFields, objectsFor, OPS_FOR, parseRecordTrigger, SCHEDULE_OBJECTS, splitPath, writableFor, type Field, type Kind, type ObjectKey, type RefList } from "@/automations/objects"
-import { saveWorkflow, setActiveAction, testPickers, testRun, testSamples, type TestPicker } from "../actions"
+import { SegmentGroup, Segment } from "@/components/choice"
+import { saveStepAsTemplate, saveWorkflow, setActiveAction, testPickers, testRun, testSamples, type TestPicker } from "../actions"
 import { useLeaveGuard } from "@/components/save-bar"
 import { Switch } from "@/components/ui/switch"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
@@ -61,6 +63,8 @@ export type EditorOptions = {
   modules: string[] // the org's active modules: objects/actions of others aren't offered
   telegram: { connected: boolean; chats: { id: string; title: string }[] }
   answers: (Field & { label: string })[] // fields the org's forms ask for (submission.answers.<key>)
+  templates: { id: string; name: string; subject: string; format: string }[] // the org's email templates (send step)
+  canTemplates: boolean // may create templates (email.manage)
   steps?: { key: string; object: string; label: string }[] // results of data steps in this flow (set by the editor)
 }
 
@@ -334,13 +338,14 @@ function Editor({ id, name: initialName, description: initialDescription, graph,
   const t = useT()
   const router = useRouter()
   const flowApi = useReactFlow()
+  const wantNode = useSearchParams().get("node") // link from a template's "Verwendet in": open that step
   const [active, setActive] = useState(initialActive)
   const [name, setName] = useState(initialName)
   const [description, setDescription] = useState(initialDescription)
   const branchLabel = useCallback((h: string | null | undefined) => (h ? t(h === "yes" ? "automations.yes" : "automations.no") : undefined), [t])
-  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(graph.nodes.map((n) => ({ ...n, data: n.data as Data })) as FlowNode[])
+  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(graph.nodes.map((n) => ({ ...n, data: n.data as Data, selected: n.id === wantNode })) as FlowNode[])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(graph.edges.map((e) => ({ ...e, sourceHandle: e.sourceHandle ?? null, label: branchLabel(e.sourceHandle) })))
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(graph.nodes.some((n) => n.id === wantNode) ? wantNode : null)
   const [dirty, setDirty] = useState(false)
   const [pending, start] = useTransition()
   // One save model: the canvas is one form; leaving with unsaved changes asks, switching on saves them first.
@@ -828,6 +833,11 @@ function Inspector({
       <Input id={`in-${k}`} value={String(d[k] ?? "")} disabled={!canEdit} onChange={(e) => onChange({ [k]: e.target.value })} {...props} />
     </div>
   )
+  const [mailMode, setMailMode] = useState<"template" | "text">(d.template_id ? "template" : "text")
+  const [made, setMade] = useState<EditorOptions["templates"]>([])
+  const [saving, startSaving] = useTransition()
+  const templates = [...options.templates, ...made]
+  const chosen = templates.find((x) => x.id === d.template_id)
   const mods = new Set(options.modules)
   const stepKeys = (options.steps ?? []).filter((x) => x.key !== stepKey(node.id)).map((x) => x.key)
   // Placeholders from the same catalog as the conditions: what the trigger brings.
@@ -899,12 +909,59 @@ function Inspector({
             </div>
           )}
           <p className="text-xs text-muted-foreground">{t("automations.toHint")}</p>
-          {field("subject", t("automations.subject"), { maxLength: 200 })}
-          {chips("subject")}
-          <div className="grid gap-1">
-            <Label>{t("automations.body")}</Label>
-            <RichTextEditor name="body" defaultValue={String(d.body ?? "")} placeholders={placeholders} disabled={!canEdit} onChange={(html) => onChange({ body: html })} />
-          </div>
+          <SegmentGroup label={t("automations.mailSource")}>
+            <Segment name="mail-source" value="template" label={t("automations.mailTemplate")} checked={mailMode === "template"} disabled={!canEdit} onPick={() => (setMailMode("template"), mailMode !== "template" && onChange({ subject: "", body: "" }))} />
+            <Segment name="mail-source" value="text" label={t("automations.mailQuick")} checked={mailMode === "text"} disabled={!canEdit} onPick={() => (setMailMode("text"), d.template_id && onChange({ template_id: undefined }))} />
+          </SegmentGroup>
+          {mailMode === "template" ? (
+            <div className="grid gap-2">
+              <NativeSelect value={String(d.template_id ?? "")} disabled={!canEdit} aria-label={t("automations.mailTemplate")} className="w-full" onChange={(e) => onChange({ template_id: e.target.value || undefined })}>
+                <NativeSelectOption value="">{t("automations.pickTemplate")}</NativeSelectOption>
+                {templates.map((x) => (
+                  <NativeSelectOption key={x.id} value={x.id}>
+                    {x.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              {chosen && (
+                <div className="grid gap-0.5 rounded-md bg-muted p-2 text-xs">
+                  <span className="truncate font-medium">{chosen.subject}</span>
+                  <span className="text-muted-foreground">{chosen.format}</span>
+                  <Link href={`/email/templates/${chosen.id}`} target="_blank" className="text-[var(--link)]">
+                    {t("automations.openTemplate")}
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {field("subject", t("automations.subject"), { maxLength: 200 })}
+              {chips("subject")}
+              <div className="grid gap-1">
+                <Label>{t("automations.body")}</Label>
+                <RichTextEditor name="body" defaultValue={String(d.body ?? "")} placeholders={placeholders} disabled={!canEdit} onChange={(html) => onChange({ body: html })} />
+              </div>
+              {canEdit && options.canTemplates && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  className="justify-self-start text-xs text-[var(--link)] disabled:opacity-60"
+                  onClick={() =>
+                    startSaving(async () => {
+                      const r = await saveStepAsTemplate(String(d.subject ?? ""), String(d.body ?? ""))
+                      if ("error" in r) return void toast.error(r.error)
+                      setMade((m) => [...m, { id: r.id, name: r.name, subject: r.subject, format: "rich" }])
+                      if (r.warn) toast.warning(r.warn)
+                      setMailMode("template")
+                      onChange({ template_id: r.id })
+                    })
+                  }
+                >
+                  {t("automations.saveAsTemplate")}
+                </button>
+              )}
+            </>
+          )}
         </>
       )}
       {(type === "add_tag" || type === "remove_tag") && <TagPick value={String(d.tag ?? "")} tags={options.tags} creatable={type === "add_tag"} disabled={!canEdit} onChange={(tag) => onChange({ tag })} />}

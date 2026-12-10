@@ -9,13 +9,42 @@ export const PRODUCT_STATUSES = ["draft", "published", "archived"] as const
 export const DELIVERIES = ["pickup", "shipping", "digital"] as const
 export const PAYMENTS = ["online", "transfer", "pickup"] as const
 export const ORDER_STATUSES = ["new", "ready", "shipped", "completed", "cancelled"] as const
-/** Mails the shop sends to buyers; each can be switched off and given its own text (Shop → Einstellungen). */
+/** Mails the shop sends to buyers; each can be switched off and given an email template (Shop → Einstellungen). */
 export const MAIL_KINDS = ["confirmation", "paid", "ready", "shipped", "refunded", "cancelled", "released"] as const
 export type Delivery = (typeof DELIVERIES)[number]
 export type Payment = (typeof PAYMENTS)[number]
 export type MailKind = (typeof MAIL_KINDS)[number]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** Placeholders a buyer-mail template can use (`{details}` = items, bank details, pickup …; `{message}` = intro + details). */
+export const SHOP_PLACEHOLDERS = ["name", "email", "org", "number", "total", "amount", "title", "message", "details", "button", "link"] as const
+
+/** True when a picked (non-empty) template id is not one of the org's templates. */
+export const unknownTemplate = (picked: string[], known: Set<string>) => picked.some((id) => id !== "" && !known.has(id))
+
+export type MailConf = { off?: boolean; template_id?: string; message?: string }
+
+/**
+ * The buyer-mail settings from untrusted input: per kind `off` and a `template_id` (uuid). A submitted `message` is
+ * dropped; an old stored one (`prev`) stays until it is moved into a template (it still is the intro of that mail).
+ */
+export function readMails(raw: unknown, prev?: unknown): Partial<Record<MailKind, MailConf>> {
+  const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, { off?: unknown; template_id?: unknown } | null>
+  const old = (prev && typeof prev === "object" ? prev : {}) as Record<string, MailConf | null>
+  const out: Partial<Record<MailKind, MailConf>> = {}
+  for (const k of MAIL_KINDS) {
+    const s = src[k]
+    const message = old[k]?.message
+    if (!s && !message) continue
+    const c: MailConf = {}
+    if (s?.off === true) c.off = true
+    if (typeof s?.template_id === "string" && UUID.test(s.template_id)) c.template_id = s.template_id
+    if (message) c.message = message
+    out[k] = c
+  }
+  return out
+}
 
 /** "Tour-Shirt 2026 (schwarz)" → "tour-shirt-2026-schwarz" */
 export function slugify(name: string) {

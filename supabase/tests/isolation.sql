@@ -1741,5 +1741,59 @@ begin
     reset role;
   end;
 
+  -- Mail template migration: behaviour
+  declare v_o1 uuid; v_o2 uuid; v_au uuid; v_au2 uuid; v_au3 uuid; v_s3 uuid; v_s uuid; v_wf uuid; v_wf2 uuid; v_tpl uuid := gen_random_uuid();
+  begin
+    insert into public.orgs (name, slug) values ('Org MT1', 'iso-org-mt1') returning id into v_o1;
+    insert into public.orgs (name, slug) values ('Org MT2', 'iso-org-mt2') returning id into v_o2;
+    delete from public.org_modules where org_id in (v_o1, v_o2);
+    insert into public.org_modules (org_id, module_key) values (v_o1, 'email'), (v_o1, 'automations'), (v_o2, 'email');
+    insert into public.email_automations (org_id, name, event_type, delay_minutes, subject, body, active)
+      values (v_o1, 'Auto 1', 'ticket.sold', 30, 'Hi', 'Body', true) returning id into v_au;
+    insert into public.email_automations (org_id, name, event_type, delay_minutes, subject, body, active)
+      values (v_o2, 'Auto 2', 'ticket.sold', 30, 'Hi', 'Body', true) returning id into v_au2;
+    insert into public.email_sends (org_id, automation_id, to_email, send_after, status)
+      values (v_o1, v_au, 'x@isolation.test', now() + interval '1 hour', 'queued') returning id into v_s;
+
+    v_wf := public.migrate_email_automation(v_au, jsonb_build_object('id', v_tpl, 'name', 'T', 'subject', 'Hi', 'body', 'Body', 'format', 'rich'),
+      '{"nodes": [], "edges": []}', 'n1');
+    assert v_wf is not null, 'migration returns the workflow id';
+    assert exists (select 1 from public.email_sends where id = v_s and automation_id is null and workflow_id = v_wf and workflow_node = 'n1'), 'queued send moved to the workflow';
+    assert exists (select 1 from public.email_automations where id = v_au and not active and workflow_id = v_wf and migrated_at is not null), 'old automation switched off + marked';
+    assert exists (select 1 from public.workflows where id = v_wf and active and org_id = v_o1), 'new workflow is active';
+
+    v_wf2 := public.migrate_email_automation(v_au, jsonb_build_object('id', gen_random_uuid(), 'name', 'T2', 'subject', 'Hi', 'body', 'Body', 'format', 'rich'),
+      '{"nodes": [], "edges": []}', 'n1');
+    assert v_wf2 = v_wf, 'second call returns the same workflow';
+    select count(*) into n from public.workflows where org_id = v_o1;       assert n = 1, 'no second workflow';
+    select count(*) into n from public.email_templates where org_id = v_o1; assert n = 1, 'no second template';
+
+    assert public.migrate_email_automation(v_au2, jsonb_build_object('id', gen_random_uuid(), 'name', 'T', 'subject', 'Hi', 'body', 'Body'),
+      '{"nodes": [], "edges": []}', 'n1') is null, 'automations module off: nothing moves';
+    assert exists (select 1 from public.email_automations where id = v_au2 and active and workflow_id is null and migrated_at is null), 'automation stays old';
+    select count(*) into n from public.email_templates where org_id = v_o2; assert n = 0, 'no template without the module';
+
+    insert into public.email_automations (org_id, name, event_type, delay_minutes, subject, body, active)
+      values (v_o1, 'Auto 3', 'ticket.sold', 30, 'Hi', 'Body', false) returning id into v_au3;
+    insert into public.email_sends (org_id, automation_id, to_email, send_after, status)
+      values (v_o1, v_au3, 'y@isolation.test', now() + interval '1 hour', 'queued') returning id into v_s3;
+    v_wf2 := public.migrate_email_automation(v_au3, jsonb_build_object('id', gen_random_uuid(), 'name', 'T3', 'subject', 'Hi', 'body', 'Body'), '{"nodes": [], "edges": []}', 'n1');
+    assert exists (select 1 from public.email_sends where id = v_s3 and status = 'skipped' and workflow_id is null), 'inactive automation: waiting send is skipped, not moved';
+    assert exists (select 1 from public.workflows where id = v_wf2 and not active), 'inactive automation: workflow stays off';
+
+    insert into public.shop_settings (org_id, mails) values (v_o1, '{"paid": {"off": false, "message": "Danke"}}');
+    n := public.migrate_shop_mails(v_o1, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'name', 'Paid', 'subject', 'S', 'body', 'B', 'format', 'rich')),
+      '{"paid": {"off": false, "template_id": "x"}}');
+    assert n = 1, 'shop mails: first call adds templates';
+    assert not exists (select 1 from public.shop_settings, jsonb_each(mails) e where org_id = v_o1 and e.value ? 'message'), 'no message left';
+    n := public.migrate_shop_mails(v_o1, '[]', '{}');
+    assert n = 0, 'shop mails: second call does nothing';
+  end;
+
+  assert not has_function_privilege('authenticated', 'public.migrate_email_automation(uuid, jsonb, jsonb, text)', 'execute'), 'migrate_email_automation: service role only';
+  assert not has_function_privilege('authenticated', 'public.migrate_shop_mails(uuid, jsonb, jsonb)', 'execute'), 'migrate_shop_mails: service role only';
+  assert not has_function_privilege('anon', 'public.migrate_email_automation(uuid, jsonb, jsonb, text)', 'execute'), 'migrate_email_automation: not for anon';
+  assert not has_function_privilege('anon', 'public.migrate_shop_mails(uuid, jsonb, jsonb)', 'execute'), 'migrate_shop_mails: not for anon';
+
   raise exception 'isolation: all checks passed';
 end $$;

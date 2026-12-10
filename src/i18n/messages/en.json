@@ -3802,6 +3802,19 @@
     "confirmDefaultBody": "<p>Hi {first_name},</p><p>thanks for signing up with {org}. Please confirm your details:</p><p>{answers}</p><p>{confirm_button}</p>",
     "confirmMissing": "The confirmation email needs a subject and a text.",
     "confirmNoLink": "The confirmation email needs {confirm_button} or {confirm_link}.",
+    "confirmSource": "Source of the confirmation email",
+    "confirmSourceTemplate": "Template",
+    "confirmSourceQuick": "Quick reply",
+    "confirmTemplate": "Template",
+    "confirmHasLink": "✓ contains {confirm_button} or {confirm_link}",
+    "confirmNeedsLink": "The template needs {confirm_button} or {confirm_link}.",
+    "openTemplate": "Open template →",
+    "confirmSaveAsTemplate": "Save as template",
+    "confirmSavedAsTemplate": "Saved as a template. The form uses it now.",
+    "replyTitle": "Thank-you email",
+    "replyDefault": "Default text",
+    "replyTemplate": "Template",
+    "replyHint": "The email sent after someone submits. Placeholders like {first_name}, {org}, {form} and {answers} work.",
     "confirmButton": "Confirm my details",
     "confirmPrompt": "Please confirm that your details are correct.",
     "confirmedText": "Thank you, your details are confirmed.",
@@ -3856,7 +3869,6 @@
     "title": "Email",
     "tabs": {
       "campaigns": "Campaigns",
-      "automations": "Automations",
       "log": "Sent"
     },
     "newCampaign": "New campaign",
@@ -3906,22 +3918,9 @@
     "trashed": "Campaign moved to the trash.",
     "stats": "{sent} sent · {queued} queued · {failed} failed · {skipped} skipped",
     "testFirstName": "Test",
-    "automationsHint": "An event sends an email to the person it's about, after a delay. Several automations on the same event with different delays make a sequence (e.g. welcome right away, info after 7 days).",
-    "newAutomation": "New automation",
-    "automationPlaceholder": "e.g. Welcome mail",
-    "trigger": "Trigger",
-    "delay": "Delay",
-    "unit": "Unit",
-    "units": {
-      "minutes": "minutes",
-      "hours": "hours",
-      "days": "days"
-    },
     "active": "Active",
     "delete": "Delete",
     "deleted": "Deleted.",
-    "automationInvalid": "Name, trigger, subject and text are required.",
-    "eventVars": "Also: {vars}.",
     "emptyLog": "Nothing sent yet.",
     "to": "To",
     "source": "Campaign / automation",
@@ -3966,24 +3965,65 @@
     "emptyCampaignsText": "A campaign is a newsletter to many: to tags, active members or an event's buyers – now or scheduled.",
     "templates": {
       "title": "Email templates",
-      "hint": "How ticket, guest-list and waiting-list mails look. One template fits all three; the default applies to every event that doesn't pick its own.",
       "new": "New email template",
       "default": "Default",
-      "makeDefault": "Default template for all events",
+      "makeDefault": "Make default for event mails",
       "namePlaceholder": "e.g. Summer look",
-      "placeholderHint": "{message} says what it's about (tickets attached, guest list, seat free), {button} links to the tickets or the seat. {list} and {until} are only filled for guest lists and waiting lists. The ticket PDF is attached automatically.",
-      "test": "Test mail to me",
-      "confirmDelete": "Delete template? Events using it switch to the default template.",
+      "confirmDelete": "Delete template?",
       "invalid": "Fill in name, subject and text.",
-      "builtIn": "roots standard",
-      "builtInHint": "This is how your event mails look while you have no default template of your own. Copy it to change text and look – in the editor or as your own HTML (placeholders work in both).",
-      "copy": "Copy & customise",
-      "placeholders": "Placeholders",
-      "copyName": "My event mail",
-      "shopMails": "Shop mails",
-      "shopMailsHint": "What buyers get after an order – in the design of the default template above. Which mails go out and their texts are set in the shop.",
-      "shopMailsLink": "Shop mails in the shop settings",
-      "create": "Create email template"
+      "create": "Create email template",
+      "unsetDefault": "No longer default",
+      "defaultSet": "Now the default for event and shop mails.",
+      "defaultUnset": "No default any more. Events and the shop use the roots mail.",
+      "empty": "No email templates yet.",
+      "emptyText": "A template is a finished mail with subject and text. Automations, forms, the shop and events send it.",
+      "noMatch": "No template matches.",
+      "usage": "Used in",
+      "usageNone": "Not used anywhere yet.",
+      "used": {
+        "one": "{count} use",
+        "other": "{count} uses"
+      },
+      "activeIn": {
+        "one": "Active in {count} automation",
+        "other": "Active in {count} automations"
+      },
+      "unused": "not used",
+      "uses": {
+        "all": "All",
+        "used": "Used",
+        "unused": "Not used"
+      },
+      "inactive": "Inactive",
+      "usageKinds": {
+        "workflow": "Automation",
+        "confirm": "Form · confirmation mail (double opt-in)",
+        "reply": "Form · thank-you mail",
+        "shop": "Shop · {kind}",
+        "event": "Event",
+        "default": "Default for event and shop mails"
+      },
+      "sample": "Sample data",
+      "width": {
+        "desktop": "Desktop",
+        "phone": "Phone"
+      },
+      "view": {
+        "edit": "Edit",
+        "preview": "Preview"
+      },
+      "testTo": "Test to",
+      "testSend": "Send test",
+      "testSending": "Sending …",
+      "testInvalid": "Enter a valid email address.",
+      "confirmSend": "Send test mail?",
+      "confirmSendHint": "The template goes to the address you entered, filled with the sample data. The subject starts with [Test].",
+      "duplicate": "Duplicate",
+      "copyOf": "{name} (copy)",
+      "deleteBlocked": "Delete blocked: used {count}×",
+      "inUse": "The template is still in use (see “Used in”). You can delete it once nothing uses it.",
+      "confirmNeedsLink": "“{form}” sends this template as its confirmation mail. It needs {confirm_button} or {confirm_link}.",
+      "created": "Template created."
     },
     "eventMail": {
       "greeting": "Hello {name},",
@@ -4105,7 +4145,21 @@
     "createAutomation": "Create automation",
     "confirmDeleteAutomation": "Delete automation?",
     "confirmDeleteAutomationHint": "Mails of this automation that are still waiting won't go out.",
-    "workflowMails": "From Automations (workflows that send emails)"
+    "workflowMails": "From Automations (workflows that send emails)",
+    "startWithTemplate": "Start from a template",
+    "pickTemplate": "Pick a template",
+    "pickTemplateHint": "Subject and text are copied into the new campaign. After that they belong to the campaign.",
+    "samples": {
+      "member": "Membership",
+      "form": "Form",
+      "shop": "Shop",
+      "event": "Event",
+      "firstName": "Erika",
+      "lastName": "Muster",
+      "item": "T-shirt",
+      "formName": "Membership application",
+      "answers": "Name: {name}\n\nEmail: {email}"
+    }
   },
   "editor": {
     "toolbar": "Formatting",
@@ -5254,6 +5308,7 @@
     "activeHint": "Active: changes apply to the next steps, also of runs that are waiting right now.",
     "fixBeforeActivate": "Please fix the marked hints first.",
     "fixBeforeSave": "An active automation must be complete – please fix the hints or deactivate it first.",
+    "unknownTemplate": "An email template in this flow does not belong to your organisation.",
     "graphInvalid": "The automation is damaged and can't be saved.",
     "toTrash": "Move to trash",
     "trashed": "Automation moved to trash.",
@@ -5859,6 +5914,13 @@
     "pickChat": "Pick a chat…",
     "telegramOff": "Connect Telegram under Settings → Integrations first.",
     "toHint": "{contact.email} = this run's person (with unsubscribe link). A fixed address is sent directly.",
+    "mailSource": "Email content",
+    "mailTemplate": "Template",
+    "mailQuick": "Quick text",
+    "pickTemplate": "Pick a template…",
+    "openTemplate": "Open template →",
+    "saveAsTemplate": "Save as template",
+    "templateUnknown": "These placeholders do not exist in templates: {list}",
     "linkedTo": "Linked automatically with: {what}",
     "schedule": "Schedule",
     "every": "How often",
@@ -6325,7 +6387,9 @@
     "events": "Events",
     "finance": "Finance",
     "communication": "Communication",
-    "emails": "Emails"
+    "emails": "Campaigns",
+    "emailTemplates": "Email templates",
+    "emailLog": "Sent"
   },
   "projects": {
     "descriptionPlaceholder": "Add a description …",
@@ -7406,9 +7470,12 @@
       "refunded": "When you refund part of an order. With the cancellation invoice and the new invoice."
     },
     "mails": "Emails to buyers",
-    "mailsHint": "Which emails go out. Your own text replaces the standard line at the top; placeholders: {number}, {name}, {total}, {org}.",
-    "mailText": "Own text",
-    "mailTemplateHint": "Look: your default template under Communication → Templates (otherwise the roots mail).",
+    "mailsHint": "Which emails go out and with which template. Without a template: your default template, else the roots mail.",
+    "mailSend": "Send",
+    "mailDefault": "roots default (no template)",
+    "mailOpen": "Open",
+    "mailTemplateGone": "The chosen template no longer exists. Nothing was saved.",
+    "mailNewTemplate": "+ New template for the shop",
     "mailSent": "Email sent.",
     "mailNotSent": "The email wasn't sent (switched off or no email sending set up).",
     "product": "Product",
@@ -7883,8 +7950,6 @@
         "one": "{count} day",
         "other": "{count} days"
       },
-      "text": "Text",
-      "ownText": "Own text",
       "markdownHint": "Markdown: **bold**, *italic*, # heading, - list. Shown like this on the shop's page."
     }
   },

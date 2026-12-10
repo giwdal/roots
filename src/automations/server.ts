@@ -12,12 +12,22 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { fromLocalInput } from "@/lib/time"
 import type { Json } from "@/lib/supabase/types"
 import { syncTickets } from "@/guestlists/server"
+import { contactVars, memberVars, renderMail } from "@/email/render"
+import { recipient } from "./recipient"
 import { createFormLink, sendFormLink } from "@/forms/links"
-import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
+import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
 type Db = ReturnType<typeof createAdminClient>
+
+/** True when every template a graph's send steps name belongs to the org (App + API). */
+export async function templatesInOrg(db: { from: Db["from"] }, orgId: string, graph: Graph) {
+  const ids = templateIdsOf(graph)
+  if (!ids.length) return true
+  const { data } = await db.from("email_templates").select("id").eq("org_id", orgId).in("id", ids)
+  return (data ?? []).length === ids.length
+}
 type Run = { id: string; org_id: string; workflow_id: string; contact_id: string | null; node_id: string | null; context: Json; log: Json }
 type Row = Record<string, unknown>
 // `trigger` = what started the run ("membership.checked_in"); `event` = the Events module record, if any.
@@ -338,19 +348,27 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
       // To the run's person ({contact.email}, the default): through the email queue (unsubscribe link, delivery
       // tracking, unsubscribed people get nothing). To any other address (e.g. the team): sent directly.
       const toRaw = String(d.to ?? "").trim() || "{contact.email}"
-      if (toRaw === "{contact.email}" || toRaw === "{email}") {
-        const c = needContact()
-        if (!c.email) return "skipped: no email"
-        if (c.unsubscribed_at) return "skipped: unsubscribed"
-        const { error } = await db.from("email_sends").insert({ org_id: run.org_id, workflow_id: run.workflow_id, workflow_node: node.id, contact_id: c.id, to_email: c.email, vars: ctx.payload as NonNullable<Json> })
+      const r = recipient(toRaw, contact, ctx.payload)
+      if ("skip" in r) return `skipped: ${r.skip}`
+      if (r.queue) {
+        const { error } = await db.from("email_sends").insert({ org_id: run.org_id, workflow_id: run.workflow_id, workflow_node: node.id, contact_id: r.contactId, to_email: r.email, vars: ctx.payload as NonNullable<Json> })
         if (error) throw new Error(error.message)
-        return `queued → ${c.email}`
+        return `queued → ${r.email}`
       }
-      const to = fill(toRaw, ctx).trim()
+      const to = fill(r.to, ctx).trim()
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new Error("no valid address")
-      const esc = (x: string) => x.replace(/[&<>"]/g, (y) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[y]!)
-      const html = fill(String(d.body), ctx, esc)
-      const ok = await sendOrgEmail(run.org_id, { to, subject: fill(String(d.subject), ctx).slice(0, 200), html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }, { kind: "workflow", entity: "workflows", entityId: run.workflow_id })
+      let mail: { subject: string; html: string; text: string }
+      if (typeof d.template_id === "string" && d.template_id) {
+        const { data: tpl } = await db.from("email_templates").select("subject, body, format").eq("id", d.template_id).eq("org_id", run.org_id).maybeSingle()
+        if (!tpl) throw new Error("template not found")
+        const person = contact && { ...contact, memberships: ctx.membership ? [ctx.membership as { member_no: string | null; starts_on: string }] : [] }
+        mail = renderMail(tpl, { ...ctx.payload, ...contactVars(contact as never, ctx.org.name), ...memberVars(person as never) } as never, { org: ctx.org.name })
+      } else {
+        const esc = (x: string) => x.replace(/[&<>"]/g, (y) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[y]!)
+        const html = fill(String(d.body), ctx, esc)
+        mail = { subject: fill(String(d.subject), ctx).slice(0, 200), html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }
+      }
+      const ok = await sendOrgEmail(run.org_id, { to, ...mail }, { kind: "workflow", entity: "workflows", entityId: run.workflow_id })
       if (!ok) throw new Error("no email provider connected")
       return `sent → ${to}`
     }

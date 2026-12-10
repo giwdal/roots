@@ -99,17 +99,18 @@ export function MenuGroup({ label, children }: { label: string; children: React.
 // As a sheet row the button closes the sheet on tap; ConfirmHost then asks and submits the page's hidden form
 // (the row is gone by then, which it handles like a closed dropdown item).
 // `count`: a number the question names ("… und 12 zukünftige Schichten löschen?"), as data-confirm-count.
-export function MenuSubmit({ form, icon, children, destructive, confirm, count }: { form: string; icon?: React.ReactNode; children: React.ReactNode; destructive?: boolean; confirm?: string; count?: number }) {
+/** `disabled`: shown but not usable; say why in its label (e.g. "Löschen gesperrt: 2× verwendet"). */
+export function MenuSubmit({ form, icon, children, destructive, confirm, count, disabled }: { form: string; icon?: React.ReactNode; children: React.ReactNode; destructive?: boolean; confirm?: string; count?: number; disabled?: boolean }) {
   const inline = useContext(Inline)
   const ask = confirm ?? (destructive ? "common.confirmTrash" : undefined)
   if (inline)
     return (
-      <button type="submit" form={form} data-confirm={ask} data-confirm-count={count} onClick={inline.close} className={cn(ROW, destructive && DANGER)}>
+      <button type="submit" form={form} data-confirm={ask} data-confirm-count={count} onClick={inline.close} disabled={disabled} className={cn(ROW, destructive && DANGER, "disabled:opacity-50")}>
         {icon} {children}
       </button>
     )
   return (
-    <DropdownMenuItem render={<button type="submit" form={form} className="w-full text-left" data-confirm={ask} data-confirm-count={count} />} nativeButton variant={destructive ? "destructive" : "default"}>
+    <DropdownMenuItem render={<button type="submit" form={form} className="w-full text-left" data-confirm={ask} data-confirm-count={count} />} nativeButton disabled={disabled} variant={destructive ? "destructive" : "default"}>
       {icon} {children}
     </DropdownMenuItem>
   )

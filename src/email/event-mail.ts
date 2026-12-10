@@ -9,12 +9,10 @@ import { siteUrl } from "@/lib/url"
 import { sendOrgEmail, type OrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
-import { button, renderMail, type EventMailKind, type Vars } from "./render"
+import { eventMailVars, renderMail, type EventMailKind, type Vars } from "./render"
 
 type Template = { subject: string; body: string; format: string }
 type Case = { name: string; email: string; count: number; link: string; list?: string; until?: string }
-type Ev = { title: string; starts_at: string; venue_name: string | null; venue_address: string | null }
-
 
 /** roots' built-in mail; also the starting point of a new template. */
 export const builtInTemplate = (t: T): Template => ({
@@ -23,19 +21,6 @@ export const builtInTemplate = (t: T): Template => ({
   format: "rich",
 })
 
-export function eventMailVars(t: T, kind: EventMailKind, ev: Ev, org: string, c: Case): Vars {
-  const v = { name: c.name, event: ev.title, when: t.date(ev.starts_at, { dateStyle: "full", timeStyle: "short" }), count: c.count, list: c.list ?? "", until: c.until ?? "" }
-  return {
-    ...v,
-    email: c.email,
-    org,
-    venue: [ev.venue_name, ev.venue_address].filter(Boolean).join(", "),
-    title: t.dynamic(`email.eventMail.${kind}.title`, v),
-    message: t.dynamic(`email.eventMail.${kind}.message`, v),
-    button: button(c.link, t.dynamic(`email.eventMail.${kind}.button`)),
-    link: c.link,
-  }
-}
 
 type MailOrg = { name: string; slug: string; logo_path: string | null; site_domain: string | null }
 
@@ -66,6 +51,11 @@ export const TEMPLATE_COLS = "id, name, subject, body, format, is_default, creat
 
 /** Create (no id) or change a template (App + API). Making it the default takes that from the org's previous one. */
 export async function saveTemplate(db: SupabaseClient<Database>, orgId: string, id: string | null, row: Partial<TemplateRow>) {
+  if (row.is_default && id) {
+    // The target must exist before the old default is taken away.
+    const { data: own } = await db.from("email_templates").select("id").eq("id", id).eq("org_id", orgId).maybeSingle()
+    if (!own) return { data: null, error: null }
+  }
   if (row.is_default) {
     const { error } = await db.from("email_templates").update({ is_default: false }).eq("org_id", orgId).eq("is_default", true).neq("id", id ?? "00000000-0000-0000-0000-000000000000")
     if (error) return { data: null, error }

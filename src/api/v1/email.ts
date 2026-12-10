@@ -1,13 +1,17 @@
 import { z } from "zod"
 import { parseTags } from "@/app/(app)/contacts/fields"
-import { builtInTemplate, saveTemplate, TEMPLATE_COLS, testEventMail } from "@/email/event-mail"
-import { AUTOMATION_EVENTS } from "@/email/events"
-import { BASE_PLACEHOLDERS, contactVars, EVENT_PLACEHOLDERS, FORMATS, renderMail } from "@/email/render"
+import { builtInTemplate, saveTemplate, TEMPLATE_COLS } from "@/email/event-mail"
+import { confirmProblem } from "@/forms/confirm"
+import { contactVars, EVENT_PLACEHOLDERS, FORMATS, renderMail } from "@/email/render"
+import { renderSample, SAMPLE_CONTEXTS, samples } from "@/email/samples"
 import { queueCampaign, resolveAudience, sendProblem, type Audience } from "@/email/server"
+import type { Usage } from "@/email/usage"
+import { confirmFormOf, templateUsage } from "@/email/usage-server"
 import { defaultLocale, messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
 import { sendOrgEmail } from "@/lib/org-email"
-import { APP_URL } from "@/lib/url"
+import { imageUrlOn } from "@/lib/images"
+import { APP_URL, siteUrl } from "@/lib/url"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { ts, type Db } from "./shared"
 
@@ -55,21 +59,6 @@ const CampaignDetail = Campaign.extend({
 })
 const DETAIL_COLS = "id, name, subject, status, send_at, recipients, created_at, updated_at, body, format, audience, deleted_at"
 
-const Automation = z.object({
-  id: uuid,
-  name: z.string(),
-  event_type: z.string().describe("Hub event that starts it, see GET /email/automation-events"),
-  delay_minutes: z.number().int(),
-  subject: z.string(),
-  body: z.string(),
-  format: Format,
-  active: z.boolean(),
-  created_at: ts,
-  updated_at: ts,
-})
-const AUTOMATION_COLS = "id, name, event_type, delay_minutes, subject, body, format, active, created_at, updated_at"
-const EventType = z.enum(AUTOMATION_EVENTS.map((e) => e.type) as [string, ...string[]])
-
 const Send = z.object({
   id: uuid,
   campaign_id: uuid.nullable(),
@@ -98,6 +87,17 @@ const Template = z.object({
   created_at: ts,
   updated_at: ts,
 })
+const TemplateUsage = z.array(
+  z.object({ kind: z.enum(["workflow", "form", "shop", "event", "default"]), id: uuid.optional(), name: z.string().optional(), detail: z.string().optional() }),
+)
+const usageRows = (u: Usage[]) =>
+  u.map((x) => {
+    if (x.kind === "workflow") return { kind: x.kind, id: x.id, name: x.name, detail: x.active ? "active" : "inactive" }
+    if (x.kind === "form") return { kind: x.kind, id: x.id, name: x.name, detail: x.field === "confirm" ? "confirmation mail" : "reply mail" }
+    if (x.kind === "shop") return { kind: x.kind, detail: x.mailKind }
+    if (x.kind === "event") return { kind: x.kind, id: x.id, name: x.name }
+    return { kind: x.kind }
+  })
 const TemplateFields = z.object({
   name: z.string().trim().min(1).max(200),
   subject: z.string().trim().min(1).max(300).describe("Placeholders allowed, e.g. {title} or {event}"),
@@ -145,12 +145,6 @@ async function campaign(db: Db, orgId: string, id: string) {
   }
 }
 const notEditable = () => new ApiError(409, "already_sent", "This campaign is already sending or sent.")
-
-async function automationEvent(db: Db, orgId: string, type: string) {
-  const event = AUTOMATION_EVENTS.find((e) => e.type === type)!
-  if (event.module && !(await db.rpc("module_enabled", { p_org: orgId, p_key: event.module })).data)
-    throw new ApiError(422, "module_disabled", `The event "${type}" needs the "${event.module}" module.`)
-}
 
 export const endpoints: Endpoint[] = [
   // Campaigns
@@ -353,116 +347,6 @@ export const endpoints: Endpoint[] = [
     },
   }),
 
-  // Automations
-  endpoint({
-    method: "GET",
-    path: "/email/automation-events",
-    permission: "email.view",
-    tag: "Email",
-    summary: "Events an automation can react to",
-    description: "With the placeholders each one offers in subject and body.",
-    response: z.object({ data: z.array(z.object({ type: z.string(), module: z.string(), placeholders: z.array(z.string()) })) }),
-    async handler() {
-      return { data: AUTOMATION_EVENTS.map((e) => ({ type: e.type, module: e.module, placeholders: [...BASE_PLACEHOLDERS, ...e.vars] })) }
-    },
-  }),
-  endpoint({
-    method: "GET",
-    path: "/email/automations",
-    permission: "email.view",
-    tag: "Email",
-    summary: "List automations",
-    response: z.object({ data: z.array(Automation) }),
-    async handler({ db, orgId }) {
-      const { data } = await db.from("email_automations").select(AUTOMATION_COLS).eq("org_id", orgId).order("event_type").order("delay_minutes")
-      return { data: data ?? [] }
-    },
-  }),
-  endpoint({
-    method: "GET",
-    path: "/email/automations/{id}",
-    permission: "email.view",
-    tag: "Email",
-    summary: "Get an automation",
-    response: Automation,
-    async handler({ db, orgId, params }) {
-      const { data } = await db.from("email_automations").select(AUTOMATION_COLS).eq("id", params.id).eq("org_id", orgId).maybeSingle()
-      if (!data) throw notFound()
-      return data
-    },
-  }),
-  endpoint({
-    method: "POST",
-    path: "/email/automations",
-    permission: "email.manage",
-    tag: "Email",
-    summary: "Create an automation",
-    description:
-      "When the event happens, one email goes to the contact it is about, after `delay_minutes`. Several automations on the same event = a sequence. Unsubscribed contacts are skipped.",
-    body: z
-      .object({
-        name: z.string().trim().min(1).max(200),
-        event_type: EventType,
-        delay_minutes: z.number().int().min(0).max(525600).default(0),
-        subject: z.string().trim().min(1).max(300),
-        body: z.string().trim().min(1).max(200000),
-        format: Format.default("rich"),
-        active: z.boolean().default(true),
-      })
-      .strict(),
-    response: Automation,
-    status: 201,
-    async handler({ db, orgId, body }) {
-      await automationEvent(db, orgId, body.event_type)
-      const { data, error } = await db.from("email_automations").insert({ ...body, org_id: orgId }).select(AUTOMATION_COLS).single()
-      if (error) throw dbError(error)
-      return data
-    },
-  }),
-  endpoint({
-    method: "PATCH",
-    path: "/email/automations/{id}",
-    permission: "email.manage",
-    tag: "Email",
-    summary: "Change an automation",
-    description: "Also switches it on or off (`active`).",
-    body: z
-      .object({
-        name: z.string().trim().min(1).max(200),
-        event_type: EventType,
-        delay_minutes: z.number().int().min(0).max(525600),
-        subject: z.string().trim().min(1).max(300),
-        body: z.string().trim().min(1).max(200000),
-        format: Format,
-        active: z.boolean(),
-      })
-      .partial()
-      .strict(),
-    response: Automation,
-    async handler({ db, orgId, params, body }) {
-      if (body.event_type) await automationEvent(db, orgId, body.event_type)
-      const { data, error } = await db.from("email_automations").update(body).eq("id", params.id).eq("org_id", orgId).select(AUTOMATION_COLS).maybeSingle()
-      if (error) throw dbError(error)
-      if (!data) throw notFound()
-      return data
-    },
-  }),
-  endpoint({
-    method: "DELETE",
-    path: "/email/automations/{id}",
-    permission: "email.manage",
-    tag: "Email",
-    summary: "Delete an automation",
-    description: "Its queued emails are removed too; the log of sent ones goes with it.",
-    response: ok,
-    async handler({ db, orgId, params }) {
-      const { data, error } = await db.from("email_automations").delete().eq("id", params.id).eq("org_id", orgId).select("id")
-      if (error) throw dbError(error)
-      if (!data.length) throw notFound()
-      return { ok: true as const }
-    },
-  }),
-
   // Queue + log
   endpoint({
     method: "GET",
@@ -518,7 +402,7 @@ export const endpoints: Endpoint[] = [
     permission: "email.view",
     tag: "Email",
     summary: "List email templates",
-    description: "Templates for the mails an event sends on its own: tickets, guest-list tickets and waiting-list offers. One template covers all three. An event uses its own (`email_template_id`), else the default, else roots' built-in mail.",
+    description: "The org's one place for mail texts: workflow send steps (`template_id`), forms (confirmation and reply mail), shop buyer mails, and the mails an event sends (tickets, guest-list tickets, waiting-list offers; an event uses its own `email_template_id`, else the default, else roots' built-in mail). Campaigns can start from a template (the text is copied).",
     response: z.object({ data: z.array(Template) }),
     async handler({ db, orgId }) {
       const { data } = await db.from("email_templates").select(TEMPLATE_COLS).eq("org_id", orgId).order("name")
@@ -531,11 +415,12 @@ export const endpoints: Endpoint[] = [
     permission: "email.view",
     tag: "Email",
     summary: "Get an email template",
-    response: Template,
+    description: "With `usage`: where it is sent from (workflow send steps, forms, shop buyer mails, events, the org default). A template in use cannot be deleted.",
+    response: Template.extend({ usage: TemplateUsage }),
     async handler({ db, orgId, params }) {
-      const { data } = await db.from("email_templates").select(TEMPLATE_COLS).eq("id", params.id).eq("org_id", orgId).maybeSingle()
+      const [{ data }, usage] = await Promise.all([db.from("email_templates").select(TEMPLATE_COLS).eq("id", params.id).eq("org_id", orgId).maybeSingle(), templateUsage(db, orgId)])
       if (!data) throw notFound()
-      return data
+      return { ...data, usage: usageRows(usage.get(data.id) ?? []) }
     },
   }),
   endpoint({
@@ -559,10 +444,14 @@ export const endpoints: Endpoint[] = [
     permission: "email.manage",
     tag: "Email",
     summary: "Change an email template",
-    description: "Only the given fields change. Events using it send the new version from now on.",
+    description: "Only the given fields change. Everything using it sends the new version from now on. A template that a form sends as its double opt-in confirmation must keep {confirm_button} or {confirm_link} (400 `invalid_confirm`).",
     body: TemplateFields.partial().strict(),
     response: Template,
     async handler({ db, orgId, params, body }) {
+      if (body.body !== undefined) {
+        const form = await confirmFormOf(db, orgId, params.id)
+        if (form && confirmProblem({ body: body.body })) throw new ApiError(400, "invalid_confirm", `The form "${form}" sends this template as its confirmation mail: keep {confirm_button} or {confirm_link} in the body.`)
+      }
       const { data, error } = await saveTemplate(db, orgId, params.id, body)
       if (error) throw dbError(error)
       if (!data) throw notFound()
@@ -575,8 +464,8 @@ export const endpoints: Endpoint[] = [
     permission: "email.manage",
     tag: "Email",
     summary: "Send a test of an email template",
-    description: "One ticket mail for a made-up event to the given address (sends an email).",
-    body: z.object({ to: z.email().max(320) }).strict(),
+    description: "Sends the template, filled with example data of where it is used, to the given address (sends an email, subject starts with [Test]). `context`: member (workflow mail), form, shop or event (default).",
+    body: z.object({ to: z.email().max(320), context: z.enum(SAMPLE_CONTEXTS).default("event") }).strict(),
     response: ok,
     async handler({ db, orgId, params, body }) {
       const [{ data: x }, { data: org }] = await Promise.all([
@@ -584,7 +473,9 @@ export const endpoints: Endpoint[] = [
         db.from("orgs").select("name, slug, logo_path, site_domain").eq("id", orgId).single(),
       ])
       if (!x || !org) throw notFound()
-      if (!(await testEventMail(orgId, org, x, body.to, t("email.testFirstName")).catch(() => false))) throw new ApiError(409, "no_provider", "No email provider is connected.")
+      const vars = samples(t, org.name, body.to, siteUrl(org.slug, "", org.site_domain))[body.context]
+      const mail = renderSample(body.context, x, vars, { name: org.name, logo: imageUrlOn(org.logo_path, org.site_domain) })
+      if (!(await sendOrgEmail(orgId, { to: body.to, ...mail, subject: `[Test] ${mail.subject}` }, false).catch(() => false))) throw new ApiError(409, "no_provider", "No email provider is connected.")
       return { ok: true as const }
     },
   }),
@@ -594,9 +485,11 @@ export const endpoints: Endpoint[] = [
     permission: "email.manage",
     tag: "Email",
     summary: "Delete an email template",
-    description: "Events that used it fall back to the default template (or roots' built-in mail).",
+    description: "Blocked (409 `in_use`) while anything uses it: see `usage` on GET /email/templates/{id}. Switch those over first.",
     response: ok,
     async handler({ db, orgId, params }) {
+      const used = (await templateUsage(db, orgId)).get(params.id) ?? []
+      if (used.length) throw new ApiError(409, "in_use", "Template is in use: " + usageRows(used).map((u) => u.name ?? u.detail ?? u.kind).join(", "))
       const { data, error } = await db.from("email_templates").delete().eq("id", params.id).eq("org_id", orgId).select("id")
       if (error) throw dbError(error)
       if (!data.length) throw notFound()

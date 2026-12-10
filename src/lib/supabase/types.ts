@@ -483,14 +483,14 @@ isOneToOne: false
                   ]
                 },"email_automations": {
                   Row: {
-                    "active": boolean,"body": string,"created_at": string,"created_by": string | null,"delay_minutes": number,"event_type": string,"format": string,"id": string,"name": string,"org_id": string,"subject": string,"updated_at": string,"updated_by": string | null,"workflow_id": string | null
+                    "active": boolean,"body": string,"created_at": string,"created_by": string | null,"delay_minutes": number,"event_type": string,"format": string,"id": string,"migrated_at": string | null,"name": string,"org_id": string,"subject": string,"updated_at": string,"updated_by": string | null,"workflow_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"body": string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type": string,"format"?: string,"id"?: string,"name": string,"org_id": string,"subject": string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
+                    "active"?: boolean,"body": string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type": string,"format"?: string,"id"?: string,"migrated_at"?: string | null,"name": string,"org_id": string,"subject": string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"body"?: string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type"?: string,"format"?: string,"id"?: string,"name"?: string,"org_id"?: string,"subject"?: string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
+                    "active"?: boolean,"body"?: string,"created_at"?: string,"created_by"?: string | null,"delay_minutes"?: number,"event_type"?: string,"format"?: string,"id"?: string,"migrated_at"?: string | null,"name"?: string,"org_id"?: string,"subject"?: string,"updated_at"?: string,"updated_by"?: string | null,"workflow_id"?: string | null
                   }
                   Relationships: [
                     {

@@ -1741,5 +1741,10 @@ begin
     reset role;
   end;
 
+  assert not has_function_privilege('authenticated', 'public.migrate_email_automation(uuid, jsonb, jsonb, text)', 'execute'), 'migrate_email_automation: service role only';
+  assert not has_function_privilege('authenticated', 'public.migrate_shop_mails(uuid, jsonb, jsonb)', 'execute'), 'migrate_shop_mails: service role only';
+  assert not has_function_privilege('anon', 'public.migrate_email_automation(uuid, jsonb, jsonb, text)', 'execute'), 'migrate_email_automation: not for anon';
+  assert not has_function_privilege('anon', 'public.migrate_shop_mails(uuid, jsonb, jsonb)', 'execute'), 'migrate_shop_mails: not for anon';
+
   raise exception 'isolation: all checks passed';
 end $$;

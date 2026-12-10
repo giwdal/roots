@@ -2,7 +2,7 @@
 // collects it here – in cash (paid at once), by QR code (the org's online checkout on the buyer's phone) or on a
 // card terminal (a provider with `terminal`, SumUp Solo today). The webhook / reconcileOrder() confirm card payments.
 import { createAdminClient } from "@/lib/supabase/admin"
-import { payManually, providerFor, providerByKey, reconcileOrder, startCheckout } from "./server"
+import { payLabel, payManually, providerFor, providerByKey, reconcileOrder, startCheckout } from "./server"
 
 export const POS_METHODS = ["cash", "qr", "terminal"] as const
 export type PosMethod = (typeof POS_METHODS)[number]
@@ -27,7 +27,7 @@ export async function posReaders(orgId: string) {
  * is cancelled first, so the buyer can't pay twice.
  */
 export async function collect(orderId: string, method: PosMethod, o: { readerId?: string; successUrl?: string } = {}): Promise<Collect> {
-  const { data: order } = await db().from("pay_orders").select("id, org_id, status, amount_total, application_fee, currency, metadata, pay_order_items(description, quantity)").eq("id", orderId).single()
+  const { data: order } = await db().from("pay_orders").select("id, org_id, status, amount_total, application_fee, currency, metadata, customer_name, customer_email, pay_order_items(description, quantity)").eq("id", orderId).single()
   if (!order || !["open", "failed", "expired"].includes(order.status)) throw new Error("payments.notOpen")
   await cancelCollect(orderId, false)
   await db().from("pay_orders").update({ status: "open" }).eq("id", orderId)
@@ -45,7 +45,7 @@ export async function collect(orderId: string, method: PosMethod, o: { readerId?
 
   const p = await providerFor(order.org_id)
   if (!p?.terminal || !o.readerId) throw new Error("payments.noTerminal")
-  const label = (order.metadata as { pos_label?: string } | null)?.pos_label
+  const label = payLabel(order)
   const description = [order.pay_order_items.map((i) => `${i.quantity}× ${i.description}`).join(", "), label].filter(Boolean).join(" · ")
   const { providerRef } = await p.terminal.charge({ orgId: order.org_id, readerId: o.readerId, orderId, amount: order.amount_total, currency: order.currency, description })
   await db().from("pay_payments").insert({ org_id: order.org_id, order_id: orderId, provider: p.key, provider_ref: providerRef, amount: order.amount_total, application_fee: order.application_fee })

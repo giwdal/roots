@@ -90,6 +90,10 @@ export async function createOrder(o: NewOrder): Promise<string> {
   return order.id
 }
 
+/** Who the payment is for (name, member number, email), shown with it at the provider (SumUp's description) to find it there. */
+export const payLabel = (o: { metadata: unknown; customer_name: string | null; customer_email: string | null }) =>
+  [(o.metadata as { pos_label?: string } | null)?.pos_label || o.customer_name, o.customer_email].filter(Boolean).join(" · ") || null
+
 /** Starts payment for an open order and returns the URL to send the buyer to. Free orders are paid right away. */
 export async function startCheckout(orderId: string, urls?: { successUrl?: string; cancelUrl?: string }) {
   const { data: order } = await db().from("pay_orders").select("*, pay_order_items(*)").eq("id", orderId).single()
@@ -113,7 +117,7 @@ export async function startCheckout(orderId: string, urls?: { successUrl?: strin
     items: order.pay_order_items.map((i) => ({ description: i.description, quantity: i.quantity, unitAmount: i.unit_amount })),
     applicationFee: order.application_fee,
     customerEmail: order.customer_email,
-    label: (order.metadata as { pos_label?: string } | null)?.pos_label,
+    label: payLabel(order),
     successUrl,
     cancelUrl,
     expiresAt,

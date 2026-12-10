@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Graph, GraphInput, NODE_DATA, NODE_TYPES, OPS, triggerOf, validate } from "@/automations/graph"
+import { Graph, GraphInput, NODE_DATA, NODE_TYPES, OPS, templateIdsOf, triggerOf, validate } from "@/automations/graph"
 import { creatableFor, def, deletableFor, OPS_FOR, objectsFor, RECORD_ACTIONS, RECORD_OBJECTS, recordTrigger, writableFor, type ObjectKey } from "@/automations/objects"
 import { TEMPLATES } from "@/automations/templates"
 import { eventTypes } from "@/events/registry"
@@ -44,6 +44,13 @@ async function workflowOf(db: Db, orgId: string, id: string) {
   if (!data) throw notFound()
   return data
 }
+// Every template a send step names must belong to the org.
+async function checkTemplates(db: Db, orgId: string, graph: Graph) {
+  const ids = templateIdsOf(graph)
+  if (!ids.length) return
+  const { data } = await db.from("email_templates").select("id").eq("org_id", orgId).in("id", ids)
+  if ((data ?? []).length !== ids.length) throw new ApiError(400, "unknown_template", "Unknown template")
+}
 const Input = z.object({ name: z.string().trim().min(1).max(200), description: z.string().max(2000).nullable(), graph: GraphInput.describe("Node positions are optional (laid out automatically)") }).partial().strict()
 const en = createT("en", messages.en)
 // Problems with a readable message (keys stay for programs).
@@ -62,11 +69,11 @@ export const endpoints: Endpoint[] = [
     tag: TAG,
     summary: "What automations can use: triggers, node types, objects and fields",
     description:
-      "Start here to build a workflow. Without `trigger`: all triggers of the enabled modules + node types (with their data schema) + condition operators. With `trigger`: also the objects a run of that trigger has (fields for conditions and {object.field} placeholders) and what it may write, create or delete. Triggers: hub events (e.g. contact.created), record triggers record:<table>:<insert|update|delete>, and schedule (data: every day/week/month at time; optional object + date_field + offset for 'date reached').",
+      "Start here to build a workflow. Without `trigger`: all triggers of the enabled modules + node types (with their data schema) + condition operators. `templates` lists the org's email templates: a send_email node accepts `template_id` (one of them) instead of subject/body. With `trigger`: also the objects a run of that trigger has (fields for conditions and {object.field} placeholders) and what it may write, create or delete. Triggers: hub events (e.g. contact.created), record triggers record:<table>:<insert|update|delete>, and schedule (data: every day/week/month at time; optional object + date_field + offset for 'date reached').",
     query: z.object({ trigger: z.string().max(100).optional() }),
-    response: z.object({ triggers: z.array(z.unknown()), node_types: z.record(z.string(), z.unknown()), operators: z.unknown(), objects: z.unknown().optional(), placeholders: z.string() }),
+    response: z.object({ triggers: z.array(z.unknown()), node_types: z.record(z.string(), z.unknown()), operators: z.unknown(), objects: z.unknown().optional(), templates: z.array(z.object({ id: uuid, name: z.string() })), placeholders: z.string() }),
     async handler({ db, orgId, query }) {
-      const mods = await modulesOf(db, orgId)
+      const [mods, { data: templates }] = await Promise.all([modulesOf(db, orgId), db.from("email_templates").select("id, name").eq("org_id", orgId).order("name")])
       const on = (m: string) => m === "org" || mods.has(m)
       const triggers = [
         { key: "schedule", kind: "schedule", label: "Schedule / date reached", module: "org" },
@@ -86,6 +93,7 @@ export const endpoints: Endpoint[] = [
         triggers,
         node_types,
         operators: { all: OPS, by_field_kind: OPS_FOR },
+        templates: templates ?? [],
         ...(objects ? { objects } : {}),
         placeholders: "Texts can use {object.field} (e.g. {contact.first_name}, {event.title}) and {now.date}. Dates in values: today, today+10, today-1m, {membership.ends_on}+30d. Edges: { source, target, sourceHandle: 'yes'|'no' for conditions }.",
       }
@@ -153,6 +161,7 @@ export const endpoints: Endpoint[] = [
     response: Workflow,
     status: 201,
     async handler({ db, orgId, body }) {
+      await checkTemplates(db, orgId, body.graph as Graph)
       const { data, error } = await db
         .from("workflows")
         .insert({ org_id: orgId, name: body.name, description: body.description ?? null, graph: body.graph as unknown as NonNullable<Json>, trigger_type: (triggerOf(body.graph)?.data.event as string) || null })
@@ -173,6 +182,7 @@ export const endpoints: Endpoint[] = [
     response: Workflow,
     async handler({ db, orgId, params, body }) {
       const old = await workflowOf(db, orgId, params.id)
+      if (body.graph) await checkTemplates(db, orgId, body.graph as Graph)
       const graph = body.graph ?? Graph.parse(old.graph)
       const active = body.active ?? old.active
       const problems = validate(graph)

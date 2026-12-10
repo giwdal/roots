@@ -11,6 +11,7 @@ import { def, OBJECTS, objectsFor, parseRecordTrigger, type ObjectKey } from "@/
 import { contextForEvent, dataStep, scheduleNext } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { TEMPLATES } from "@/automations/templates"
+import { saveTemplate } from "@/email/event-mail"
 
 const UUID = /^[0-9a-f-]{36}$/
 async function manager() {
@@ -201,4 +202,15 @@ export async function testRun(input: { eventId: string; graph: unknown; picks?: 
   // Data steps really read (search/count, nothing changes), so later steps see real results.
   const trace = await simulate(parsed.data, data, (_node, d, c) => dataStep(db, ctx.org.id, d, c))
   return { trace, data }
+}
+
+/** "Als Vorlage speichern": the send step's own subject + text become an email template (same save path as the email area). */
+export async function saveStepAsTemplate(subject: string, body: string): Promise<{ id: string; name: string } | { error: string }> {
+  const ctx = await requirePerm("email.manage")
+  const t = await getT()
+  subject = subject.trim().slice(0, 300)
+  if (!subject || !body.replace(/<[^>]+>/g, "").trim()) return { error: t("email.templates.invalid") }
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { name: subject.slice(0, 200), subject, body: body.slice(0, 200000), format: "rich", is_default: false })
+  if (error || !data) return { error: error ? dbError(t, error) : t("errors.not_allowed") }
+  return { id: data.id, name: data.name }
 }

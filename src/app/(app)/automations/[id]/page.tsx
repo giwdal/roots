@@ -56,7 +56,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
   const on = (m: string) => ctx.modules.has(m)
   const none = Promise.resolve({ data: null })
   const org = ctx.org.id
-  const [{ data: wf }, defs, eventDefs, membershipDefs, { data: tagRows }, { data: events }, { data: eventTypeRows }, { data: types }, { data: forms }, { data: courses }, { data: lists }, { data: telegramRow }] = await Promise.all([
+  const [{ data: wf }, defs, eventDefs, membershipDefs, { data: tagRows }, { data: events }, { data: eventTypeRows }, { data: types }, { data: forms }, { data: courses }, { data: lists }, { data: telegramRow }, { data: mailTemplates }] = await Promise.all([
     ctx.supabase.from("workflows").select("id, name, description, active, graph").eq("id", id).eq("org_id", org).is("deleted_at", null).maybeSingle(),
     loadFields(ctx.supabase, org, "contacts"),
     on("events") ? loadFields(ctx.supabase, org, "events") : [],
@@ -71,6 +71,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     on("guestlists") ? ctx.supabase.from("guest_lists").select("id, name").eq("org_id", org).is("deleted_at", null).order("name").limit(200) : none,
     // Telegram: connected + the chats the bot knows (titles only; the token stays in the vault).
     createAdminClient().from("org_integrations").select("status, config").eq("org_id", org).eq("provider", "telegram").maybeSingle(),
+    ctx.supabase.from("email_templates").select("id, name, subject, format, updated_at").eq("org_id", org).order("name"),
   ])
   if (!wf) notFound()
   const parsed = Graph.safeParse(wf.graph)
@@ -100,6 +101,8 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     tags: ((tagRows ?? []) as unknown as string[]).sort((a, b) => a.localeCompare(b, t.locale)).slice(0, 500),
     modules: [...ctx.modules],
     answers: formAnswers(forms ?? [], defs, t),
+    templates: (mailTemplates ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, format: x.format })),
+    canTemplates: ctx.can("email.manage"),
     refs: {
       events: (events ?? []).map((e) => ({ value: e.id, label: `${e.title} · ${t.date(e.starts_at, { dateStyle: "short" })}` })),
       event_types: (eventTypeRows ?? []).map((x) => ({ value: x.id, label: x.name })),

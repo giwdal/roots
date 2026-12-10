@@ -1645,7 +1645,10 @@
       "checkedInMembers": {
         "one": "incl. 1 member",
         "other": "incl. {count} members"
-      }
+      },
+      "admitted": "Admitted",
+      "revenueAllHint": "Tickets, door, free amounts",
+      "soldHint": "Tickets + door"
     },
     "steps": {
       "title": "Before you publish",
@@ -1724,7 +1727,34 @@
       "one": "Publish this event? It will be public.",
       "other": "Publish these {count} events? Drafts become public, cancelled ones stay cancelled."
     },
-    "publishNow": "Publish right away (otherwise as a draft)"
+    "publishNow": "Publish right away (otherwise as a draft)",
+    "access": {
+      "allTypes": "All {count} ticket types",
+      "door": "Door sales",
+      "doorOff": "Off",
+      "free": "free",
+      "hidden": "hidden",
+      "inside": "{count} inside",
+      "manage": "Manage tickets",
+      "membersOnly": "members only",
+      "newType": "Add ticket type",
+      "paused": "Paused",
+      "reentry": "Re-entry",
+      "reentryOn": "Yes · not a new visit",
+      "soldOut": "Sold out",
+      "text": "Who gets in: every ticket type and guest list of this event",
+      "title": "Access",
+      "types": "Ticket types"
+    },
+    "badgeLinkOnly": "Published · link only",
+    "defaultMail": "Default mail",
+    "mailsSection": "Emails",
+    "publicSection": "Public page",
+    "time": "Time",
+    "visibility": "Visibility",
+    "visibilityLink": "Link only · not in the event list",
+    "visibilityListed": "In the event list",
+    "whenWhere": "When & where"
   },
   "contacts": {
     "editAll": "Edit all details",
@@ -2847,7 +2877,9 @@
       "cashAccount": "Cash book account for cash payments",
       "noCashAccount": "Don't book into the cash book",
       "cashAccountHint": "Every cash sale is booked there as income.",
-      "noCashAccounts": "No active cash account in the cash book yet."
+      "noCashAccounts": "No active cash account in the cash book yet.",
+      "reentry": "Re-entry",
+      "reentryHint": "A used ticket may come in again (not a new visit). Off: it shows red “No entry”."
     },
     "stats": {
       "checkedIn": "Checked in",

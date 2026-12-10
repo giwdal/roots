@@ -577,6 +577,9 @@ async function DoorFields({ eventId }: { eventId: string }) {
           )}
         </SettingRow>
       )}
+      <SettingRow label={t("door.settings.reentry")} hint={t("door.settings.reentryHint")} htmlFor="door-reentry">
+        <input id="door-reentry" type="checkbox" name="reentry" defaultChecked={d.reentry} className="size-5 accent-primary" />
+      </SettingRow>
       {cashbook && (
         <SettingRow label={t("door.settings.cashAccount")} hint={t("door.settings.cashAccountHint")} htmlFor="door-account">
           {accounts?.length ? (

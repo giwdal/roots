@@ -1645,7 +1645,10 @@
       "checkedInMembers": {
         "one": "davon 1 Mitglied",
         "other": "davon {count} Mitglieder"
-      }
+      },
+      "admitted": "Eingelassen",
+      "revenueAllHint": "Tickets, Abendkasse, freie Beträge",
+      "soldHint": "Tickets + Abendkasse"
     },
     "steps": {
       "title": "Vor dem Veröffentlichen",
@@ -1724,7 +1727,34 @@
       "one": "Dieses Event veröffentlichen? Es ist dann öffentlich sichtbar.",
       "other": "Diese {count} Events veröffentlichen? Entwürfe werden öffentlich sichtbar, abgesagte bleiben abgesagt."
     },
-    "publishNow": "Gleich veröffentlichen (sonst als Entwurf)"
+    "publishNow": "Gleich veröffentlichen (sonst als Entwurf)",
+    "access": {
+      "allTypes": "Alle {count} Ticketarten",
+      "door": "Abendkasse",
+      "doorOff": "Aus",
+      "free": "kostenlos",
+      "hidden": "versteckt",
+      "inside": "{count} drin",
+      "manage": "Tickets verwalten",
+      "membersOnly": "nur Mitglieder",
+      "newType": "Ticketart anlegen",
+      "paused": "Pausiert",
+      "reentry": "Wiedereinlass",
+      "reentryOn": "Ja · zählt nicht als neuer Besuch",
+      "soldOut": "Ausverkauft",
+      "text": "Wer reinkommt: alle Ticketarten und Gästelisten dieses Events",
+      "title": "Zugang",
+      "types": "Ticketarten"
+    },
+    "badgeLinkOnly": "Veröffentlicht · nur per Link",
+    "defaultMail": "Standard-Mail",
+    "mailsSection": "E-Mails",
+    "publicSection": "Öffentliche Seite",
+    "time": "Zeit",
+    "visibility": "Sichtbarkeit",
+    "visibilityLink": "Nur per Link · nicht in der Eventliste",
+    "visibilityListed": "In der Eventliste",
+    "whenWhere": "Wann & Wo"
   },
   "contacts": {
     "editAll": "Alle Angaben bearbeiten",
@@ -2847,7 +2877,9 @@
       "cashAccount": "Kassenbuch-Konto für Barzahlungen",
       "noCashAccount": "Nicht ins Kassenbuch buchen",
       "cashAccountHint": "Jeder Barverkauf wird dort als Einnahme gebucht.",
-      "noCashAccounts": "Noch kein aktives Bargeld-Konto im Kassenbuch."
+      "noCashAccounts": "Noch kein aktives Bargeld-Konto im Kassenbuch.",
+      "reentry": "Wiedereinlass",
+      "reentryHint": "Ein schon benutztes Ticket darf nochmal rein (zählt nicht als neuer Besuch). Aus: es zeigt rot „Kein Einlass“."
     },
     "stats": {
       "checkedIn": "Eingelassen",

@@ -4,6 +4,7 @@ import { CalendarClockIcon, CopyIcon, ExternalLinkIcon, EyeOffIcon, PencilIcon, 
 import { ActionsMenu, MenuLink, MenuSeparator, MenuSubmit } from "@/components/actions-menu"
 import { SubmitButton } from "@/components/submit-button"
 import { Page, PageHeader } from "@/components/page"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
@@ -25,7 +26,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const t = await getT()
   const { data: ev } = await ctx.supabase
     .from("events")
-    .select("id, title, slug, status, starts_at, ends_at, venue_name, deleted_at, series_id, locations(name), event_types(name, color)")
+    .select("id, title, slug, status, listed, starts_at, ends_at, venue_name, deleted_at, series_id, locations(name), event_types(name, color)")
     .eq("id", eventId)
     .eq("org_id", ctx.org.id)
     .maybeSingle()
@@ -62,7 +63,8 @@ export default async function EventLayout({ children, params }: { children: Reac
         badge={
           live ? (
             <>
-              <StatusBadge t={t} status={ev.status} />
+              {/* Published but not listed: one badge says both (live, only by link). */}
+              {ev.status === "published" && !ev.listed ? <Badge variant="success">{t("eventsPage.badgeLinkOnly")}</Badge> : <StatusBadge t={t} status={ev.status} />}
               <TypeBadge type={ev.event_types} />
             </>
           ) : (

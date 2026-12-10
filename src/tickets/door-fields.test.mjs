@@ -6,7 +6,7 @@ const T = "11111111-1111-1111-1111-111111111111"
 
 test("door settings: all methods by default, filters junk", () => {
   assert.deepEqual(readDoor({}).methods, ["cash", "qr", "terminal"])
-  assert.deepEqual(readDoor({ methods: ["qr", "bitcoin"], cash_account_id: "x" }), { methods: ["qr"], reader_id: null, cash_account_id: null })
+  assert.deepEqual(readDoor({ methods: ["qr", "bitcoin"], cash_account_id: "x" }), { methods: ["qr"], reader_id: null, cash_account_id: null, reentry: false })
 })
 
 test("door lines: tickets and free amounts, rejects bad input", () => {

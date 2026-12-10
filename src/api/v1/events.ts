@@ -44,7 +44,7 @@ export const Event = z.object({
   listed: z.boolean().describe("Shown in public event lists; false = only reachable by its link"),
   show_lineup: z.boolean().describe("The public page shows the line-up"),
   show_times: z.boolean().describe("The line-up shows times (false = names only)"),
-  door: z.object({ methods: z.array(z.enum(DOOR_METHODS)), reader_id: z.string().nullable(), cash_account_id: uuid.nullable() }).describe("Door sales (POS): payment methods offered, card reader, cash book account for cash"),
+  door: z.object({ methods: z.array(z.enum(DOOR_METHODS)), reader_id: z.string().nullable(), cash_account_id: uuid.nullable(), reentry: z.boolean() }).describe("Door sales (POS): payment methods offered, card reader, cash book account for cash; reentry = a used ticket may come in again (not a new visit)"),
   email_template_id: uuid.nullable().describe("Email template for this event's ticket, guest-list and waiting-list mails (null = the org's default, else roots' built-in mail). See GET /email/templates"),
   custom: Custom,
   published_at: ts.nullable(),
@@ -81,8 +81,8 @@ const EventFields = z.object({
   show_times: z.boolean().describe("Line-up with times (default true); false = names only"),
   event_type_id: uuid.nullable().describe("An event type of the organisation (GET /event-types); null clears it"),
   door: z
-    .object({ methods: z.array(z.enum(DOOR_METHODS)).max(3), reader_id: z.string().max(100).nullable().optional(), cash_account_id: uuid.nullable().optional() })
-    .describe("Door sales (POS): methods cash | qr | terminal (default all), the card reader (from the SumUp integration), a cash book account (kind cash) that cash sales are booked into"),
+    .object({ methods: z.array(z.enum(DOOR_METHODS)).max(3), reader_id: z.string().max(100).nullable().optional(), cash_account_id: uuid.nullable().optional(), reentry: z.boolean().optional() })
+    .describe("Door sales (POS): methods cash | qr | terminal (default all), the card reader (from the SumUp integration), a cash book account (kind cash) that cash sales are booked into; reentry (default false) = a used ticket may come in again, not counted as a new visit"),
   links: z.array(z.object({ label: z.string().trim().min(1).max(60), url: z.url({ protocol: /^https?$/ }).max(500) })).max(3).describe("Up to 3 links (title + https URL), e.g. Telegram group; replaces the list"),
   custom: Custom.describe("Custom fields of the org for events: { key: value } (validated like in the App; on update merged)"),
 })

@@ -1,7 +1,7 @@
 // Door sales, pure parts (form, API, test): the event's door settings and a sale's lines.
 export const DOOR_METHODS = ["cash", "qr", "terminal"] as const
 export type DoorMethod = (typeof DOOR_METHODS)[number]
-export type DoorSettings = { methods: DoorMethod[]; reader_id: string | null; cash_account_id: string | null }
+export type DoorSettings = { methods: DoorMethod[]; reader_id: string | null; cash_account_id: string | null; reentry: boolean }
 export type DoorLine = { typeId: string | null; label: string; price: number; quantity: number }
 
 const UUID = /^[0-9a-f-]{36}$/
@@ -14,6 +14,7 @@ export function readDoor(raw: unknown): DoorSettings {
     methods,
     reader_id: typeof d.reader_id === "string" && d.reader_id.trim() ? d.reader_id.trim().slice(0, 100) : null,
     cash_account_id: typeof d.cash_account_id === "string" && UUID.test(d.cash_account_id) ? d.cash_account_id : null,
+    reentry: d.reentry === true, // a used ticket may come in again (doesn't count as a new visit); off by default
   }
 }
 

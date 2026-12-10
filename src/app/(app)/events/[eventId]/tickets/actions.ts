@@ -115,7 +115,7 @@ export async function saveTicketSettings(fd: FormData) {
   if (!["off", "optional", "required"].includes(names) || !Number.isInteger(max) || max < 1 || max > 100)
     back(retry, { error: t("errors.invalid_input") })
   const door = fd.has("door_present")
-    ? readDoor({ methods: fd.getAll("methods").map(String), reader_id: String(fd.get("reader_id") ?? ""), cash_account_id: String(fd.get("cash_account_id") ?? "") })
+    ? readDoor({ methods: fd.getAll("methods").map(String), reader_id: String(fd.get("reader_id") ?? ""), cash_account_id: String(fd.get("cash_account_id") ?? ""), reentry: fd.get("reentry") === "on" })
     : null
   if (door?.cash_account_id) {
     const { data: acc } = await ctx.supabase.from("cash_accounts").select("id").eq("id", door.cash_account_id).eq("org_id", ctx.org.id).maybeSingle()

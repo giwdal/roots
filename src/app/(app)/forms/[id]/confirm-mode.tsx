@@ -75,11 +75,6 @@ export function ReplyMode({ templates, replyTemplate, on, successText, disabled 
   return (
     <>
       <div className="grid gap-2">
-        <Label htmlFor="s-success">{t("forms.successText")}</Label>
-        <Textarea id="s-success" name="success_text" rows={3} maxLength={2000} defaultValue={successText} disabled={disabled} />
-        <p className="text-xs text-muted-foreground">{t("forms.successTextHint")}</p>
-      </div>
-      <div className="grid gap-2 border-t pt-4">
         <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
           <input type="checkbox" name="reply_on" value="on" checked={send} onChange={(e) => setSend(e.target.checked)} disabled={disabled} className="size-4 accent-primary" /> {t("forms.replyOn")}
         </label>
@@ -105,6 +100,11 @@ export function ReplyMode({ templates, replyTemplate, on, successText, disabled 
             <p className="text-xs text-muted-foreground">{t("forms.replyHint")}</p>
           </>
         )}
+      </div>
+      <div className="grid gap-2 border-t pt-4">
+        <Label htmlFor="s-success">{t("forms.successText")}</Label>
+        <Textarea id="s-success" name="success_text" rows={3} maxLength={2000} defaultValue={successText} disabled={disabled} />
+        <p className="text-xs text-muted-foreground">{t("forms.successTextHint")}</p>
       </div>
     </>
   )

@@ -1986,6 +1986,7 @@
     "mapFirst": "Map at least one column to see the preview here."
   },
   "tickets": {
+    "paymentLabel": "Ticket // {event} // {name} // {email}",
     "codeTypesInfo": "With a selection the code (and its link) shows only these types – good for own quotas, e.g. a friends link with a hidden ticket type. Hidden types are only available with a code that selects them here.",
     "quotaHint": "How many tickets of this type there are. Empty = unlimited (until the event's capacity is reached).",
     "priceHint": "€0 = free: visitors sign up instead of buying a ticket.",
@@ -3324,6 +3325,7 @@
     "ibanInvalid": "The IBAN is invalid.",
     "bicInvalid": "The BIC is invalid.",
     "creditorIdInvalid": "The creditor ID is invalid (e.g. DE98ZZZ09999999999).",
+    "paymentLabel": "Membership fee // {number} // {name} // {email}",
     "entryFeeText": "Entry fee {type}",
     "types": "Membership types",
     "typesHint": "Fee, billing interval, entry fee and notice period per type.",

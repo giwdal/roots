@@ -1986,6 +1986,7 @@
     "mapFirst": "Ordne mindestens eine Spalte zu, dann siehst du hier die Vorschau."
   },
   "tickets": {
+    "paymentLabel": "Ticket // {event} // {name} // {email}",
     "codeTypesInfo": "Mit Auswahl zeigt der Code (und sein Link) nur diese Arten – gut für eigene Kontingente, z. B. ein Friends-Link mit einer versteckten Ticketart. Versteckte Arten gibt es nur mit einem Code, der sie hier auswählt.",
     "quotaHint": "Wie viele Tickets dieser Art es gibt. Leer = unbegrenzt (bis die Kapazität des Events erreicht ist).",
     "priceHint": "0 € = kostenlos: Besucher:innen melden sich an, statt ein Ticket zu kaufen.",
@@ -3324,6 +3325,7 @@
     "ibanInvalid": "Die IBAN ist ungültig.",
     "bicInvalid": "Die BIC ist ungültig.",
     "creditorIdInvalid": "Die Gläubiger-ID ist ungültig (z. B. DE98ZZZ09999999999).",
+    "paymentLabel": "Mitgliedsbeitrag // {number} // {name} // {email}",
     "entryFeeText": "Aufnahmegebühr {type}",
     "types": "Mitgliedsarten",
     "typesHint": "Beitrag, Zahlungsrhythmus, Aufnahmegebühr und Kündigungsfrist je Art.",

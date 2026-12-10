@@ -7,6 +7,7 @@ export type CheckoutInput = {
   applicationFee: number
   customerEmail?: string | null
   label?: string | null // who/what it is for (name, member number), shown with the payment where the provider can
+  description?: string | null // one line for the provider's records instead of the item list (SumUp)
   successUrl: string
   cancelUrl: string
   expiresAt: Date

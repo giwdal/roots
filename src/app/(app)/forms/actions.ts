@@ -6,6 +6,8 @@ import { slugify } from "@/app/(app)/events/slug"
 import { parseTags } from "@/app/(app)/contacts/fields"
 import { deliverSoon } from "@/events/worker"
 import { checkElements, PURPOSES, readElements, type Purpose } from "@/forms/elements"
+import { confirmProblem } from "@/forms/confirm"
+import { saveTemplate } from "@/email/event-mail"
 import { createFormLink, sendFormLink } from "@/forms/links"
 import { acceptSubmission as accept, insertForm } from "@/forms/server"
 import { getT } from "@/i18n/server"
@@ -52,10 +54,24 @@ export async function saveForm(fd: FormData) {
   const elements = readElements(String(fd.get("elements") ?? ""))
   const custom = (await loadFields(ctx.supabase, ctx.org.id, "contacts")).map((d) => d.key)
   if (!elements || checkElements(elements, form.purpose as Purpose, custom)) back(here, { error: t("forms.elementsInvalid") })
-  // Double opt-in: the mail's subject + body (rich text with placeholders) are needed while it's on.
-  const confirm = fd.get("confirm") === "on" ? { subject: str(fd, "confirm_subject", 200) ?? "", body: String(fd.get("confirm_body") ?? "").slice(0, 100_000) } : null
-  if (confirm && (!confirm.subject || !confirm.body.replace(/<[^>]+>/g, "").trim())) back(here, { error: t("forms.confirmMissing") })
-  if (confirm && !confirm.body.includes("confirm_")) back(here, { error: t("forms.confirmNoLink") })
+  // Double opt-in: a template of the org (must contain the link) or the quick reply (subject + rich text).
+  const UUID = /^[0-9a-f-]{36}$/
+  const tplOf = async (tid: string | null) => (tid && UUID.test(tid) ? (await ctx.supabase.from("email_templates").select("id, body").eq("id", tid).eq("org_id", ctx.org.id).maybeSingle()).data : null)
+  let confirm: { template_id: string } | { subject: string; body: string } | null = null
+  if (fd.get("confirm") === "on") {
+    if (fd.get("confirm_mode") === "template") {
+      const tpl = await tplOf(str(fd, "confirm_template", 36))
+      if (!tpl) back(here, { error: t("forms.confirmMissing") })
+      const problem = confirmProblem(tpl)
+      if (problem) back(here, { error: t(problem) })
+      confirm = { template_id: tpl.id }
+    } else {
+      confirm = { subject: str(fd, "confirm_subject", 200) ?? "", body: String(fd.get("confirm_body") ?? "").slice(0, 100_000) }
+      if (!confirm.subject || !confirm.body.replace(/<[^>]+>/g, "").trim()) back(here, { error: t("forms.confirmMissing") })
+      if (!confirm.body.includes("confirm_")) back(here, { error: t("forms.confirmNoLink") })
+    }
+  }
+  const reply = fd.get("reply_mode") === "template" ? await tplOf(str(fd, "reply_template", 36)) : null
   // The status changes through the header's actions (Veröffentlichen, ⋯ Schließen, Wieder öffnen), not the settings.
   const status = fd.get("publish") ? "published" : form.status
   const { error } = await ctx.supabase
@@ -71,6 +87,7 @@ export async function saveForm(fd: FormData) {
         auto_accept: fd.get("auto_accept") === "on",
         access: fd.get("access") === "link" ? "link" : "public",
         ...(confirm && { confirm }),
+        ...(reply && { reply_template_id: reply.id }),
         next: readNext(fd.get("next") === "url" ? String(fd.get("next_url") ?? "") : String(fd.get("next") ?? "")),
       },
       elements: elements as never,
@@ -166,4 +183,22 @@ export async function sendLink(fd: FormData) {
   const here = `${PATH}/${form}?new=link`
   if (!l?.email) back(here, { error: t("errors.not_allowed") })
   back(here, (await sendFormLink(ctx.org.id, l.id)) ? { ok: t("forms.linkSent", { email: l.email }) } : { error: t("forms.linkSendFailed") })
+}
+
+/** "Als Vorlage speichern": the quick confirmation reply becomes an email template and replaces it in this form. */
+export async function saveConfirmAsTemplate(fd: FormData) {
+  const { ctx, t } = await manager()
+  if (!ctx.can("email.manage")) back(PATH, { error: t("errors.not_allowed") })
+  const id = str(fd, "id", 36) ?? ""
+  const here = `${PATH}/${id}#confirm`
+  const { data: f } = await ctx.supabase.from("forms").select("title, settings").eq("id", id).eq("org_id", ctx.org.id).is("deleted_at", null).maybeSingle()
+  const c = { subject: str(fd, "confirm_subject", 200) ?? "", body: String(fd.get("confirm_body") ?? "").slice(0, 100_000) }
+  if (!f || !c.subject || !c.body.replace(/<[^>]+>/g, "").trim()) back(here, { error: t("forms.confirmMissing") })
+  const problem = confirmProblem(c)
+  if (problem) back(here, { error: t(problem) })
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { name: f.title.slice(0, 200), subject: c.subject, body: c.body, format: "rich", is_default: false })
+  if (error || !data) back(here, { error: error ? dbError(t, error) : t("errors.not_allowed") })
+  const { error: e2 } = await ctx.supabase.from("forms").update({ settings: { ...(f.settings as object), confirm: { template_id: data.id } } }).eq("id", id).eq("org_id", ctx.org.id)
+  refreshPublic(ctx.org.id)
+  back(here, e2 ? { error: dbError(t, e2) } : { ok: t("forms.confirmSavedAsTemplate") })
 }

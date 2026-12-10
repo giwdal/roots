@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CONTACT_INPUTS, MEMBERSHIP_INPUTS, type Element, type Purpose } from "@/forms/elements"
 import { accessOf, nextOf } from "@/forms/links"
-import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/public"
+import { CONFIRM_PLACEHOLDERS, confirmOf } from "@/forms/confirm"
 import { RichTextEditor } from "@/components/rich-text-editor"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
@@ -17,6 +17,7 @@ import { param, siteUrl } from "@/lib/url"
 import { saveForm } from "../actions"
 import { ElementRows } from "./element-rows"
 import { formHeader } from "./header"
+import { ConfirmMode } from "./confirm-mode"
 
 // Aufbau: the form's elements (inline rows) and its settings in one form with one SaveBar, like Tally's builder.
 export default async function FormBuilderPage({ params, searchParams }: PageProps<"/forms/[id]">) {
@@ -25,12 +26,13 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
   const ctx = await requirePerm("forms.view")
   const t = await getT()
   const canManage = ctx.can("forms.manage")
-  const [{ form, header }, defs, { data: tagRows }, { data: types }, { data: others }] = await Promise.all([
+  const [{ form, header }, defs, { data: tagRows }, { data: types }, { data: others }, { data: tpls }] = await Promise.all([
     formHeader(ctx, id, "builder", param(sp, "new")),
     loadFields(ctx.supabase, ctx.org.id, "contacts"),
     ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
     ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),
     ctx.supabase.from("forms").select("id, title").eq("org_id", ctx.org.id).neq("id", id).is("deleted_at", null).order("title").limit(50),
+    ctx.supabase.from("email_templates").select("id, name, subject, body").eq("org_id", ctx.org.id).order("name"),
   ])
   const purpose = form.purpose as Purpose
   // Choice fields carry their choices, so the builder can limit what this form offers.
@@ -41,7 +43,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
       ? Object.entries(MEMBERSHIP_INPUTS).map(([k, v]) => ({ value: k, label: t.dynamic(v.label), ...(k === "membership.type" && { choices: (types ?? []).map((x) => ({ value: x.id, label: x.name })) }) }))
       : []),
   ]
-  const settings = form.settings as { tags?: string[]; auto_accept?: boolean }
+  const settings = form.settings as { tags?: string[]; auto_accept?: boolean; reply_template_id?: string }
   const confirm = confirmOf(form.settings)
   const next = nextOf(form.settings)
   const nextChoice = !next ? "" : "portal" in next ? "portal" : "form" in next ? `form:${next.form}` : "url"
@@ -121,19 +123,31 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
           <FormCard id="form-elements" title={t("forms.elements")} description={t(purpose === "membership" ? "forms.elementsHintMembership" : "forms.elementsHint")}>
             <ElementRows initial={form.elements as unknown as Element[]} fields={fields} membership={purpose === "membership"} disabled={!canManage} />
           </FormCard>
-          <FormCard id="form-confirm" title={t("forms.confirmTitle")} description={t("forms.confirmHint")}>
+          <FormCard id="confirm" title={t("forms.confirmTitle")} description={t("forms.confirmHint")}>
             <fieldset disabled={!canManage} className="grid gap-4">
               <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
                 <input type="checkbox" name="confirm" value="on" defaultChecked={!!confirm} className="size-4 accent-primary" /> {t("forms.confirmOn")}
               </label>
-              <div className="grid gap-2">
-                <Label htmlFor="s-confirm-subject">{t("forms.confirmSubjectLabel")}</Label>
-                <Input id="s-confirm-subject" name="confirm_subject" maxLength={200} defaultValue={confirm?.subject ?? t("forms.confirmDefaultSubject")} />
-              </div>
-              <div className="grid gap-2">
-                <Label>{t("forms.confirmBody")}</Label>
-                <RichTextEditor name="confirm_body" defaultValue={confirm?.body ?? t("forms.confirmDefaultBody")} placeholders={CONFIRM_PLACEHOLDERS} disabled={!canManage} />
-              </div>
+              <ConfirmMode
+                templates={(tpls ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, hasLink: /\{confirm_(button|link)\}/.test(x.body) }))}
+                confirmTemplate={confirm && "template_id" in confirm ? confirm.template_id : null}
+                replyTemplate={settings.reply_template_id ?? null}
+                mode={confirm && "template_id" in confirm ? "template" : "quick"}
+                canSaveTemplate={ctx.can("email.manage")}
+                disabled={!canManage}
+                quick={
+                  <>
+                    <div className="grid gap-2">
+                      <Label htmlFor="s-confirm-subject">{t("forms.confirmSubjectLabel")}</Label>
+                      <Input id="s-confirm-subject" name="confirm_subject" maxLength={200} defaultValue={(confirm && "subject" in confirm && confirm.subject) || t("forms.confirmDefaultSubject")} />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>{t("forms.confirmBody")}</Label>
+                      <RichTextEditor name="confirm_body" defaultValue={(confirm && "body" in confirm && confirm.body) || t("forms.confirmDefaultBody")} placeholders={CONFIRM_PLACEHOLDERS} disabled={!canManage} />
+                    </div>
+                  </>
+                }
+              />
             </fieldset>
           </FormCard>
         </RecordLayout>

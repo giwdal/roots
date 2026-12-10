@@ -4,6 +4,7 @@
 import { deliverSoon } from "@/events/worker"
 import type { PublicForm } from "@/app/s/[site]/f/[slug]/data"
 import { randomBytes } from "node:crypto"
+import { confirmOf, type ConfirmMail } from "@/forms/confirm"
 import { button, renderMail, type Markup } from "@/email/render"
 import { CONTACT_INPUTS, createFrom, readSubmission, type Submission } from "@/forms/elements"
 import { imageUrlOn } from "@/lib/images"
@@ -174,12 +175,21 @@ export async function submitPublicForm(
   let mailFailed = false
   if (r.data.contact.email) {
     const text = [form.success_text || t("forms.thanks"), "", `— ${org.name}`].join("\n")
-    mailFailed = !(await sendOrgEmail(org.id, {
-      to: r.data.contact.email,
+    let mail: { subject: string; text: string; html: string } = {
       subject: t("forms.confirmSubject", { form: form.title }),
       text,
       html: text.split("\n").map((l) => `<p style="margin:0 0 4px">${l.replace(/[<>&]/g, (x) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[x]!)}</p>`).join(""),
-    }, { kind: "form.confirmation", entity: "forms", entityId: form.id }).catch(() => false))
+    }
+    // A thank-you template (settings.reply_template_id) replaces the fixed text; a missing one falls back to it.
+    const replyId = (f?.settings as { reply_template_id?: string } | null)?.reply_template_id
+    const { data: tpl } = replyId ? await db.from("email_templates").select("subject, body, format").eq("id", replyId).eq("org_id", org.id).maybeSingle() : { data: null }
+    if (tpl) {
+      const { data: o } = await db.from("orgs").select("logo_path, site_domain").eq("id", org.id).single()
+      const c = r.data.contact
+      const vars = { first_name: c.first_name ?? "", last_name: c.last_name ?? "", name: [c.first_name, c.last_name].filter(Boolean).join(" "), email: c.email ?? "", org: org.name, form: form.title, answers: answerLines(form, r.data, t) }
+      mail = renderMail(tpl, vars, { org: org.name, logo: imageUrlOn(o?.logo_path ?? null, o?.site_domain ?? null) })
+    }
+    mailFailed = !(await sendOrgEmail(org.id, { to: r.data.contact.email, ...mail }, { kind: "form.confirmation", entity: "forms", entityId: form.id }).catch(() => false))
   }
   // A personal link from a mail proves the email: the person is signed in to the member area (when they kept its address).
   const proven = !!gate.link?.email && gate.link.email.toLowerCase() === r.data.contact.email?.toLowerCase()
@@ -212,13 +222,6 @@ async function firstDues(db: ReturnType<typeof createAdminClient>, orgId: string
 
 // ---- Double opt-in ----
 
-export type ConfirmMail = { subject: string; body: string }
-/** The form's double opt-in mail (settings.confirm), or null when the form doesn't ask for confirmation. */
-export const confirmOf = (settings: unknown): ConfirmMail | null => {
-  const c = (settings as { confirm?: Partial<ConfirmMail> } | null)?.confirm
-  return c?.subject?.trim() && c?.body?.trim() ? { subject: c.subject, body: c.body } : null
-}
-export const CONFIRM_PLACEHOLDERS = ["first_name", "last_name", "name", "email", "org", "form", "answers", "confirm_button", "confirm_link"]
 
 const escHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
 
@@ -263,7 +266,13 @@ async function sendConfirmMail(orgId: string, form: PublicForm, s: Submission, m
     confirm_button: button(link, t("forms.confirmButton")),
     confirm_link: link,
   }
-  const out = renderMail({ ...mail, format: "rich" }, vars, { org: o.name, logo: imageUrlOn(o.logo_path, o.site_domain) })
+  let template: { subject: string; body: string; format: string } = { ...(mail as { subject: string; body: string }), format: "rich" }
+  if ("template_id" in mail) {
+    const { data: tpl } = await db.from("email_templates").select("subject, body, format").eq("id", mail.template_id).eq("org_id", orgId).maybeSingle()
+    if (!tpl) return false // the page tells the person the mail didn't go out
+    template = tpl
+  }
+  const out = renderMail(template, vars, { org: o.name, logo: imageUrlOn(o.logo_path, o.site_domain) })
   return sendOrgEmail(orgId, { to: s.contact.email!, ...out }, { kind: "form.confirm", entity: "forms", entityId: form.id })
 }
 

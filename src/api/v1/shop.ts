@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { deliverSoon } from "@/events/worker"
 import { imageUrl, removeImage } from "@/lib/images"
-import { DELIVERIES, MAIL_KINDS, ORDER_STATUSES, PAYMENTS, PRODUCT_KINDS, PRODUCT_STATUSES, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant, STOCK_KINDS, TAX_RATES } from "@/shop/fields"
+import { DELIVERIES, MAIL_KINDS, ORDER_STATUSES, PAYMENTS, PRODUCT_KINDS, PRODUCT_STATUSES, readMails, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant, STOCK_KINDS, TAX_RATES } from "@/shop/fields"
 import { bookStock, stockHistory, stockItem, stockList } from "@/shop/stock"
 import { applyOptions, cancelOrder, createTeamOrder, ensureInvoice, mail, markOrderPaid, refundShopOrder, setOrderStatus } from "@/shop/server"
 import { deleteTrack, finishTrackUpload, productTrackList, startTrackUpload, updateTrack } from "@/shop/audio"
@@ -602,7 +602,7 @@ export const endpoints: Endpoint[] = [
     permission: "shop.manage",
     tag: TAG,
     summary: "Change the shop settings",
-    description: "Payment methods, pickup/shipping (rates: [{name, cents, free_from, countries}]), automatic invoices, legal texts (Markdown), mails ({confirmation|paid|ready|shipped|refunded|cancelled|released: {off, message}}).",
+    description: "Payment methods, pickup/shipping (rates: [{name, cents, free_from, countries}]), automatic invoices, legal texts (Markdown), mails ({confirmation|paid|ready|shipped|refunded|cancelled|released: {off, template_id}}): `template_id` = an email template of the org used for that buyer mail (none = the org's default template, else the roots mail; unknown id = 400). The template can use {name}, {email}, {org}, {number}, {total}, {amount}, {title}, {message}, {details}, {button}, {link}. Own texts (`message`) are no longer accepted; an old stored one is kept until it is moved into a template.",
     body: z
       .object({
         title: z.string().max(200).nullable(),
@@ -618,13 +618,23 @@ export const endpoints: Endpoint[] = [
         auto_invoice: z.boolean(),
         terms: z.string().max(50000).nullable(),
         withdrawal: z.string().max(50000).nullable(),
-        mails: z.record(z.enum(MAIL_KINDS), z.object({ off: z.boolean().optional(), message: z.string().max(2000).optional() })),
+        mails: z.record(z.enum(MAIL_KINDS), z.object({ off: z.boolean().optional(), template_id: uuid.optional() })),
       })
       .partial()
       .strict(),
     response: z.record(z.string(), z.unknown()),
     async handler({ db, orgId, body }) {
-      const row = { ...body, ...(body.shipping_rates ? { shipping_rates: readShippingRates(body.shipping_rates.map((r, i) => ({ ...r, id: r.id ?? `api${i + 1}` }))) } : {}) }
+      let mails: ReturnType<typeof readMails> | undefined
+      if (body.mails) {
+        const ids = [...new Set(Object.values(body.mails).flatMap((m) => (m.template_id ? [m.template_id] : [])))]
+        if (ids.length) {
+          const { data: found } = await db.from("email_templates").select("id").eq("org_id", orgId).in("id", ids)
+          if ((found ?? []).length !== ids.length) throw new ApiError(400, "unknown_template", "Unknown template")
+        }
+        const { data: prev } = await db.from("shop_settings").select("mails").eq("org_id", orgId).maybeSingle()
+        mails = readMails(body.mails, prev?.mails)
+      }
+      const row = { ...body, ...(mails ? { mails } : {}), ...(body.shipping_rates ? { shipping_rates: readShippingRates(body.shipping_rates.map((r, i) => ({ ...r, id: r.id ?? `api${i + 1}` }))) } : {}) }
       const { data, error } = await db
         .from("shop_settings")
         .upsert({ ...(row as Record<string, unknown>), org_id: orgId } as never, { onConflict: "org_id" })

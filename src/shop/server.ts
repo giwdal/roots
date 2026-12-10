@@ -29,6 +29,7 @@ import {
   type CartLine,
   type CatalogProduct,
   type Delivery,
+  type MailConf,
   type MailKind,
   type Payment,
   type ProductOption,
@@ -368,6 +369,7 @@ export const orderLink = (o: { order_id: string; token: string; orgs: { slug: st
 function mailMessage(kind: MailKind, o: Order, t: T, custom: string | null, bank: { holder: string; iban: string; bic: string | null } | null, pickupText: string | null, later: { name: string; release_at: string }[]) {
   const cur = o.pay_orders.currency
   const vars = { number: String(o.number), name: o.name, total: t.money(o.pay_orders.amount_total, cur), org: o.orgs.name, amount: t.money(refundedCents(o), cur) }
+  // An own text from before templates (settings.mails[kind].message) still is the intro until it is moved into one.
   const intro = custom?.trim() ? custom.replace(/\{([a-z]+)\}/g, (m, k: string) => (k in vars ? vars[k as keyof typeof vars] : m)) : t.dynamic(`store.mail.${kind}.message`, vars)
   const parts: Markup[] = [md(`<p>${esc(intro).replace(/\n/g, "<br>")}</p>`, intro)]
   if (kind === "confirmation" || kind === "paid") {
@@ -410,7 +412,9 @@ function mailMessage(kind: MailKind, o: Order, t: T, custom: string | null, bank
       const line = t("store.releaseLater", { name: p.name, date: t.date(p.release_at, { dateStyle: "long" }) })
       parts.push(md(`<p>${esc(line)}</p>`, line))
     }
-  return { html: parts.map((p) => p.html).join(""), text: parts.map((p) => p.text).join("\n\n") }
+  const join = (ps: Markup[]): Markup => ({ html: ps.map((p) => p.html).join(""), text: ps.map((p) => p.text).join("\n\n") })
+  // {details} = everything but the intro; {message} = both (as before templates could choose).
+  return { details: join(parts.slice(1)), message: join(parts) }
 }
 
 /** One buyer mail, unless the org switched that kind off. False = not sent (off, no address, no provider). */
@@ -421,18 +425,21 @@ export async function mail(kind: MailKind, orderId: string, storno?: string | nu
   // Orders the team entered without "send mail": no automatic confirmation (later mails and "send again" still work).
   if ((kind === "confirmation" || kind === "paid") && (o.pay_orders.metadata as { silent?: boolean } | null)?.silent) return false
   const settings = await shopSettings(o.org_id)
-  const conf = ((settings.mails ?? {}) as Record<string, { off?: boolean; message?: string }>)[kind] ?? {}
+  const conf = ((settings.mails ?? {}) as Record<string, MailConf>)[kind] ?? {}
   if (conf.off) return false
-  const [t, { data: org }, { data: bank }] = await Promise.all([
+  const [t, { data: org }, { data: bank }, { data: chosen }] = await Promise.all([
     orgT(o.org_id),
     db().from("orgs").select("org_modules(module_key), email_templates(subject, body, format)").eq("id", o.org_id).eq("org_modules.module_key", "email").eq("email_templates.is_default", true).single(),
     db().from("org_billing").select("legal_name, iban, bic").eq("org_id", o.org_id).maybeSingle(),
+    // The template picked for this kind; one that is gone → the default / roots mail, the buyer still gets his mail.
+    conf.template_id ? db().from("email_templates").select("subject, body, format").eq("id", conf.template_id).eq("org_id", o.org_id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const template = org?.org_modules.length ? (org.email_templates[0] ?? null) : null
+  const template = chosen ?? (org?.org_modules.length ? (org.email_templates[0] ?? null) : null)
   const link = orderLink(o)
   // Downloads ready → the button says so (no extra line about it).
   const downloads = ["confirmation", "paid", "released"].includes(kind) && ((await orderFiles(o)).length > 0 || (await orderMusic(o)).length > 0)
   const vars = { number: String(o.number), name: o.name, org: o.orgs.name }
+  const msg = mailMessage(kind, o, t, conf.message ?? null, bank?.iban ? { holder: bank.legal_name ?? o.orgs.name, iban: bank.iban, bic: bank.bic } : null, settings.pickup_text, await orderUnreleased(o))
   const mailVars = {
     name: o.name,
     email: to,
@@ -440,7 +447,8 @@ export async function mail(kind: MailKind, orderId: string, storno?: string | nu
     number: String(o.number),
     total: t.money(o.pay_orders.amount_total, o.pay_orders.currency),
     title: t.dynamic(`store.mail.${kind}.title`, vars),
-    message: mailMessage(kind, o, t, conf.message ?? null, bank?.iban ? { holder: bank.legal_name ?? o.orgs.name, iban: bank.iban, bic: bank.bic } : null, settings.pickup_text, await orderUnreleased(o)),
+    amount: t.money(refundedCents(o), o.pay_orders.currency),
+    ...msg,
     button: button(link, t(downloads ? "store.mail.downloadButton" : "store.mail.button")),
     link,
     // event placeholders a shared template may use stay empty

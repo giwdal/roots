@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { changeCart, deliveriesFor, paymentsFor, priceCart, readCart, readProduct, readShippingRates, readStockMove, readTeamOrder, shippingCents, slugify } from "./fields.ts"
+import { changeCart, deliveriesFor, paymentsFor, priceCart, readCart, readMails, readProduct, SHOP_PLACEHOLDERS, readShippingRates, readStockMove, readTeamOrder, shippingCents, slugify } from "./fields.ts"
 
 const A = "11111111-1111-4111-8111-111111111111"
 const V = "22222222-2222-4222-8222-222222222222"
@@ -159,4 +159,13 @@ test("team order: lines, buyer, delivery address, paid vs open", () => {
   assert.equal(readTeamOrder(g({ ...base, paid: "", done: "1" })).error, "store.teamOrder.doneOpen")
   assert.equal(readTeamOrder(g({ ...base, done: "1" })).order.done, true)
   assert.equal(readTeamOrder(g({ ...base, paid: "", done: "1", lines: JSON.stringify([{ id: V, q: 1, p: 0 }]) })).order.done, true)
+})
+
+test("buyer mail settings: template per kind, no new own text", () => {
+  const T = "44444444-4444-4444-8444-444444444444"
+  assert.deepEqual(readMails({ paid: { off: false, template_id: T }, ready: { off: true }, bogus: { off: true }, shipped: { template_id: "x" } }), { paid: { template_id: T }, ready: { off: true }, shipped: {} })
+  // a submitted message is dropped; an old stored one stays until it is moved into a template
+  assert.deepEqual(readMails({ paid: { message: "new" } }, { paid: { message: "old" }, ready: { message: "r" } }), { paid: { message: "old" }, ready: { message: "r" } })
+  assert.deepEqual(readMails(null), {})
+  assert.ok(SHOP_PLACEHOLDERS.includes("details") && SHOP_PLACEHOLDERS.includes("amount"))
 })

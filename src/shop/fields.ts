@@ -17,6 +17,32 @@ export type MailKind = (typeof MAIL_KINDS)[number]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+/** Placeholders a buyer-mail template can use (`{details}` = items, bank details, pickup …; `{message}` = intro + details). */
+export const SHOP_PLACEHOLDERS = ["name", "email", "org", "number", "total", "amount", "title", "message", "details", "button", "link"] as const
+
+export type MailConf = { off?: boolean; template_id?: string; message?: string }
+
+/**
+ * The buyer-mail settings from untrusted input: per kind `off` and a `template_id` (uuid). A submitted `message` is
+ * dropped; an old stored one (`prev`) stays until it is moved into a template (it still is the intro of that mail).
+ */
+export function readMails(raw: unknown, prev?: unknown): Partial<Record<MailKind, MailConf>> {
+  const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, { off?: unknown; template_id?: unknown } | null>
+  const old = (prev && typeof prev === "object" ? prev : {}) as Record<string, MailConf | null>
+  const out: Partial<Record<MailKind, MailConf>> = {}
+  for (const k of MAIL_KINDS) {
+    const s = src[k]
+    const message = old[k]?.message
+    if (!s && !message) continue
+    const c: MailConf = {}
+    if (s?.off === true) c.off = true
+    if (typeof s?.template_id === "string" && UUID.test(s.template_id)) c.template_id = s.template_id
+    if (message) c.message = message
+    out[k] = c
+  }
+  return out
+}
+
 /** "Tour-Shirt 2026 (schwarz)" → "tour-shirt-2026-schwarz" */
 export function slugify(name: string) {
   const map: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" }

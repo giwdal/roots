@@ -14,14 +14,16 @@ import { UrlSheet } from "@/components/url-sheet"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
-import { COUNTRIES, EU, MAIL_KINDS, readShippingRates } from "@/shop/fields"
+import { COUNTRIES, EU, MAIL_KINDS, readShippingRates, type MailConf } from "@/shop/fields"
+import { Choice } from "@/components/choice"
+import { ArrowUpRightIcon } from "lucide-react"
 import { MultiSelect } from "@/components/multi-select"
 import { onlineReady, shopSettings } from "@/shop/server"
 import { priceInput } from "@/tickets/price"
-import { saveShopPart } from "../actions"
+import { saveShopMails, saveShopPart } from "../actions"
 import { SettingSwitch } from "./setting-switch"
 
-type Mails = Record<string, { off?: boolean; message?: string }>
+type Mails = Record<string, MailConf>
 
 // Shop settings as grouped rows (docs/design/patterns.md §2): switches save at once, text values open a small sheet
 // (?edit=<part>) with the field and its own SaveBar. The buyer mails live only here (E-Mail › Vorlagen links here).
@@ -30,12 +32,13 @@ export default async function ShopSettingsPage({ searchParams }: PageProps<"/sho
   if (!ctx.modules.has("shop")) notFound()
   const t = await getT()
   const sp = await searchParams
-  const [s, ready, { data: bank }, { data: connected }] = await Promise.all([
+  const [s, ready, { data: bank }, { data: connected }, { data: templates }] = await Promise.all([
     shopSettings(ctx.org.id),
     onlineReady(ctx.org.id),
     ctx.modules.has("invoices") ? ctx.supabase.from("org_billing").select("iban").eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
     // A provider can be connected but not able to take payments yet (e.g. Stripe onboarding not finished).
     ctx.supabase.from("org_integrations").select("provider").eq("org_id", ctx.org.id).in("provider", ["stripe", "sumup"]).eq("status", "connected").limit(1),
+    ctx.supabase.from("email_templates").select("id, name").eq("org_id", ctx.org.id).order("name"),
   ])
   const rates = readShippingRates(s.shipping_rates)
   const mails = (s.mails ?? {}) as Mails
@@ -103,18 +106,29 @@ export default async function ShopSettingsPage({ searchParams }: PageProps<"/sho
         )}
       </RowGroup>
 
-      <RowGroup id="mails" title={<TitleTip tip={t("store.mailsHint")}>{t("store.mails")}</TitleTip>}>
-        {MAIL_KINDS.map((k) => (
-          <SettingRow key={k} label={t.dynamic(`store.mailKinds.${k}`)} hint={t.dynamic(`store.mailWhen.${k}`)}>
-            <span className="flex items-center gap-3">
-              <Button render={<Link href={withParams(sp, { edit: `mail-${k}` })} scroll={false} />} nativeButton={false} size="sm" variant="ghost">
-                {mails[k]?.message ? t("store.settings.ownText") : t("store.settings.text")}
-              </Button>
-              <SettingSwitch name={`mail_${k}`} checked={!mails[k]?.off} label={t.dynamic(`store.mailKinds.${k}`)} />
-            </span>
-          </SettingRow>
-        ))}
-      </RowGroup>
+      <form action={saveShopMails}>
+        <RowGroup id="mails" title={<TitleTip tip={t("store.mailsHint")}>{t("store.mails")}</TitleTip>}>
+          {MAIL_KINDS.map((k) => (
+            <SettingRow key={k} label={t.dynamic(`store.mailKinds.${k}`)} hint={t.dynamic(`store.mailWhen.${k}`)}>
+              <span className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name={`send_${k}`} defaultChecked={!mails[k]?.off} className="accent-primary" />
+                  {t("store.mailSend")}
+                </label>
+                <Choice name={`template_${k}`} dropdown label={t.dynamic(`store.mailKinds.${k}`)} emptyLabel={t("store.mailDefault")} defaultValue={mails[k]?.template_id} options={(templates ?? []).map((x) => ({ value: x.id, label: x.name }))} />
+                {mails[k]?.template_id && (templates ?? []).some((x) => x.id === mails[k]?.template_id) && (
+                  <Link href={`/email/templates/${mails[k]!.template_id}`} className="inline-flex items-center gap-1 text-sm text-[var(--link)] hover:underline">
+                    {t("store.mailOpen")}
+                    <ArrowUpRightIcon className="size-3.5" aria-hidden />
+                  </Link>
+                )}
+              </span>
+            </SettingRow>
+          ))}
+          <p className="px-4 py-3 text-sm">{link("/email/templates/new?context=shop", t("store.mailNewTemplate"))}</p>
+        </RowGroup>
+        <SaveBar />
+      </form>
 
       <RowGroup id="legal" title={t("store.legal")} description={t("store.legalHint")}>
         <SettingRow label={t("store.terms")} hint={s.terms ? t("store.settings.set") : t("store.settings.notSet")}>
@@ -125,13 +139,12 @@ export default async function ShopSettingsPage({ searchParams }: PageProps<"/sho
         </SettingRow>
       </RowGroup>
 
-      {edit && <PartSheet t={t} part={edit} s={s} mails={mails} rates={rates} error={param(sp, "error")} />}
+      {edit && <PartSheet t={t} part={edit} s={s} rates={rates} error={param(sp, "error")} />}
     </Page>
   )
 }
 
-async function PartSheet({ t, part, s, mails, rates, error }: { t: Awaited<ReturnType<typeof getT>>; part: string; s: Awaited<ReturnType<typeof shopSettings>>; mails: Mails; rates: ReturnType<typeof readShippingRates>; error?: string }) {
-  const mailKind = MAIL_KINDS.find((k) => `mail-${k}` === part)
+async function PartSheet({ t, part, s, rates, error }: { t: Awaited<ReturnType<typeof getT>>; part: string; s: Awaited<ReturnType<typeof shopSettings>>; rates: ReturnType<typeof readShippingRates>; error?: string }) {
   const titles: Record<string, string> = {
     page: t("store.settingsPage"),
     transfer: t("store.transferDays"),
@@ -140,7 +153,7 @@ async function PartSheet({ t, part, s, mails, rates, error }: { t: Awaited<Retur
     terms: t("store.terms"),
     withdrawal: t("store.withdrawal"),
   }
-  const title = mailKind ? t.dynamic(`store.mailKinds.${mailKind}`) : titles[part]
+  const title = titles[part]
   if (!title) return null
   // Country picker: "EU" (all members) first, then every country by its name in the reader's language.
   const names = new Intl.DisplayNames([t.locale], { type: "region" })
@@ -155,7 +168,7 @@ async function PartSheet({ t, part, s, mails, rates, error }: { t: Awaited<Retur
   )
 
   return (
-    <UrlSheet params={["edit"]} title={title} description={mailKind ? t.dynamic(`store.mailWhen.${mailKind}`) : undefined} wide={part === "shipping" || part === "terms" || part === "withdrawal"}>
+    <UrlSheet params={["edit"]} title={title} wide={part === "shipping" || part === "terms" || part === "withdrawal"}>
       <Notice error={error} />
       <form action={saveShopPart} className="grid gap-4">
         <input type="hidden" name="part" value={part} />
@@ -198,15 +211,6 @@ async function PartSheet({ t, part, s, mails, rates, error }: { t: Awaited<Retur
         )}
         {part === "terms" && area("terms", t("store.terms"), s.terms, 14, t("store.settings.markdownHint"))}
         {part === "withdrawal" && area("withdrawal", t("store.withdrawal"), s.withdrawal, 14, t("store.settings.markdownHint"))}
-        {mailKind &&
-          area(
-            "message",
-            t("store.mailText"),
-            mails[mailKind]?.message,
-            4,
-            t("store.mailTemplateHint"),
-            t.dynamic(`store.mail.${mailKind}.message`, { number: "{number}", name: "{name}", total: "{total}", org: "{org}" }),
-          )}
         <SaveBar />
       </form>
     </UrlSheet>

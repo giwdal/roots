@@ -5,6 +5,7 @@
 // {placeholders} come from the contact and (for automations) the event payload; values are HTML-escaped.
 // Every mail gets a footer (with the unsubscribe link for campaigns/automations) and a plain-text version.
 // A value { html, text } is a piece of our own markup (e.g. the {button} of event mails): HTML formats get it as is.
+import type { T } from "../i18n/translate.ts"
 import { APP_URL } from "../lib/url.ts"
 
 export type Vars = Record<string, unknown>
@@ -121,5 +122,22 @@ export function memberVars(c: { member_code: string | null; memberships: { membe
     member_qr: code
       ? { html: `<img src="${APP_URL}/api/qr/${code}" width="180" height="180" alt="${code}" style="display:block;width:180px;height:180px">`, text: code }
       : "",
+  }
+}
+
+type Ev = { title: string; starts_at: string; venue_name: string | null; venue_address: string | null }
+
+/** The placeholders of one event mail (tickets, guest list, waiting list); also the event sample of the template preview. */
+export function eventMailVars(t: T, kind: EventMailKind, ev: Ev, org: string, c: { name: string; email: string; count: number; link: string; list?: string; until?: string }): Vars {
+  const v = { name: c.name, event: ev.title, when: t.date(ev.starts_at, { dateStyle: "full", timeStyle: "short" }), count: c.count, list: c.list ?? "", until: c.until ?? "" }
+  return {
+    ...v,
+    email: c.email,
+    org,
+    venue: [ev.venue_name, ev.venue_address].filter(Boolean).join(", "),
+    title: t.dynamic(`email.eventMail.${kind}.title`, v),
+    message: t.dynamic(`email.eventMail.${kind}.message`, v),
+    button: button(c.link, t.dynamic(`email.eventMail.${kind}.button`)),
+    link: c.link,
   }
 }

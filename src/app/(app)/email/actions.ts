@@ -1,20 +1,23 @@
 "use server"
 
 import { parseTags } from "@/app/(app)/contacts/fields"
-import { builtInTemplate, saveTemplate, testEventMail } from "@/email/event-mail"
-import { AUTOMATION_EVENTS } from "@/email/events"
+import { saveTemplate } from "@/email/event-mail"
 import { contactVars, FORMATS, renderMail } from "@/email/render"
+import { renderSample, sampleContext, samples } from "@/email/samples"
 import { queueCampaign, sendProblem, type Audience } from "@/email/server"
+import { templateUsage } from "@/email/usage-server"
+import { confirmProblem } from "@/forms/confirm"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
+import { imageUrlOn } from "@/lib/images"
 import { sendOrgEmail } from "@/lib/org-email"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { fromLocalInput } from "@/lib/time"
 import { back } from "@/lib/back"
-import { APP_URL } from "@/lib/url"
+import { APP_URL, siteUrl } from "@/lib/url"
 
 const PATH = "/email"
-const AUTO = "/email/automations"
 const formatOf = (fd: FormData) => FORMATS.find((f) => f === fd.get("format")) ?? "text"
 const str = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max)
 
@@ -126,70 +129,71 @@ export async function searchEvents(q: string) {
   return (data ?? []).map((e) => ({ id: e.id, label: e.title, detail: t.date(e.starts_at, { dateStyle: "medium" }) }))
 }
 
-export async function saveAutomation(fd: FormData) {
-  const { ctx, t } = await manager(AUTO)
-  const id = str(fd, "id", 36)
-  const event = AUTOMATION_EVENTS.find((e) => e.type === fd.get("event_type"))
-  const unit = ({ minutes: 1, hours: 60, days: 1440 } as Record<string, number>)[String(fd.get("unit"))] ?? 1440
-  const row = {
-    name: str(fd, "name", 200),
-    event_type: event?.type ?? "",
-    delay_minutes: Math.min(525600, Math.max(0, Math.round(Number(fd.get("delay")) || 0) * unit)),
-    subject: str(fd, "subject", 300),
-    body: String(fd.get("body") ?? "").slice(0, 200000),
-    format: formatOf(fd),
-    active: fd.get("active") === "on",
-  }
-  const retry = id ? `${AUTO}?edit=${id}` : `${AUTO}?new=1`
-  if (!row.name || !event || !row.subject || !row.body.replace(/<[^>]+>/g, "").trim()) back(retry, { error: t("email.automationInvalid") })
-  if (event.module && !ctx.modules.has(event.module)) back(retry, { error: t("errors.not_allowed") })
-  const { error } = id
-    ? await ctx.supabase.from("email_automations").update(row).eq("id", id).eq("org_id", ctx.org.id)
-    : await ctx.supabase.from("email_automations").insert({ ...row, org_id: ctx.org.id })
-  back(error ? retry : AUTO, error ? { error: dbError(t, error) } : { ok: t("email.saved") })
-}
+// ---------- E-Mail-Vorlagen (/email/templates) ----------
 
-export async function deleteAutomation(fd: FormData) {
-  const { ctx, t } = await manager(AUTO)
-  const { error } = await ctx.supabase.from("email_automations").delete().eq("id", str(fd, "id", 36)).eq("org_id", ctx.org.id)
-  back(AUTO, error ? { error: dbError(t, error) } : { ok: t("email.deleted") })
-}
+const TPL = "/email/templates"
+const hasText = (body: string) => !!body.replace(/<[^>]+>/g, "").trim()
 
-const TPL = "/email/settings"
-
+/**
+ * Create (no id, /email/templates/new) or save a template. A template a form sends as its double opt-in mail must keep
+ * {confirm_button} / {confirm_link}, else a later edit would leave that form's sign-ups unconfirmed for good.
+ */
 export async function saveTemplateAction(fd: FormData) {
   const { ctx, t } = await manager(TPL)
   const id = str(fd, "id", 36) || null
-  const row = { name: str(fd, "name", 200), subject: str(fd, "subject", 300), body: String(fd.get("body") ?? "").slice(0, 200000), format: formatOf(fd), is_default: fd.get("is_default") === "on" }
-  const back_ = id ? `${TPL}?edit=${id}` : `${TPL}?new=1`
-  if (!row.name || !row.subject || !row.body.replace(/<[^>]+>/g, "").trim()) back(back_, { error: t("email.templates.invalid") })
+  const row = { name: str(fd, "name", 200), subject: str(fd, "subject", 300), body: String(fd.get("body") ?? "").slice(0, 200000), format: formatOf(fd) }
+  const retry = id ? `${TPL}/${id}` : `${TPL}/new?context=${sampleContext(fd.get("context"))}`
+  if (!row.name || !row.subject || !hasText(row.body)) back(retry, { error: t("email.templates.invalid") })
+  if (id) {
+    // Service role (org-filtered): a form the person can't see still needs its link.
+    const form = ((await templateUsage(createAdminClient(), ctx.org.id)).get(id) ?? []).flatMap((u) => (u.kind === "form" && u.field === "confirm" ? [u.name] : []))[0]
+    if (form && confirmProblem(row)) back(retry, { error: t("email.templates.confirmNeedsLink", { form }) })
+  }
   const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, id, row)
-  if (error || !data) back(back_, { error: error ? dbError(t, error) : t("errors.not_allowed") })
-  back(`${TPL}?edit=${data.id}`, { ok: t("email.saved") })
+  if (error || !data) back(retry, { error: error ? dbError(t, error) : t("errors.not_allowed") })
+  back(`${TPL}/${data.id}`, { ok: t(id ? "email.saved" : "email.templates.created") })
 }
 
-export async function testTemplate(fd: FormData) {
+/** "Test senden" from the editor: what is on screen (saved or not), filled with the chosen sample, to one address. */
+export async function testTemplate(fd: FormData): Promise<{ ok: boolean; message: string }> {
   const { ctx, t } = await manager(TPL)
-  const id = str(fd, "id", 36)
-  const [{ data: x }, { data: org }] = await Promise.all([
-    ctx.supabase.from("email_templates").select("subject, body, format").eq("id", id).eq("org_id", ctx.org.id).maybeSingle(),
-    ctx.supabase.from("orgs").select("name, slug, logo_path, site_domain").eq("id", ctx.org.id).single(),
-  ])
-  if (!x || !org) back(TPL, { error: t("errors.not_allowed") })
-  const ok = await testEventMail(ctx.org.id, org, x, ctx.email, t("email.testFirstName")).catch(() => false)
-  back(`${TPL}?edit=${id}`, ok ? { ok: t("email.testSent", { email: ctx.email }) } : { error: t("email.noProvider") })
+  const to = str(fd, "to", 320)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, message: t("email.templates.testInvalid") }
+  const tpl = { subject: str(fd, "subject", 300), body: String(fd.get("body") ?? "").slice(0, 200000), format: formatOf(fd) }
+  if (!tpl.subject || !hasText(tpl.body)) return { ok: false, message: t("email.templates.invalid") }
+  const context = sampleContext(fd.get("context"))
+  const { data: org } = await ctx.supabase.from("orgs").select("name, slug, logo_path, site_domain").eq("id", ctx.org.id).single()
+  if (!org) return { ok: false, message: t("errors.not_allowed") }
+  const vars = samples(t, org.name, to, siteUrl(org.slug, "", org.site_domain))[context]
+  const mail = renderSample(context, tpl, vars, { name: org.name, logo: imageUrlOn(org.logo_path, org.site_domain) })
+  const ok = await sendOrgEmail(ctx.org.id, { to, ...mail, subject: `[Test] ${mail.subject}` }, false).catch(() => false)
+  return ok ? { ok, message: t("email.testSent", { email: to }) } : { ok, message: t("email.noProvider") }
 }
 
+/** Blocked while anything uses the template (Verwendet in); the service role sees references the person can't. */
 export async function deleteTemplate(fd: FormData) {
   const { ctx, t } = await manager(TPL)
-  const { error } = await ctx.supabase.from("email_templates").delete().eq("id", str(fd, "id", 36)).eq("org_id", ctx.org.id)
-  back(TPL, error ? { error: dbError(t, error) } : { ok: t("email.deleted") })
+  const id = str(fd, "id", 36)
+  if ((await templateUsage(createAdminClient(), ctx.org.id)).get(id)?.length) back(`${TPL}/${id}`, { error: t("email.templates.inUse") })
+  const { error } = await ctx.supabase.from("email_templates").delete().eq("id", id).eq("org_id", ctx.org.id)
+  back(error ? `${TPL}/${id}` : TPL, error ? { error: dbError(t, error) } : { ok: t("email.deleted") })
 }
 
-/** The built-in mail as the org's own (default) template, ready to change. */
-export async function copyBuiltInTemplate() {
+export async function duplicateTemplate(fd: FormData) {
   const { ctx, t } = await manager(TPL)
-  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { ...builtInTemplate(t), name: t("email.templates.copyName"), is_default: true })
-  if (error || !data) back(TPL, { error: error ? dbError(t, error) : t("errors.not_allowed") })
-  back(`${TPL}?edit=${data.id}`, { ok: t("email.saved") })
+  const id = str(fd, "id", 36)
+  const { data: x } = await ctx.supabase.from("email_templates").select("name, subject, body, format").eq("id", id).eq("org_id", ctx.org.id).maybeSingle()
+  if (!x) back(TPL, { error: t("errors.not_allowed") })
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, null, { ...x, name: t("email.templates.copyOf", { name: x.name }).slice(0, 200), is_default: false })
+  if (error || !data) back(`${TPL}/${id}`, { error: error ? dbError(t, error) : t("errors.not_allowed") })
+  back(`${TPL}/${data.id}`, { ok: t("email.templates.created") })
+}
+
+/** Makes it the org's default for event (and shop) mails, or takes that back (then roots' built-in mail applies). */
+export async function defaultTemplate(fd: FormData) {
+  const { ctx, t } = await manager(TPL)
+  const id = str(fd, "id", 36)
+  const on = fd.get("on") === "1"
+  const { error } = await saveTemplate(ctx.supabase, ctx.org.id, id, { is_default: on })
+  back(`${TPL}/${id}`, error ? { error: dbError(t, error) } : { ok: t(on ? "email.templates.defaultSet" : "email.templates.defaultUnset") })
 }

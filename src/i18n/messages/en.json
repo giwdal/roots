@@ -3979,24 +3979,65 @@
     "emptyCampaignsText": "A campaign is a newsletter to many: to tags, active members or an event's buyers – now or scheduled.",
     "templates": {
       "title": "Email templates",
-      "hint": "How ticket, guest-list and waiting-list mails look. One template fits all three; the default applies to every event that doesn't pick its own.",
       "new": "New email template",
       "default": "Default",
-      "makeDefault": "Default template for all events",
+      "makeDefault": "Make default for event mails",
       "namePlaceholder": "e.g. Summer look",
-      "placeholderHint": "{message} says what it's about (tickets attached, guest list, seat free), {button} links to the tickets or the seat. {list} and {until} are only filled for guest lists and waiting lists. The ticket PDF is attached automatically.",
-      "test": "Test mail to me",
-      "confirmDelete": "Delete template? Events using it switch to the default template.",
+      "confirmDelete": "Delete template?",
       "invalid": "Fill in name, subject and text.",
-      "builtIn": "roots standard",
-      "builtInHint": "This is how your event mails look while you have no default template of your own. Copy it to change text and look – in the editor or as your own HTML (placeholders work in both).",
-      "copy": "Copy & customise",
-      "placeholders": "Placeholders",
-      "copyName": "My event mail",
-      "shopMails": "Shop mails",
-      "shopMailsHint": "What buyers get after an order – in the design of the default template above. Which mails go out and their texts are set in the shop.",
-      "shopMailsLink": "Shop mails in the shop settings",
-      "create": "Create email template"
+      "create": "Create email template",
+      "unsetDefault": "No longer default",
+      "defaultSet": "Now the default for event and shop mails.",
+      "defaultUnset": "No default any more. Events and the shop use the roots mail.",
+      "empty": "No email templates yet.",
+      "emptyText": "A template is a finished mail with subject and text. Automations, forms, the shop and events send it.",
+      "noMatch": "No template matches.",
+      "usage": "Used in",
+      "usageNone": "Not used anywhere yet.",
+      "used": {
+        "one": "{count} use",
+        "other": "{count} uses"
+      },
+      "activeIn": {
+        "one": "Active in {count} automation",
+        "other": "Active in {count} automations"
+      },
+      "unused": "not used",
+      "uses": {
+        "all": "All",
+        "used": "Used",
+        "unused": "Not used"
+      },
+      "inactive": "Inactive",
+      "usageKinds": {
+        "workflow": "Automation",
+        "confirm": "Form · confirmation mail (double opt-in)",
+        "reply": "Form · thank-you mail",
+        "shop": "Shop · {kind}",
+        "event": "Event",
+        "default": "Default for event and shop mails"
+      },
+      "sample": "Sample data",
+      "width": {
+        "desktop": "Desktop",
+        "phone": "Phone"
+      },
+      "view": {
+        "edit": "Edit",
+        "preview": "Preview"
+      },
+      "testTo": "Test to",
+      "testSend": "Send test",
+      "testSending": "Sending …",
+      "testInvalid": "Enter a valid email address.",
+      "confirmSend": "Send test mail?",
+      "confirmSendHint": "The template goes to the address you entered, filled with the sample data. The subject starts with [Test].",
+      "duplicate": "Duplicate",
+      "copyOf": "{name} (copy)",
+      "deleteBlocked": "Delete blocked: used {count}×",
+      "inUse": "The template is still in use (see “Used in”). You can delete it once nothing uses it.",
+      "confirmNeedsLink": "“{form}” sends this template as its confirmation mail. It needs {confirm_button} or {confirm_link}.",
+      "created": "Template created."
     },
     "eventMail": {
       "greeting": "Hello {name},",
@@ -4118,7 +4159,21 @@
     "createAutomation": "Create automation",
     "confirmDeleteAutomation": "Delete automation?",
     "confirmDeleteAutomationHint": "Mails of this automation that are still waiting won't go out.",
-    "workflowMails": "From Automations (workflows that send emails)"
+    "workflowMails": "From Automations (workflows that send emails)",
+    "startWithTemplate": "Start from a template",
+    "pickTemplate": "Pick a template",
+    "pickTemplateHint": "Subject and text are copied into the new campaign. After that they belong to the campaign.",
+    "samples": {
+      "member": "Membership",
+      "form": "Form",
+      "shop": "Shop",
+      "event": "Event",
+      "firstName": "Erika",
+      "lastName": "Muster",
+      "item": "T-shirt",
+      "formName": "Membership application",
+      "answers": "Name: {name}\n\nEmail: {email}"
+    }
   },
   "editor": {
     "toolbar": "Formatting",
@@ -6345,7 +6400,9 @@
     "events": "Events",
     "finance": "Finance",
     "communication": "Communication",
-    "emails": "Emails"
+    "emails": "Campaigns",
+    "emailTemplates": "Email templates",
+    "emailLog": "Sent"
   },
   "projects": {
     "descriptionPlaceholder": "Add a description …",

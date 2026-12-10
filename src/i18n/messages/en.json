@@ -2946,6 +2946,18 @@
       "saleUnavailable": "No sales for this event (cancelled or deleted).",
       "printCard": "Print card",
       "details": "Details · contact & history"
+    },
+    "gig": {
+      "button": "{type} gig",
+      "confirm": "Book the gig? This changes the person's membership.",
+      "new": "Gig: {type} until {date}",
+      "switch": "Gig: current membership ends on {end}, {type} from {start} until {date}",
+      "extend": "Gig: {type} extended until {date}",
+      "pause": "Gig: no fees until {date}",
+      "done": "The gig for this event is booked.",
+      "blocked": "A later membership already exists. Change it under Members.",
+      "noType": "No membership type is set up for gigs (Members → Settings).",
+      "booked": "Gig booked."
     }
   },
   "shifts": {
@@ -3598,7 +3610,10 @@
     "trashedMany": {
       "one": "Membership moved to the trash.",
       "other": "{count} memberships moved to the trash."
-    }
+    },
+    "gigMonths": "For gigs at the door (months)",
+    "gigMonthsHint": "Empty = off. A gig gives this type for that many months or extends it. Paying members pay no fees for that long. Only one type per organisation.",
+    "gigShort": "Gig: {n} months"
   },
   "forms": {
     "offered": "Offered in this form",

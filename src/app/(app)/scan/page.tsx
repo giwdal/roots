@@ -12,7 +12,7 @@ import { getT } from "@/i18n/server"
 import { getContext } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
 import { memberDoor, type MemberAtDoor } from "@/members/door"
-import { guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo } from "./actions"
+import { doorGig, guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo } from "./actions"
 import { Choice } from "@/components/choice"
 import { DetailList } from "@/components/detail-list"
 import { UrlSheet } from "@/components/url-sheet"
@@ -21,10 +21,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, DiscIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
-import { doorActivationTypes, doorHistory } from "@/members/door-activate"
+import { doorActivationTypes, doorHistory, gigPreview } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
@@ -425,7 +425,25 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
   // the last minute counts as this let-in, so it shows the green "Einlass" with an OK that clears the search.
   const person = member.result === "already" && justNow(member.checked_in_at) ? { ...member, result: "ok" as const } : member
   const running = person.state === "active" || person.state === "upcoming"
-  const [history, types, offer] = await Promise.all([doorHistory(ctx.org.id, who), running ? [] : doorActivationTypes(ctx.org.id), running ? null : doorOffer(ctx.org.id, eventId)])
+  const [history, types, offer, gig] = await Promise.all([
+    doorHistory(ctx.org.id, who),
+    running ? [] : doorActivationTypes(ctx.org.id),
+    running ? null : doorOffer(ctx.org.id, eventId),
+    ctx.modules.has("members") ? gigPreview(ctx.org.id, eventId, who) : null,
+  ])
+  // "DJ-Gig": what it would do, in one line, then the button (gone once this event's gig is booked).
+  const day = (d: string) => t.date(d, { dateStyle: "medium" })
+  const gp = gig?.plan
+  const gigLine =
+    gig && gp
+      ? gp.kind === "new" || gp.kind === "extend"
+        ? t.dynamic(`door.gig.${gp.kind}`, { type: gig.type.name, date: day(gp.ends_on) })
+        : gp.kind === "switch"
+          ? t("door.gig.switch", { type: gig.type.name, end: day(gp.end_on), start: day(gp.starts_on), date: day(gp.ends_on) })
+          : gp.kind === "pause"
+            ? t("door.gig.pause", { date: day(gp.fee_free_until) })
+            : t.dynamic(`door.gig.${gp.kind}`)
+      : null
   const clear = withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })
   const big = "h-14 text-base"
   // New or lost card: print it right here (the org's label printer), before or after letting them in.
@@ -467,6 +485,18 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
         ) : undefined
       }
     >
+      {gig && gp && (
+        <form action={doorGig} className="grid gap-3 rounded-xl border p-4 sm:flex sm:items-center">
+          <input type="hidden" name="event" value={eventId} />
+          <input type="hidden" name="contact" value={who} />
+          <p className="min-w-0 flex-1 text-sm">{gigLine}</p>
+          {gp.kind !== "done" && gp.kind !== "blocked" && (
+            <SubmitButton size="lg" variant="outline" className={big} data-confirm="door.gig.confirm">
+              <DiscIcon /> {t("door.gig.button", { type: gig.type.name })}
+            </SubmitButton>
+          )}
+        </form>
+      )}
       {!running &&
         types.length > 0 &&
         (offer?.methods.length ? (

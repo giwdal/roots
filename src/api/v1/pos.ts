@@ -4,9 +4,10 @@
 import { z } from "zod"
 import { cancelDoorSale, doorOffer, doorSaleStatus, doorSummary, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines } from "@/tickets/door-fields"
-import { activationResult, startActivation } from "@/members/door-activate"
+import { activationResult, bookGig, gigPreview, startActivation } from "@/members/door-activate"
 import { ApiError, endpoint, notFound, uuid, type Endpoint } from "../core"
 import { eventOf } from "./events"
+import type { Db } from "./shared"
 
 const Method = z.enum(DOOR_METHODS).describe("cash = paid at once; qr = `pay_url` for the buyer's phone (show it as a QR code); terminal = sent to the event's card reader")
 const Line = z.object({
@@ -20,6 +21,22 @@ const Pay = z.object({
   status: z.enum(["paid", "pending"]).describe("pending = waiting for the card/QR payment: poll GET /pos/sales/{id}"),
   pay_url: z.string().nullable().describe("QR: the checkout page for the buyer's phone"),
 })
+const GigResult = z.object({
+  type_id: uuid.describe("The org's gig type"),
+  type_name: z.string(),
+  months: z.number().int(),
+  kind: z.enum(["new", "switch", "extend", "pause", "done", "blocked"]),
+  starts_on: z.string().optional().describe("new / switch: start of the gig-type membership"),
+  ends_on: z.string().optional().describe("new / switch / extend: its last day"),
+  end_on: z.string().optional().describe("switch: last day of the free membership it replaces"),
+  fee_free_until: z.string().optional().describe("pause: no fees for periods ending on or before this day"),
+  id: uuid.optional().describe("extend / pause: the membership changed"),
+  end_id: uuid.optional().describe("switch: the membership that ends"),
+})
+const membersOn = async (db: Db, orgId: string) => {
+  const { data: on } = await db.from("org_modules").select("module_key").eq("org_id", orgId).eq("module_key", "members").maybeSingle()
+  if (!on) throw new ApiError(403, "module_disabled", "The members module is off for this organisation.")
+}
 const Status = z.enum(["open", "paid", "failed", "expired", "cancelled", "refunded", "partially_refunded"])
 
 const fail = (e: unknown) => {
@@ -111,6 +128,47 @@ export const endpoints: Endpoint[] = [
         return { order_id: orderId, status: r.status, pay_url: r.status === "pending" ? (r.url ?? null) : null }
       } catch (e) {
         throw e instanceof ApiError ? e : fail(e)
+      }
+    },
+  }),
+  endpoint({
+    method: "GET",
+    path: "/pos/members/{contact_id}/gig",
+    permission: "tickets.scan",
+    tag: "POS",
+    summary: "What a gig (e.g. a DJ set) would do for a contact",
+    description: "Preview of POST /pos/members/{contact_id}/gig, changes nothing. 404 when no membership type has `gig_months` (Members → Settings).",
+    query: z.object({ event_id: uuid }),
+    response: GigResult,
+    async handler({ db, orgId, params, query }) {
+      await eventOf(db, orgId, query.event_id)
+      await membersOn(db, orgId)
+      const p = await gigPreview(orgId, query.event_id, params.contact_id)
+      if (!p) throw notFound()
+      return { type_id: p.type.id, type_name: p.type.name, months: p.type.months, ...p.plan }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/pos/members/{contact_id}/gig",
+    permission: "tickets.scan",
+    tag: "POS",
+    summary: "Book a gig (e.g. a DJ set) for a contact at an event",
+    description:
+      "Uses the org's gig type (the one membership type with `gig_months`). No running membership: that type from today for `gig_months` months (kind new). A free one (e.g. Trial): it ends, the gig type follows (switch). The gig type runs: it is extended by `gig_months` (extend). A paying membership: it stays, and `fee_free_until` moves the same months as whole billing periods past the current period (pause; dues already created stay). Once per event and person: a second call returns kind done. 422 blocked when a later membership exists. Let the person in afterwards with the member check-in.",
+    body: z.object({ event_id: uuid }).strict(),
+    response: GigResult,
+    async handler({ db, orgId, params, body }) {
+      await eventOf(db, orgId, body.event_id)
+      await membersOn(db, orgId)
+      try {
+        const p = await bookGig(orgId, body.event_id, params.contact_id)
+        return { type_id: p.type.id, type_name: p.type.name, months: p.type.months, ...p.plan }
+      } catch (e) {
+        const key = (e as Error).message
+        if (key === "door.gig.noType") throw notFound()
+        if (key === "door.gig.blocked") throw new ApiError(422, "blocked", "A later membership exists for this contact; change it under /memberships first.")
+        throw e
       }
     },
   }),

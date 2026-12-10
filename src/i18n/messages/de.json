@@ -2946,6 +2946,18 @@
       "saleUnavailable": "Für dieses Event ist kein Verkauf möglich (abgesagt oder gelöscht).",
       "printCard": "Karte drucken",
       "details": "Details · Kontakt & Verlauf"
+    },
+    "gig": {
+      "button": "{type}-Gig",
+      "confirm": "Gig eintragen? Das ändert die Mitgliedschaft der Person.",
+      "new": "Gig: {type} bis {date}",
+      "switch": "Gig: laufende Mitgliedschaft endet am {end}, {type} vom {start} bis {date}",
+      "extend": "Gig: {type} verlängert bis {date}",
+      "pause": "Gig: beitragsfrei bis {date}",
+      "done": "Der Gig für dieses Event ist eingetragen.",
+      "blocked": "Eine spätere Mitgliedschaft ist schon angelegt. Ändere sie unter Mitglieder.",
+      "noType": "Keine Mitgliedsart ist für Gigs eingestellt (Mitglieder → Einstellungen).",
+      "booked": "Gig eingetragen."
     }
   },
   "shifts": {
@@ -3598,7 +3610,10 @@
     "trashedMany": {
       "one": "Mitgliedschaft im Papierkorb.",
       "other": "{count} Mitgliedschaften im Papierkorb."
-    }
+    },
+    "gigMonths": "Für Gigs an der Tür (Monate)",
+    "gigMonthsHint": "Leer = aus. Ein Gig gibt diese Art für so viele Monate oder verlängert sie. Zahlende Mitglieder zahlen so lange keinen Beitrag. Nur eine Art pro Organisation.",
+    "gigShort": "Gig: {n} Monate"
   },
   "forms": {
     "offered": "Angeboten in diesem Formular",

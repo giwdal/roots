@@ -55,6 +55,12 @@ test("shopTemplates: frame without {message} stays unchanged", () => {
   assert.equal(r.templates[0].body, "<p>Hi</p>")
 })
 
+test("shopTemplates: blank text creates no template, message removed", () => {
+  const r = shopTemplates({ paid: { message: "  \n ", off: true } }, frame, label, id)
+  assert.equal(r.templates.length, 0)
+  assert.deepEqual(r.mails.paid, { off: true })
+})
+
 test("shopTemplates: message beside an existing template_id is removed", () => {
   const r = shopTemplates({ paid: { template_id: "T", message: "old", off: true } }, frame, label, id)
   assert.equal(r.templates.length, 0)

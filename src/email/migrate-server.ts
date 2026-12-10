@@ -34,7 +34,8 @@ export async function migrateMails() {
     if (!Object.values(mails).some((m) => m && typeof m === "object" && m.message)) continue
     try {
       const t = await orgT(s.org_id)
-      const { data: def } = await db.from("email_templates").select("subject, body, format").eq("org_id", s.org_id).eq("is_default", true).maybeSingle()
+      const { data: def, error: frameError } = await db.from("email_templates").select("subject, body, format").eq("org_id", s.org_id).eq("is_default", true).maybeSingle()
+      if (frameError) throw frameError // retried next run; never fall back to the built-in frame by mistake
       const clean = Object.fromEntries(Object.entries(mails).filter(([, m]) => m && typeof m === "object")) as Record<string, { off?: boolean; message?: string; template_id?: string }>
       const r = shopTemplates(clean, def ?? builtInTemplate(t), (k) => t.dynamic(`store.mailKinds.${k}`), () => crypto.randomUUID())
       const { data: n, error } = await db.rpc("migrate_shop_mails", { p_org: s.org_id, p_templates: r.templates, p_mails: r.mails })

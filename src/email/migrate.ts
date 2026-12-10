@@ -33,7 +33,7 @@ export function shopTemplates(mails: Record<string, Conf>, frame: Frame, label: 
   for (const [kind, conf] of Object.entries(mails)) {
     const { message, ...rest } = conf ?? {}
     out[kind] = rest
-    if (!message || rest.template_id) continue
+    if (!message?.trim() || rest.template_id) continue
     const own = frame.format === "text" ? `${message}\n\n{details}` : `<p>${esc(message).replace(/\r?\n/g, "<br>")}</p>{details}`
     const id = newId()
     templates.push({ id, name: `Shop: ${label(kind)}`, subject: frame.subject, body: frame.body.replaceAll("{message}", () => own), format: frame.format })

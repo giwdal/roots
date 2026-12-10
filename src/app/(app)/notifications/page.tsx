@@ -102,7 +102,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                 const elsewhere = n.org_id && n.org_id !== ctx.org.id
                 return (
                   <li key={n.id} className="flex items-center">
-                    <Link href={`/notifications/${n.id}`} prefetch={false} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 text-sm hover:bg-muted active:bg-muted">
+                    <Row href={`/notifications/${n.id}`} full={!!elsewhere}>
                       <span className={cn("size-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-[var(--link)]")} aria-hidden />
                       {a ? <AreaIcon area={a.key} icon={a.icon} className="size-7" /> : <span className="grid size-7 shrink-0 place-items-center rounded-[0.35rem] bg-muted text-muted-foreground" aria-hidden><BellIcon className="size-4" /></span>}
                       <span className="grid min-w-0 flex-1">
@@ -115,7 +115,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t.date(n.created_at, { hour: "2-digit", minute: "2-digit" })}</span>
-                    </Link>
+                    </Row>
                     <form id={`read-${n.id}`} action={setRead} hidden>
                       <input type="hidden" name="id" value={n.id} />
                       <input type="hidden" name="read" value={n.read_at ? "0" : "1"} />
@@ -144,3 +144,18 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
 
 // Reads session/URL at request time; no static shell needed yet (see AGENTS.md › Cache Components).
 export const instant = false
+
+// Another org's notification is a full page load: the route switches the org, and the whole App (org switcher, nav)
+// must come back in that org, not just the page.
+function Row({ href, full, children }: { href: string; full: boolean; children: React.ReactNode }) {
+  const cls = "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 text-sm hover:bg-muted active:bg-muted"
+  return full ? (
+    <a href={href} className={cls}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} prefetch={false} className={cls}>
+      {children}
+    </Link>
+  )
+}

@@ -20,6 +20,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Placeholders a buyer-mail template can use (`{details}` = items, bank details, pickup …; `{message}` = intro + details). */
 export const SHOP_PLACEHOLDERS = ["name", "email", "org", "number", "total", "amount", "title", "message", "details", "button", "link"] as const
 
+/** True when a picked (non-empty) template id is not one of the org's templates. */
+export const unknownTemplate = (picked: string[], known: Set<string>) => picked.some((id) => id !== "" && !known.has(id))
+
 export type MailConf = { off?: boolean; template_id?: string; message?: string }
 
 /**

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { changeCart, deliveriesFor, paymentsFor, priceCart, readCart, readMails, readProduct, SHOP_PLACEHOLDERS, readShippingRates, readStockMove, readTeamOrder, shippingCents, slugify } from "./fields.ts"
+import { changeCart, deliveriesFor, paymentsFor, priceCart, readCart, readMails, unknownTemplate, readProduct, SHOP_PLACEHOLDERS, readShippingRates, readStockMove, readTeamOrder, shippingCents, slugify } from "./fields.ts"
 
 const A = "11111111-1111-4111-8111-111111111111"
 const V = "22222222-2222-4222-8222-222222222222"
@@ -168,4 +168,11 @@ test("buyer mail settings: template per kind, no new own text", () => {
   assert.deepEqual(readMails({ paid: { message: "new" } }, { paid: { message: "old" }, ready: { message: "r" } }), { paid: { message: "old" }, ready: { message: "r" } })
   assert.deepEqual(readMails(null), {})
   assert.ok(SHOP_PLACEHOLDERS.includes("details") && SHOP_PLACEHOLDERS.includes("amount"))
+})
+
+test("unknownTemplate: a picked id that is not the org's is refused, empty is fine", () => {
+  const known = new Set(["a"])
+  assert.equal(unknownTemplate(["", "a"], known), false)
+  assert.equal(unknownTemplate(["", "b"], known), true)
+  assert.equal(unknownTemplate([], known), false)
 })

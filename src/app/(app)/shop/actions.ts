@@ -7,7 +7,7 @@ import { requirePerm } from "@/lib/context"
 import { removeImage, replaceImage } from "@/lib/images"
 import { moneyCents } from "@/lib/inputs"
 import { back } from "@/lib/back"
-import { MAIL_KINDS, PRODUCT_STATUSES, readMails, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant } from "@/shop/fields"
+import { MAIL_KINDS, PRODUCT_STATUSES, readMails, unknownTemplate, readOptions, readProduct, readShippingRates, readStockMove, readTeamOrder, readVariant } from "@/shop/fields"
 import { bookStock, stockItem } from "@/shop/stock"
 import { DEFAULT_SETTINGS, shopSettings, applyOptions, cancelOrder, createTeamOrder, ensureInvoice, issueMissingInvoices, mail, markOrderPaid, refundShopOrder, setOrderStatus } from "@/shop/server"
 import { deleteTrack, finishTrackUpload, startTrackUpload, updateTrack } from "@/shop/audio"
@@ -268,7 +268,7 @@ export async function saveShopMails(fd: FormData) {
   const [{ data: templates }, s] = await Promise.all([ctx.supabase.from("email_templates").select("id").eq("org_id", ctx.org.id), shopSettings(ctx.org.id)])
   const ids = new Set((templates ?? []).map((x) => x.id))
   const picked = MAIL_KINDS.map((k) => String(fd.get(`template_${k}`) ?? ""))
-  if (picked.some((id) => id && !ids.has(id))) back("/shop/settings#mails", { error: t("store.mailTemplateGone") })
+  if (unknownTemplate(picked, ids)) back("/shop/settings#mails", { error: t("store.mailTemplateGone") })
   const raw = Object.fromEntries(MAIL_KINDS.map((k, i) => [k, { off: fd.get(`send_${k}`) !== "on", template_id: picked[i] || undefined }]))
   const { error } = await patchShop(ctx, { mails: readMails(raw, s.mails) })
   if (error) back("/shop/settings#mails", { error: dbError(t, error) })

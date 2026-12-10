@@ -3,7 +3,7 @@
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 // Places of the org (core settings), used by events, shifts, courses and rentals.
 const PATH = "/settings/locations"

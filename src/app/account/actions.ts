@@ -7,7 +7,7 @@ import { getT } from "@/i18n/server"
 import { authError, dbError } from "@/i18n/translate"
 import { getSession } from "@/lib/context"
 import { MIN_PASSWORD } from "@/lib/inputs"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { eventTypes, personChannels } from "@/events/registry"
 
 // Where the form came from: a settings page (or its sheet) or the standalone /account page.

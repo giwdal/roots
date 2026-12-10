@@ -9,7 +9,7 @@ import { TEST_EVENT, eventTypes } from "@/events/registry"
 import { deliverSoon } from "@/events/worker"
 import { requirePerm } from "@/lib/context"
 import { createAdminClient } from "@/lib/supabase/admin"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/settings/integrations"
 const newSecret = () => `whsec_${randomBytes(24).toString("base64url")}`

@@ -3,7 +3,7 @@
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePlatformAdmin } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { dependents, getModule, missingModules } from "@/modules/registry"
 
 // Platform admins switch modules per org. Turning one on also turns on what it needs;

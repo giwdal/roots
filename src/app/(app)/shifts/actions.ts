@@ -5,7 +5,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { getContext, requirePerm } from "@/lib/context"
 import { fromLocalInput } from "@/lib/time"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { generateSeries } from "@/shifts/server"
 
 const UUID = /^[0-9a-f-]{36}$/

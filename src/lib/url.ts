@@ -1,5 +1,3 @@
-import { redirect, RedirectType } from "next/navigation"
-
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
 export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000"
 
@@ -28,16 +26,6 @@ export const safeNext = (next: unknown) =>
 // Where email links (sign-up confirmation, magic link, password reset) land; `next` is where they continue.
 export const callbackUrl = (next: string) => `${APP_URL}/auth/callback?next=${encodeURIComponent(next)}`
 
-// Server actions report results through the URL (?error= / ?ok=), like every other piece of UI state.
-export function back(path: string, result: { error?: string; ok?: string }): never {
-  const url = new URL(path, "http://x")
-  url.searchParams.delete("error")
-  url.searchParams.delete("ok")
-  for (const [k, v] of Object.entries(result)) if (v) url.searchParams.set(k, v)
-  // Replace, not push (the Server Action default): an action on a page must not leave the same page twice in the
-  // history (Back would seem to do nothing), and after creating or deleting, Back leads past the form / the gone record.
-  redirect(url.pathname + url.search, RedirectType.replace)
-}
 
 // Current search params with changes applied (undefined removes a key), as "?…" for links.
 export function withParams(sp: SearchParams, changes: Record<string, string | undefined>) {

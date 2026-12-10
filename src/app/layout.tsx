@@ -7,6 +7,7 @@ import { messages } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale, getT } from "@/i18n/server";
 import { Toaster } from "@/components/ui/sonner";
+import { Flash } from "@/components/flash";
 import { ServiceWorker } from "@/components/service-worker";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { THEME_SCRIPT } from "@/components/theme-switch";
@@ -63,6 +64,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense>{children}</Suspense>
           </TooltipProvider>
           <Toaster position="top-center" />
+          <Suspense>
+            <Flash />
+          </Suspense>
           <ServiceWorker />
         </I18nProvider>
       </body>

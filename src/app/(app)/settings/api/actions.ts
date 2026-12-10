@@ -6,7 +6,7 @@ import { hashKey } from "@/api/core"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { apiCorePermissions, modules } from "@/modules/registry"
 
 const PATH = "/settings/api"

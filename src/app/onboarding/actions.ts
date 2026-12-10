@@ -5,7 +5,8 @@ import { deliverSoon } from "@/events/worker"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { setActiveOrg, getSession } from "@/lib/context"
-import { back, APP_HOME } from "@/lib/url"
+import { back } from "@/lib/back"
+import { APP_HOME } from "@/lib/url"
 
 export async function createOrg(formData: FormData) {
   const session = await getSession()

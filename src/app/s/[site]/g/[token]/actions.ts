@@ -1,7 +1,8 @@
 "use server"
 
 import { getT } from "@/i18n/server"
-import { back, siteActionPath } from "@/lib/url"
+import { back } from "@/lib/back"
+import { siteActionPath } from "@/lib/url"
 import { addViaLink } from "@/guestlists/server"
 
 // Public: anyone with the link. Validation + quota + open/closed are enforced in guest_link_add().

@@ -7,7 +7,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import type { TablesUpdate } from "@/lib/supabase/types"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { readCourse, readSeries, readSession } from "@/courses/fields"
 
 const UUID = /^[0-9a-f-]{36}$/

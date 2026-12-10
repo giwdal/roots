@@ -4,7 +4,7 @@ import { redirect } from "next/navigation"
 import { getT } from "@/i18n/server"
 import { dbError, type T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { createPage, movePage, restoreVersion, savePage, setIcon, setVisibility, type WikiFail } from "@/wiki/server"
 
 const UUID = /^[0-9a-f-]{36}$/

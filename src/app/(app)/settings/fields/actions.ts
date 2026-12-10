@@ -5,7 +5,7 @@ import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { refreshPublic } from "@/lib/public-cache"
 import * as setup from "@/settings/server"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/settings/fields"
 

@@ -10,7 +10,7 @@ import { customAsForm, loadFields, readCustom } from "@/lib/custom-fields"
 import { formatMoney } from "@/lib/inputs"
 import type { TablesUpdate } from "@/lib/supabase/types"
 import { fromLocalInput } from "@/lib/time"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { FAMILY_DEFAULTS, familyOf, readObject, readRate, readRental } from "@/rentals/fields"
 import * as rentals from "@/rentals/server"
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import { fieldValues, keepSent, restoreFields, toRestore, type Field, type Sent } from "@/lib/form-snapshot"
 import { appRoute } from "@/lib/url"
+import { flashError } from "@/lib/flash"
 import { useBodyFlag } from "@/lib/body-flag"
 import { cn } from "@/lib/utils"
 
@@ -42,7 +43,7 @@ export function SaveBar({ label, always, confirm }: { label?: string; always?: b
     if (!f) return
     try {
       const sent = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "null") as Sent | null
-      const at = { ...here(f), search: query, now: Date.now() }
+      const at = { ...here(f), search: flashError() ? `${query}&error=1` : query, now: Date.now() } // back() reports failures in the flash cookie
       const snap = toRestore(sent, at)
       if (snap) {
         restoreFields(f.elements as unknown as Iterable<Field>, snap)

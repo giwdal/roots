@@ -6,7 +6,7 @@ import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { removeImage, replaceImage } from "@/lib/images"
 import { refreshPublic } from "@/lib/public-cache"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 /** The org's name, edited in place (InlineField). */
 export async function patchOrg(formData: FormData): Promise<{ error?: string }> {

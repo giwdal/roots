@@ -5,7 +5,7 @@ import { getT } from "@/i18n/server"
 import { dbError, type T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { moneyCents } from "@/lib/inputs"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { ACCOUNT_KINDS, readEntry } from "@/cashbook/fields"
 import { bookEntry, closeMonth, reverseEntry, type CashFail } from "@/cashbook/server"
 

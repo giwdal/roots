@@ -4,7 +4,7 @@ import { checkDomain, connectDomain, removeDomain } from "@/domains/server"
 import { deliverSoon } from "@/events/worker"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/website/domain"
 

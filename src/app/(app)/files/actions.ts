@@ -7,7 +7,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { getContext } from "@/lib/context"
 import { FILE_PATH, MAX_FILE_BYTES } from "@/lib/files"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/files"
 const UUID = /^[0-9a-f-]{36}$/

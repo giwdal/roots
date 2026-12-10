@@ -4,7 +4,8 @@ import { redirect } from "next/navigation"
 import { billingReady, checkoutUrl, portalUrl } from "@/billing/stripe-billing"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { APP_URL, back } from "@/lib/url"
+import { back } from "@/lib/back"
+import { APP_URL } from "@/lib/url"
 
 const PATH = "/settings/subscription"
 const here = `${APP_URL}${PATH}`

@@ -3,7 +3,7 @@
 import { grantAccess, inviteUntil, readRights, type ListChoice } from "@/events/access"
 import { getT, orgT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { sendLoginLink } from "@/portal/login"
 
 const UUID = /^[0-9a-f-]{36}$/

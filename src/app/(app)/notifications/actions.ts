@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { getSession } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 export async function markAllRead() {
   const session = await getSession()

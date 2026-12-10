@@ -5,7 +5,7 @@ import { endGranted, grantPlan } from "@/billing/subscriptions"
 import { getT } from "@/i18n/server"
 import { moneyCents } from "@/lib/inputs"
 import { requirePlatformAdmin } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { modules } from "@/modules/registry"
 import { METERS } from "@/billing/plans"
 

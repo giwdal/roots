@@ -6,7 +6,7 @@ import { detectProvider, keyHint, PROVIDERS, type Provider } from "@/assistant/p
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/settings/assistant"
 

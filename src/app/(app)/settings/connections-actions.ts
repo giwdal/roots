@@ -3,7 +3,7 @@
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { createClient } from "@/lib/supabase/server"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 /** Disconnect an AI app: delete the connection (RLS: own, or org.integrations.manage) and, for one's own, the grant. */
 export async function disconnectApp(fd: FormData) {

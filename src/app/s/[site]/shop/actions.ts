@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation"
 import { getT } from "@/i18n/server"
-import { back, siteActionPath, siteUrl } from "@/lib/url"
+import { back } from "@/lib/back"
+import { siteActionPath, siteUrl } from "@/lib/url"
 import { getCart, saveCart } from "@/shop/cart"
 import { changeCart, DELIVERIES, PAYMENTS, type Delivery, type Payment } from "@/shop/fields"
 import { moneyCents } from "@/lib/inputs"

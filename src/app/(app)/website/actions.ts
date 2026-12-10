@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { refreshPublic } from "@/lib/public-cache"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 import { CONTENT_KEYS, discardDraft, publishSite, saveDraft } from "@/site/server"
 
 const here = (fd: FormData) => {

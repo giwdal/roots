@@ -8,7 +8,8 @@ import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { ACTIVE_ORG_COOKIE, getContext } from "@/lib/context"
 import { inviteMember, newInviteToken } from "@/settings/server"
-import { back, APP_HOME } from "@/lib/url"
+import { back } from "@/lib/back"
+import { APP_HOME } from "@/lib/url"
 
 const PATH = "/settings/team"
 

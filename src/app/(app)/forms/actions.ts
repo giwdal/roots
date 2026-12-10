@@ -13,7 +13,7 @@ import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
 import { refreshPublic } from "@/lib/public-cache"
-import { back } from "@/lib/url"
+import { back } from "@/lib/back"
 
 const PATH = "/forms"
 const str = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max) || null

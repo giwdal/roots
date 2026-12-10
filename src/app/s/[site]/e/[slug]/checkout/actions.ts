@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation"
 import { getT } from "@/i18n/server"
-import { back, siteActionPath, siteUrl } from "@/lib/url"
+import { back } from "@/lib/back"
+import { siteActionPath, siteUrl } from "@/lib/url"
 import { buyTickets } from "@/tickets/server"
 import { getSite } from "../../../data"
 

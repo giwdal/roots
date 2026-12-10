@@ -5308,6 +5308,7 @@
     "activeHint": "Active: changes apply to the next steps, also of runs that are waiting right now.",
     "fixBeforeActivate": "Please fix the marked hints first.",
     "fixBeforeSave": "An active automation must be complete – please fix the hints or deactivate it first.",
+    "unknownTemplate": "An email template in this flow does not belong to your organisation.",
     "graphInvalid": "The automation is damaged and can't be saved.",
     "toTrash": "Move to trash",
     "trashed": "Automation moved to trash.",

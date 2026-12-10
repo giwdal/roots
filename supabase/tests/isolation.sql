@@ -1742,7 +1742,7 @@ begin
   end;
 
   -- Mail template migration: behaviour
-  declare v_o1 uuid; v_o2 uuid; v_au uuid; v_au2 uuid; v_s uuid; v_wf uuid; v_wf2 uuid; v_tpl uuid := gen_random_uuid();
+  declare v_o1 uuid; v_o2 uuid; v_au uuid; v_au2 uuid; v_au3 uuid; v_s3 uuid; v_s uuid; v_wf uuid; v_wf2 uuid; v_tpl uuid := gen_random_uuid();
   begin
     insert into public.orgs (name, slug) values ('Org MT1', 'iso-org-mt1') returning id into v_o1;
     insert into public.orgs (name, slug) values ('Org MT2', 'iso-org-mt2') returning id into v_o2;
@@ -1772,6 +1772,14 @@ begin
       '{"nodes": [], "edges": []}', 'n1') is null, 'automations module off: nothing moves';
     assert exists (select 1 from public.email_automations where id = v_au2 and active and workflow_id is null and migrated_at is null), 'automation stays old';
     select count(*) into n from public.email_templates where org_id = v_o2; assert n = 0, 'no template without the module';
+
+    insert into public.email_automations (org_id, name, event_type, delay_minutes, subject, body, active)
+      values (v_o1, 'Auto 3', 'ticket.sold', 30, 'Hi', 'Body', false) returning id into v_au3;
+    insert into public.email_sends (org_id, automation_id, to_email, send_after, status)
+      values (v_o1, v_au3, 'y@isolation.test', now() + interval '1 hour', 'queued') returning id into v_s3;
+    v_wf2 := public.migrate_email_automation(v_au3, jsonb_build_object('id', gen_random_uuid(), 'name', 'T3', 'subject', 'Hi', 'body', 'Body'), '{"nodes": [], "edges": []}', 'n1');
+    assert exists (select 1 from public.email_sends where id = v_s3 and status = 'skipped' and workflow_id is null), 'inactive automation: waiting send is skipped, not moved';
+    assert exists (select 1 from public.workflows where id = v_wf2 and not active), 'inactive automation: workflow stays off';
 
     insert into public.shop_settings (org_id, mails) values (v_o1, '{"paid": {"off": false, "message": "Danke"}}');
     n := public.migrate_shop_mails(v_o1, jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'name', 'Paid', 'subject', 'S', 'body', 'B', 'format', 'rich')),

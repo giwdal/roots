@@ -15,11 +15,19 @@ import { syncTickets } from "@/guestlists/server"
 import { contactVars, memberVars, renderMail } from "@/email/render"
 import { recipient } from "./recipient"
 import { createFormLink, sendFormLink } from "@/forms/links"
-import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
+import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
 type Db = ReturnType<typeof createAdminClient>
+
+/** True when every template a graph's send steps name belongs to the org (App + API). */
+export async function templatesInOrg(db: { from: Db["from"] }, orgId: string, graph: Graph) {
+  const ids = templateIdsOf(graph)
+  if (!ids.length) return true
+  const { data } = await db.from("email_templates").select("id").eq("org_id", orgId).in("id", ids)
+  return (data ?? []).length === ids.length
+}
 type Run = { id: string; org_id: string; workflow_id: string; contact_id: string | null; node_id: string | null; context: Json; log: Json }
 type Row = Record<string, unknown>
 // `trigger` = what started the run ("membership.checked_in"); `event` = the Events module record, if any.

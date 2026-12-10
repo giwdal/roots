@@ -5308,6 +5308,7 @@
     "activeHint": "Aktiv: Änderungen gelten für neue Schritte, auch bei Durchläufen, die gerade warten.",
     "fixBeforeActivate": "Bitte erst die markierten Hinweise beheben.",
     "fixBeforeSave": "Eine aktive Automation muss vollständig sein – bitte die Hinweise beheben oder sie erst deaktivieren.",
+    "unknownTemplate": "Eine E-Mail-Vorlage in diesem Ablauf gehört nicht zu deiner Organisation.",
     "graphInvalid": "Die Automation ist beschädigt und kann nicht gespeichert werden.",
     "toTrash": "In den Papierkorb",
     "trashed": "Automation in den Papierkorb gelegt.",

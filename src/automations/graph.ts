@@ -222,7 +222,7 @@ function hasCycle(g: Graph) {
 }
 
 /** Email templates the graph's send_email nodes use. */
-export const templateIdsOf = (g: Graph) => [...new Set(g.nodes.flatMap((n) => (n.type === "send_email" && typeof n.data.template_id === "string" ? [n.data.template_id] : [])))]
+export const templateIdsOf = (g: Graph) => [...new Set((g?.nodes ?? []).flatMap((n) => (n?.type === "send_email" && typeof n?.data?.template_id === "string" ? [n.data.template_id] : [])))]
 export const triggerOf =(g: Graph) => g.nodes.find((n) => n.type === "trigger")
 /** What a run's context calls its trigger: the event, or "schedule:<object>" for schedules over records. */
 export const triggerKey = (d: Record<string, unknown> | undefined) => (d?.event === "schedule" ? (d.object ? `schedule:${d.object}` : "schedule") : String(d?.event ?? ""))

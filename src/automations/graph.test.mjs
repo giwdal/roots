@@ -24,6 +24,11 @@ it("send_email can use a template instead of subject and body", () => {
   assert.deepEqual(templateIdsOf(two), [T])
 })
 
+it("templateIdsOf survives graphs that are not shaped like a Graph", () => {
+  assert.deepEqual(templateIdsOf({}), [])
+  assert.deepEqual(templateIdsOf({ nodes: [{ id: "a", type: "send_email" }, null] }), [])
+})
+
 it("valid graph and walking it", () => {
   assert.deepEqual(validate(good), [])
   assert.equal(next(good, "c", "yes").id, "w")

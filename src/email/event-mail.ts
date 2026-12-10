@@ -51,6 +51,11 @@ export const TEMPLATE_COLS = "id, name, subject, body, format, is_default, creat
 
 /** Create (no id) or change a template (App + API). Making it the default takes that from the org's previous one. */
 export async function saveTemplate(db: SupabaseClient<Database>, orgId: string, id: string | null, row: Partial<TemplateRow>) {
+  if (row.is_default && id) {
+    // The target must exist before the old default is taken away.
+    const { data: own } = await db.from("email_templates").select("id").eq("id", id).eq("org_id", orgId).maybeSingle()
+    if (!own) return { data: null, error: null }
+  }
   if (row.is_default) {
     const { error } = await db.from("email_templates").update({ is_default: false }).eq("org_id", orgId).eq("is_default", true).neq("id", id ?? "00000000-0000-0000-0000-000000000000")
     if (error) return { data: null, error }

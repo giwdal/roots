@@ -1,11 +1,11 @@
 import { z } from "zod"
-import { Graph, GraphInput, NODE_DATA, NODE_TYPES, OPS, templateIdsOf, triggerOf, validate } from "@/automations/graph"
+import { Graph, GraphInput, NODE_DATA, NODE_TYPES, OPS, triggerOf, validate } from "@/automations/graph"
 import { creatableFor, def, deletableFor, OPS_FOR, objectsFor, RECORD_ACTIONS, RECORD_OBJECTS, recordTrigger, writableFor, type ObjectKey } from "@/automations/objects"
 import { TEMPLATES } from "@/automations/templates"
 import { eventTypes } from "@/events/registry"
 import { messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
-import { scheduleNext } from "@/automations/server"
+import { scheduleNext, templatesInOrg } from "@/automations/server"
 import type { Json } from "@/lib/supabase/types"
 import { ApiError, dbError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { ts, type Db } from "./shared"
@@ -46,10 +46,7 @@ async function workflowOf(db: Db, orgId: string, id: string) {
 }
 // Every template a send step names must belong to the org.
 async function checkTemplates(db: Db, orgId: string, graph: Graph) {
-  const ids = templateIdsOf(graph)
-  if (!ids.length) return
-  const { data } = await db.from("email_templates").select("id").eq("org_id", orgId).in("id", ids)
-  if ((data ?? []).length !== ids.length) throw new ApiError(400, "unknown_template", "Unknown template")
+  if (!(await templatesInOrg(db, orgId, graph))) throw new ApiError(400, "unknown_template", "Unknown template")
 }
 const Input = z.object({ name: z.string().trim().min(1).max(200), description: z.string().max(2000).nullable(), graph: GraphInput.describe("Node positions are optional (laid out automatically)") }).partial().strict()
 const en = createT("en", messages.en)

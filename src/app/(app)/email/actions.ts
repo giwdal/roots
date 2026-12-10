@@ -194,6 +194,7 @@ export async function defaultTemplate(fd: FormData) {
   const { ctx, t } = await manager(TPL)
   const id = str(fd, "id", 36)
   const on = fd.get("on") === "1"
-  const { error } = await saveTemplate(ctx.supabase, ctx.org.id, id, { is_default: on })
+  const { data, error } = await saveTemplate(ctx.supabase, ctx.org.id, id, { is_default: on })
+  if (!error && !data) back(TPL, { error: t("errors.not_allowed") })
   back(`${TPL}/${id}`, error ? { error: dbError(t, error) } : { ok: t(on ? "email.templates.defaultSet" : "email.templates.defaultUnset") })
 }

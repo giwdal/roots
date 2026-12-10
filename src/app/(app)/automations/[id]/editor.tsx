@@ -910,7 +910,7 @@ function Inspector({
           )}
           <p className="text-xs text-muted-foreground">{t("automations.toHint")}</p>
           <SegmentGroup label={t("automations.mailSource")}>
-            <Segment name="mail-source" value="template" label={t("automations.mailTemplate")} checked={mailMode === "template"} disabled={!canEdit} onPick={() => setMailMode("template")} />
+            <Segment name="mail-source" value="template" label={t("automations.mailTemplate")} checked={mailMode === "template"} disabled={!canEdit} onPick={() => (setMailMode("template"), mailMode !== "template" && onChange({ subject: "", body: "" }))} />
             <Segment name="mail-source" value="text" label={t("automations.mailQuick")} checked={mailMode === "text"} disabled={!canEdit} onPick={() => (setMailMode("text"), d.template_id && onChange({ template_id: undefined }))} />
           </SegmentGroup>
           {mailMode === "template" ? (

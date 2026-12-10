@@ -8,7 +8,7 @@ import type { Json } from "@/lib/supabase/types"
 import { back } from "@/lib/back"
 import { Graph, GraphInput, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
 import { def, OBJECTS, objectsFor, parseRecordTrigger, type ObjectKey } from "@/automations/objects"
-import { contextForEvent, dataStep, scheduleNext } from "@/automations/server"
+import { contextForEvent, dataStep, scheduleNext, templatesInOrg } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { TEMPLATES } from "@/automations/templates"
 import { saveTemplate } from "@/email/event-mail"
@@ -61,6 +61,7 @@ export async function saveWorkflow(input: { id: string; name: string; descriptio
   if (!UUID.test(input.id)) return { error: t("errors.invalid_input") }
   const parsed = Graph.safeParse(input.graph)
   if (!parsed.success) return { error: t("automations.graphInvalid") }
+  if (!(await templatesInOrg(ctx.supabase, ctx.org.id, parsed.data))) return { error: t("automations.unknownTemplate") }
   const problems = validate(parsed.data)
   const { data: wf } = await ctx.supabase.from("workflows").select("active").eq("id", input.id).eq("org_id", ctx.org.id).maybeSingle()
   if (!wf) return { error: t("errors.not_allowed") }

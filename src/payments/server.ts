@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { APP_URL } from "@/lib/url"
 import { salesFeeFor } from "@/billing/subscriptions"
 import { salesFee } from "@/billing/pricing"
+import { paymentLabel } from "./label"
 import { readPassOn } from "./fees"
 import { fulfilment, type PaidOrder } from "./fulfilment"
 import type { PaymentProvider } from "./provider"
@@ -118,6 +119,7 @@ export async function startCheckout(orderId: string, urls?: { successUrl?: strin
     applicationFee: order.application_fee,
     customerEmail: order.customer_email,
     label: payLabel(order),
+    description: await paymentLabel(order),
     successUrl,
     cancelUrl,
     expiresAt,

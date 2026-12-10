@@ -31,7 +31,7 @@ export const sumupProvider: PaymentProvider = {
         amount: amount / 100,
         currency: o.currency.toUpperCase(),
         merchant_code: c.merchant_code,
-        description: [o.items.map((i) => `${i.quantity}× ${i.description}`).join(", "), o.label].filter(Boolean).join(" · ").slice(-250),
+        description: o.description?.slice(0, 250) ?? [o.items.map((i) => `${i.quantity}× ${i.description}`).join(", "), o.label].filter(Boolean).join(" · ").slice(-250),
         redirect_url: o.successUrl,
         return_url: sumupWebhookUrl(o.orgId), // status-change webhook
         hosted_checkout: { enabled: true },

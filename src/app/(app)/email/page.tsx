@@ -13,7 +13,6 @@ import { requirePerm } from "@/lib/context"
 import { pageParam, param, withParams } from "@/lib/url"
 import { restoreCampaign } from "./actions"
 import { CampaignBadge } from "./badges"
-import { EmailViews } from "./views"
 
 const STATUSES = ["draft", "scheduled", "sending", "sent"] as const
 
@@ -63,7 +62,11 @@ export default async function CampaignsPage({ searchParams }: PageProps<"/email"
             </ActionsMenu>
           )
         }
-        primary={canManage && !trash ? { href: newHref, label: t("email.newCampaign") } : undefined}
+        primary={
+          canManage && !trash
+            ? { href: newHref, label: t("email.newCampaign"), more: [{ href: `/email/new?template=pick${eventId ? `&event=${eventId}` : ""}`, label: t("email.startWithTemplate") }] }
+            : undefined
+        }
       />
       <Notice error={param(sp, "error")} ok={param(sp, "ok")} />
       <ListToolbar search={(!!any || trash) && <SearchBox q={q} label={t("common.search")} keep={{ ...(trash && { trash: "1" }), ...(status && { status }), ...(eventId && { event: eventId }) }} />}>
@@ -73,7 +76,6 @@ export default async function CampaignsPage({ searchParams }: PageProps<"/email"
             {t("email.buyersOf", { event: ev.title })} <XIcon />
           </Button>
         )}
-        {!trash && <EmailViews t={t} current="campaigns" />}
       </ListToolbar>
       {trash && <p className="text-sm text-muted-foreground">{t("email.trashHint", { days: 30 })}</p>}
       <DataTable

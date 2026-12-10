@@ -140,7 +140,7 @@ export async function searchApp(input: string): Promise<SearchGroup[]> {
     { key: "forms", label: t("forms.nav"), items: (forms.data ?? []).map((f) => ({ id: f.id, title: f.title, href: `/forms/${f.id}` })) },
     { key: "email", label: t("email.nav"), items: [
         ...(campaigns.data ?? []).map((c) => ({ id: c.id, title: c.name, href: `/email/${c.id}` })),
-        ...(mailTemplates.data ?? []).map((c) => ({ id: c.id, title: c.name, detail: t("email.templates.title"), href: `/email/settings?edit=${c.id}` })),
+        ...(mailTemplates.data ?? []).map((c) => ({ id: c.id, title: c.name, detail: t("email.templates.title"), href: `/email/templates/${c.id}` })),
       ] },
     { key: "files", label: t("files.title"), items: (files.data ?? []).map((f) => ({ id: f.id, title: f.name, detail: f.folder ?? undefined, href: `/files?edit=${f.id}` })) },
     { key: "wiki", label: t("wiki.title"), items: (wiki.data ?? []).map((w) => ({ id: w.id, title: w.title, href: `/wiki/${w.id}` })) },

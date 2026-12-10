@@ -4,7 +4,7 @@ import { titled } from "@/lib/title"
 
 export const generateMetadata = titled("email.nav")
 
-// E-Mails: campaigns, automations and the send log are views of one page (<EmailViews>); templates under the gear.
+// Kommunikation › Kampagnen, E-Mail-Vorlagen and Versand (own nav entries); provider settings under the gear.
 export default async function EmailLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePerm("email.view")
   if (!ctx.modules.has("email")) notFound()

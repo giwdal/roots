@@ -11,7 +11,6 @@ import { requirePerm } from "@/lib/context"
 import { pageParam, param, withParams } from "@/lib/url"
 import { contactName } from "@/app/(app)/contacts/fields"
 import { SendBadge } from "../badges"
-import { EmailViews } from "../views"
 
 const BULK = ["campaign", "automation", "workflow"]
 const VIEWS = ["all", "system", "bulk"] as const
@@ -25,7 +24,7 @@ const HREF: Record<string, (id: string) => string> = {
   files: (id) => `/files/${id}`,
   forms: (id) => `/forms/${id}`,
   email_campaigns: (id) => `/email/${id}`,
-  email_automations: (id) => `/email/automations?edit=${id}`,
+  email_automations: () => "/email/templates", // email automations became workflows sending templates
   workflows: (id) => `/automations/${id}`,
 }
 
@@ -78,7 +77,6 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/email/l
             {campaign.name} <XIcon />
           </Button>
         )}
-        <EmailViews t={t} current="log" />
       </ListToolbar>
       <DataTable
         rows={rows}

@@ -100,9 +100,10 @@ export async function nextUrl(orgId: string, site: string, settings: unknown, co
   const portal = async () => (contact && (await portalHasContent(orgId, contact.id)) ? siteActionPath(site, "/portal") : null)
   if ("portal" in n) return portal()
   const db = createAdminClient()
-  const { data: f } = await db.from("forms").select("id, slug").eq("id", n.form).eq("org_id", orgId).eq("status", "published").is("deleted_at", null).maybeSingle()
+  const { data: f } = await db.from("forms").select("id, slug, settings").eq("id", n.form).eq("org_id", orgId).eq("status", "published").is("deleted_at", null).maybeSingle()
   if (!f) return null
-  if (!contact) return siteActionPath(site, `/f/${f.slug}`)
+  // An unknown person can only go on to an open form (a link-only one needs their personal link).
+  if (!contact) return accessOf(f.settings) === "public" ? siteActionPath(site, `/f/${f.slug}`) : null
   const who = contact.email ? `contact_id.eq.${contact.id},email.eq."${contact.email.replace(/"/g, "")}"` : `contact_id.eq.${contact.id}`
   const { count } = await db.from("form_submissions").select("id", { count: "exact", head: true }).eq("form_id", f.id).neq("status", "pending").or(who)
   if (count) return portal()

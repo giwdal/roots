@@ -4,6 +4,7 @@ import { formGate, nextUrl, prefillFor } from "@/forms/links"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getPortalContact } from "@/portal/session"
 import { reconcileOrder } from "@/payments/server"
+import { confirmOf } from "@/forms/public"
 import { getT } from "@/i18n/server"
 import { param } from "@/lib/url"
 import { cachedForm } from "@/lib/public-cache"
@@ -45,7 +46,9 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
     const paid = param(sp, "o")
     if (paid && /^[0-9a-f-]{36}$/.test(paid)) await reconcileOrder(paid).catch(() => null)
     const [{ data: f }, me] = await Promise.all([createAdminClient().from("forms").select("settings").eq("id", form.id).single(), getPortalContact(s.org.id)])
-    const to = await nextUrl(s.org.id, site, f?.settings, me && { id: me.contact.id, email: me.contact.email })
+    // With double opt-in, "done" only means the mail went out: the next step comes after confirming.
+    const waiting = param(sp, "done") === "1" && !!confirmOf(f?.settings)
+    const to = waiting ? null : await nextUrl(s.org.id, site, f?.settings, me && { id: me.contact.id, email: me.contact.email })
     if (to) redirect(to)
   }
   const confirmToken = param(sp, "c")

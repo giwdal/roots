@@ -9,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { earliestEnd, type Interval } from "@/members/dues"
 import { IdCard } from "@/members/id-card"
 import { pickCurrent } from "@/members/assign"
+import { pauseNote } from "@/members/pause-note"
 import { sitePath } from "@/lib/url"
 import type { SectionProps } from "../sections"
 
@@ -20,7 +21,7 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
   const [{ data: all }, { data: creditor }, { data: card }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, member_no, starts_on, ends_on, iban, account_holder, fee_cents, fee_interval, payment_method, fee_free_until, paused_from, paused_until, types:membership_types(name, fee_cents, interval, notice_months, additional)")
+      .select("id, member_no, starts_on, ends_on, iban, account_holder, fee_cents, fee_interval, payment_method, fee_free_until, paused_from, paused_until, paused_by, types:membership_types(name, fee_cents, interval, notice_months, additional)")
       .eq("org_id", orgId)
       .eq("contact_id", contact.id)
       .is("deleted_at", null)
@@ -28,8 +29,21 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
     db.from("member_settings").select("creditor_name, creditor_id, card_label").eq("org_id", orgId).maybeSingle(),
     db.from("contacts").select("member_code").eq("id", contact.id).eq("org_id", orgId).maybeSingle(),
   ])
-  const m = pickCurrent((all ?? []).map((r) => ({ ...r, additional: r.types?.additional })), today())
+  const rows = (all ?? []).map((r) => ({ ...r, additional: !!r.types?.additional }))
+  // The member's own membership is the paying one; an additional one only shows as an extra line (so nothing is hidden).
+  const m = pickCurrent(rows.filter((r) => !r.additional), today()) ?? pickCurrent(rows, today())
   if (!m) return null
+  const extra = rows.length > 1 ? pickCurrent(rows.filter((r) => r.additional && r.id !== m.id), today()) : null
+  const extraLive = extra && (!extra.ends_on || extra.ends_on >= today()) ? extra : null
+  const pauseRows = rows.map((r) => ({ id: r.id, member_no: r.member_no, type: r.types?.name ?? null, paused_from: r.paused_from, paused_until: r.paused_until, paused_by: r.paused_by }))
+  const pauseLine = (id: string) => {
+    const row = pauseRows.find((r) => r.id === id)!
+    const { by, pauses } = pauseNote(row, pauseRows, today())
+    return [
+      by && t(row.paused_until ? "membership.pauseBecause" : "membership.pauseBecauseOpen", { date: row.paused_until ? t.date(row.paused_until) : "", type: by.type ?? "–" }),
+      ...pauses.map((o) => t(o.paused_until ? "membership.pausesOther" : "membership.pausesOtherOpen", { type: o.type ?? "–", number: o.member_no ?? "", date: o.paused_until ? t.date(o.paused_until) : "" })),
+    ].filter(Boolean)
+  }
   const { data: dues } = await db.from("member_dues").select("id, description, amount_cents, due_on, status").eq("org_id", orgId).eq("membership_id", m.id).neq("status", "cancelled").order("due_on", { ascending: false }).limit(20)
   const now = today()
   const fee = m.fee_cents ?? m.types?.fee_cents ?? 0 // own fee, else the type's
@@ -63,6 +77,17 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
   if (tab === "membership")
     return (
       <section className="grid gap-6">
+        {extraLive && (
+          <div className={box}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-medium">{extraLive.types?.name}</h2>
+              <Badge variant="outline">{extraLive.ends_on ? t("membership.state.ending", { date: t.date(extraLive.ends_on) }) : t("membership.state.active")}</Badge>
+            </div>
+            {pauseLine(extraLive.id).map((x) => (
+              <p key={x as string} className="text-sm text-muted-foreground">{x}</p>
+            ))}
+          </div>
+        )}
         <div className={box}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-semibold">{t("portal.membership")}</h2>
@@ -79,6 +104,9 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
             <dd>{m.member_no}</dd>
             <dt className="text-muted-foreground">{t("membership.since")}</dt>
             <dd>{t.date(m.starts_on)}</dd>
+            {pauseLine(m.id).map((x) => (
+              <p key={x as string} className="text-muted-foreground sm:col-span-2">{x}</p>
+            ))}
             <dt className="text-muted-foreground">{t("portal.payment")}</dt>
             <dd>{m.payment_method && m.payment_method !== "sepa" ? t.dynamic(`membership.paymentMethods.${m.payment_method}`) : m.iban ? t("portal.debitFrom", { iban: `${m.iban.slice(0, 4)} •••• ${m.iban.slice(-4)}` }) : t("portal.noDebit")}</dd>
           </dl>

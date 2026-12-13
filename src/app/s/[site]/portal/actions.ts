@@ -68,7 +68,10 @@ async function member(fd: FormData) {
     .eq("contact_id", me.contact.id)
     .is("deleted_at", null)
     .order("starts_on", { ascending: false })
-  const m = pickCurrent((all ?? []).map((r) => ({ ...r, additional: r.types?.additional })), new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }))
+  const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  const rows = (all ?? []).map((r) => ({ ...r, additional: !!r.types?.additional }))
+  // Cancel / bank details act on the paying membership; an additional one only when it is the only kind there is.
+  const m = pickCurrent(rows.filter((r) => !r.additional), day) ?? pickCurrent(rows, day)
   return { ...s, t, db, me, m }
 }
 const notify = (db: ReturnType<typeof createAdminClient>, orgId: string, m: { id: string; member_no: string | null }, name: string, what: string) =>

@@ -77,3 +77,10 @@ test("pauseNote: finds who paused and who is paused", () => {
   assert.deepEqual(pauseNote(dj, [full], today).pauses.map((x) => x.id), ["f"])
   assert.equal(pauseNote({ ...full, paused_until: "2026-12-01" }, [dj], today).by, null)
 })
+
+test("pauseNote: a pause that starts later shows nothing yet", () => {
+  const r = (x) => ({ id: "a", member_no: "1", type: "T", paused_from: null, paused_until: null, paused_by: null, ...x })
+  const full = r({ id: "f", paused_from: "2027-01-01", paused_until: "2027-06-01", paused_by: "dj" })
+  assert.equal(pauseNote(full, [r({ id: "dj" })], today).by, null)
+  assert.deepEqual(pauseNote(r({ id: "dj" }), [full], today).pauses, [])
+})

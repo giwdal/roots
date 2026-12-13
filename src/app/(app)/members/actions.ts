@@ -205,8 +205,10 @@ export async function resetMemberCode(fd: FormData) {
 export async function trashMembership(fd: FormData) {
   const { ctx, t } = await manager()
   const id = str(fd, "id", 36) ?? ""
+  const { data: m } = await ctx.supabase.from("memberships").select("contact_id").eq("id", id).eq("org_id", ctx.org.id).maybeSingle()
   const { error } = await ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })
   if (error) back(`${PATH}/${id}`, { error: dbError(t, error) })
+  if (m) await members.applyPauseToDues(ctx.supabase, ctx.org.id, m.contact_id)
   back(PATH, { ok: t("membership.trashed") })
 }
 
@@ -214,8 +216,10 @@ export async function trashMembership(fd: FormData) {
 export async function bulkTrashMemberships(fd: FormData) {
   const { ctx, t } = await manager()
   const ids = pickedIds(fd)
+  const { data: ms } = await ctx.supabase.from("memberships").select("contact_id").in("id", ids).eq("org_id", ctx.org.id)
   const results = await Promise.all(ids.map((id) => ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })))
   const error = results.find((r) => r.error)?.error
+  await Promise.all([...new Set(ms?.map((m) => m.contact_id))].map((c) => members.applyPauseToDues(ctx.supabase, ctx.org.id, c)))
   back(PATH, error ? { error: dbError(t, error) } : { ok: t("membership.trashedMany", { count: ids.length }) })
 }
 

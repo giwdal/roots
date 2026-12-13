@@ -11,7 +11,7 @@ import { sendOrgEmail } from "@/lib/org-email"
 import type { Database } from "@/lib/supabase/types"
 import { siteUrl } from "@/lib/url"
 import type { CustomValues } from "@/lib/custom-fields"
-import { billable, collectible, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
+import { billable, collectible, duesAfterPause, earliestEnd, periodFee, periods, type Interval, type ProrateBy } from "./dues"
 import { IMPORT_FIELDS, readMember, type MemberRow } from "./fields"
 import { pain008 } from "./sepa"
 import { asLabel, cardDymoXml, cardPdf, DEFAULT_LABEL, type LabelKey } from "./card-pdf"
@@ -41,7 +41,7 @@ export function periodLabel(interval: Interval, start: string) {
 
 /** Every readable column of memberships. IBAN, BIC and account holder are not among them: read them with `bankOf()` (#37). */
 export const MEMBERSHIP_COLS =
-  "id, org_id, contact_id, type_id, number, member_no, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, mandate_ref, mandate_signed_on, has_mandate, note, custom, meta, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by"
+  "id, org_id, contact_id, type_id, number, member_no, starts_on, ends_on, paused_from, paused_until, paused_by, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, mandate_ref, mandate_signed_on, has_mandate, note, custom, meta, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by"
 export type Bank = { account_holder: string | null; iban: string | null; bic: string | null }
 export const NO_BANK: Bank = { account_holder: null, iban: null, bic: null }
 
@@ -131,6 +131,8 @@ export async function insertMembership(db: Db, orgId: string, contactId: string,
       amount_cents: m.types.entry_fee_cents,
       due_on: input.starts_on,
     })
+  const pause = await applyPauseToDues(db, orgId, contactId)
+  if ("error" in pause) return pause
   return { id: m.id }
 }
 
@@ -140,7 +142,7 @@ export async function updateMembership(db: Db, orgId: string, id: string, input:
   const low = await checkFee(db, orgId, input)
   if (low) return low
   // Mandate reference: as entered, else the existing one, else derived from the member number (like the insert trigger).
-  const { data: cur } = await db.from("memberships").select("number, mandate_ref").eq("id", id).eq("org_id", orgId).maybeSingle()
+  const { data: cur } = await db.from("memberships").select("number, mandate_ref, contact_id").eq("id", id).eq("org_id", orgId).maybeSingle()
   if (!cur) return fail("errors.not_allowed", { missing: true })
   const ref = input.mandate_ref ?? cur.mandate_ref ?? `M${String(cur.number ?? 0).padStart(6, "0")}`
   const { error } = await db
@@ -148,24 +150,28 @@ export async function updateMembership(db: Db, orgId: string, id: string, input:
     .update({ ...r.row, mandate_ref: r.row.iban ? ref : null })
     .eq("id", id)
     .eq("org_id", orgId)
-  return error ? dbFail(error) : { id }
+  if (error) return dbFail(error)
+  const pause = await applyPauseToDues(db, orgId, cur.contact_id)
+  return "error" in pause ? pause : { id }
 }
 
 /** Cancel: end on the given date, or the earliest date the notice period allows (never before the start). */
 export async function endMembership(db: Db, orgId: string, id: string, endsOn: string | null): Promise<Fail | { endsOn: string }> {
-  const { data: m } = await db.from("memberships").select("starts_on, types:membership_types(interval, notice_months)").eq("id", id).eq("org_id", orgId).maybeSingle()
+  const { data: m } = await db.from("memberships").select("starts_on, contact_id, types:membership_types(interval, notice_months)").eq("id", id).eq("org_id", orgId).maybeSingle()
   if (!m?.types) return fail("errors.not_allowed", { missing: true })
   const end = endsOn ?? earliestEnd(today(), m.types.notice_months, m.types.interval as Interval)
   if (end < m.starts_on) return fail("membership.endBeforeStart")
   const { error } = await db.from("memberships").update({ ends_on: end }).eq("id", id).eq("org_id", orgId)
-  return error ? dbFail(error) : { endsOn: end }
+  if (error) return dbFail(error)
+  const pause = await applyPauseToDues(db, orgId, m.contact_id)
+  return "error" in pause ? pause : { endsOn: end }
 }
 
 /** Pause from `from` (default today) until `until` (open = until resumed). Fees skip periods fully inside it; the end date stays. */
 export async function pauseMembership(db: Db, orgId: string, id: string, p: { from: string | null; until: string | null; reason: string | null }): Promise<Fail | { from: string; until: string | null }> {
   const from = p.from ?? today()
   if (p.until && p.until < from) return fail("membership.pauseInvalid")
-  const { error } = await db.from("memberships").update({ paused_from: from, paused_until: p.until, pause_reason: p.reason }).eq("id", id).eq("org_id", orgId)
+  const { error } = await db.from("memberships").update({ paused_from: from, paused_until: p.until, paused_by: null, pause_reason: p.reason }).eq("id", id).eq("org_id", orgId)
   return error ? dbFail(error) : { from, until: p.until }
 }
 
@@ -175,7 +181,7 @@ export async function resumeMembership(db: Db, orgId: string, id: string): Promi
   if (!m?.paused_from) return fail("membership.notPaused")
   const now = today()
   const yesterday = new Date(Date.parse(now) - 86_400_000).toISOString().slice(0, 10)
-  const row = m.paused_from >= now ? { paused_from: null, paused_until: null, pause_reason: null } : { paused_until: yesterday }
+  const row = m.paused_from >= now ? { paused_from: null, paused_until: null, paused_by: null, pause_reason: null } : { paused_until: yesterday, paused_by: null }
   const { error } = await db.from("memberships").update(row).eq("id", id).eq("org_id", orgId)
   return error ? dbFail(error) : { id }
 }
@@ -188,7 +194,7 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
   const [{ data: members }, { data: settings }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, starts_on, ends_on, paused_from, paused_until, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by)")
+      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by)")
       .eq("org_id", orgId)
       .is("deleted_at", null)
       .lte("starts_on", to)
@@ -216,7 +222,7 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
   })
   // ponytail: existing check per run over ≤ a few thousand rows; chunk the .in() if a Verein has more members.
   const { data: existing } = wanted.length
-    ? await db.from("member_dues").select("membership_id, period_start").eq("org_id", orgId).eq("kind", "fee").gte("period_start", from).lte("period_start", to)
+    ? await db.from("member_dues").select("membership_id, period_start").eq("org_id", orgId).eq("kind", "fee").neq("status", "cancelled").gte("period_start", from).lte("period_start", to)
     : { data: [] }
   const have = new Set(existing?.map((d) => `${d.membership_id}:${d.period_start}`))
   const rows = wanted.filter((r) => !have.has(`${r.membership_id}:${r.period_start}`))
@@ -225,6 +231,46 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
     if (error) return dbFail(error)
   }
   return { count: rows.length }
+}
+
+/**
+ * Open fees of a contact's paying memberships follow a pause by an additional membership (`paused_by`): fees touching the
+ * pause are cancelled, a partly paused period gets a new fee for its unpaused days. Safe to run any time (no pause = nothing).
+ */
+export async function applyPauseToDues(db: Db, orgId: string, contactId: string): Promise<Fail | { cancelled: number; added: number; paidInPause: boolean }> {
+  const [{ data: ms, error }, { data: settings }] = await Promise.all([
+    db
+      .from("memberships")
+      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval), dues:member_dues(id, kind, period_start, status, run_id)")
+      .eq("org_id", orgId)
+      .eq("contact_id", contactId)
+      .is("deleted_at", null)
+      .not("paused_by", "is", null),
+    db.from("member_settings").select("due_day").eq("org_id", orgId).maybeSingle(),
+  ])
+  if (error) return dbFail(error)
+  const dueDay = String(settings?.due_day ?? 15).padStart(2, "0")
+  const cancel: string[] = []
+  const add: { org_id: string; membership_id: string; kind: "fee"; description: string; amount_cents: number; period_start: string; due_on: string }[] = []
+  let paidInPause = false
+  for (const m of ms ?? []) {
+    if (!m.types || !m.paused_by) continue
+    const interval = (m.fee_interval ?? m.types.interval) as Interval
+    const r = duesAfterPause(m.dues ?? [], { ...m, paused_by: m.paused_by }, m.fee_cents ?? m.types.fee_cents, interval)
+    cancel.push(...r.cancel)
+    paidInPause ||= r.paidInPause
+    for (const a of r.add)
+      add.push({ org_id: orgId, membership_id: m.id, kind: "fee", description: `${m.types.name} ${periodLabel(interval, a.period_start)}`.slice(0, 140), amount_cents: a.amount_cents, period_start: a.period_start, due_on: `${a.period_start.slice(0, 8)}${dueDay}` })
+  }
+  if (cancel.length) {
+    const { error: e } = await db.from("member_dues").update({ status: "cancelled" }).in("id", cancel).eq("org_id", orgId)
+    if (e) return dbFail(e)
+  }
+  if (add.length) {
+    const { error: e } = await db.from("member_dues").insert(add)
+    if (e) return dbFail(e)
+  }
+  return { cancelled: cancel.length, added: add.length, paidInPause }
 }
 
 /** One-off levy (Umlage) for all members active on the due date, optionally only those with a tag. */

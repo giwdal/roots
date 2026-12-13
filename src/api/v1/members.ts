@@ -108,6 +108,7 @@ const Membership = z.object({
   ends_on: day.nullable(),
   paused_from: day.nullable().describe("Pause start; no fees for periods fully inside the pause"),
   paused_until: day.nullable().describe("Pause end (null with paused_from = until resumed)"),
+  paused_by: uuid.nullable().describe("The membership whose additional type pauses this one; null = no pause or a pause set by hand"),
   pause_reason: z.string().nullable(),
   paused: z.boolean().describe("Paused today"),
   fee_cents: z.number().int().nullable().describe("Own fee per interval in cents (null = the type's fee)"),
@@ -122,7 +123,7 @@ const Membership = z.object({
   created_at: ts,
   updated_at: ts,
 })
-const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, has_mandate, mandate_ref, note, created_at, updated_at"
+const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, paused_by, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, has_mandate, mandate_ref, note, created_at, updated_at"
 type MembershipRow = { has_mandate: boolean | null; starts_on: string; ends_on: string | null; paused_from: string | null; paused_until: string | null } & Record<string, unknown>
 const membershipOut = ({ has_mandate, ...m }: MembershipRow) => {
   const now = berlinToday()
@@ -583,8 +584,13 @@ export const endpoints: Endpoint[] = [
     summary: "Delete a membership (to the trash)",
     description: "Soft delete, restorable for 30 days. Its dues stay. To end a membership use POST /members/{id}/end.",
     response: Ok,
-    async handler({ db, params }) {
+    async handler({ db, orgId, params }) {
+      const { data: m } = await db.from("memberships").select("contact_id").eq("id", params.id).eq("org_id", orgId).maybeSingle()
       await trashRow(db, "public.memberships", params.id)
+      if (m) {
+        const r = await members.applyPauseToDues(db, orgId, m.contact_id)
+        if ("error" in r) fail(r)
+      }
       return { ok: true as const }
     },
   }),

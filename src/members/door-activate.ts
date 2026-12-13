@@ -1,28 +1,62 @@
-// Door activation (#54): any contact without a running membership pays at the door and becomes a member of any active
-// type (the card shows their history, the box office decides). This only creates the door order; the membership is
-// created once it is paid (fulfilment → activate_membership()). Removing a sign-up tag (e.g. Pre-Trial) is an automation.
+// Door → "Mitgliedschaft setzen" (#54): the person's card lists every active type the signed-in person may assign
+// (membership_types.assign_roles), with what setting it does (rules in src/members/assign.ts). A type that costs
+// something today is paid at the door: startActivation() only creates the door order, the membership is created once it
+// is paid (fulfilment → activate_membership()). A free one is created or extended at once (assignAtDoor()).
 // Server side (service role; callers check tickets.scan + the members module). Shared by the door screen and the API.
 import { orgT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { activationFailed } from "@/members/door"
 import { activationDues, firstPayment, type Interval } from "@/members/dues"
-import { gigPlan, type GigMembership } from "@/members/gig"
-import { periodLabel, today } from "@/members/server"
+import { assignPlan, type AssignMembership, type AssignPlan } from "@/members/assign"
+import { applyPauseToDues, periodLabel, today } from "@/members/server"
 import { cancelCollect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
 
 const db = () => createAdminClient()
 
+const TYPE_COLS = "id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents, term_months, additional, assign_roles, active"
+type Type = { id: string; name: string; fee_cents: number; interval: string; prorate: boolean; prorate_by: string; entry_fee_cents: number; term_months: number | null; additional: boolean; assign_roles: string[] | null }
+
+/** Which types `userId` may assign: same rule as can_assign_type() (the service role has no person, so it is checked here). */
+async function assigner(orgId: string, userId: string | null) {
+  const [{ data: admin }, { data: me }] = await Promise.all([
+    db().from("platform_admins").select("user_id").eq("user_id", userId ?? "").maybeSingle(),
+    db().from("org_members").select("role_id, roles(is_owner)").eq("org_id", orgId).eq("user_id", userId ?? "").maybeSingle(),
+  ])
+  return (t: { assign_roles: string[] | null }) => !t.assign_roles || !!admin || !!me?.roles?.is_owner || (!!me?.role_id && t.assign_roles.includes(me.role_id))
+}
+
+/** The contact's memberships for assignPlan(), plus the running additional one (it pauses a paying type set now). */
+async function contactMemberships(orgId: string, contactId: string) {
+  const { data } = await db().from("memberships").select("id, type_id, starts_on, ends_on, fee_cents, fee_interval, meta, types:membership_types(additional, fee_cents, interval)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null)
+  const day = today()
+  const ms: AssignMembership[] = (data ?? []).map((m) => ({
+    id: m.id,
+    type_id: m.type_id,
+    starts_on: m.starts_on,
+    ends_on: m.ends_on,
+    additional: !!m.types?.additional,
+    paying: (m.fee_cents ?? m.types?.fee_cents ?? 0) > 0 && (m.fee_interval ?? m.types?.interval ?? "none") !== "none",
+    door_event: (m.meta as { door_event?: string } | null)?.door_event ?? null,
+  }))
+  const add = ms.find((m) => m.additional && m.starts_on <= day && (!m.ends_on || m.ends_on >= day))
+  return { day, ms, meta: (id: string) => ((data ?? []).find((m) => m.id === id)?.meta ?? {}) as Record<string, unknown>, add }
+}
+
+/** What setting `type` costs today (entry + first fee; a paying type set while an additional one runs starts paused). */
+const duesOf = (type: Type, day: string, add?: AssignMembership) =>
+  activationDues(type, day, add && !type.additional ? { paused_from: add.starts_on, paused_until: add.ends_on, paused_by: add.id } : undefined)
+
 /** Creates the door order for an activation; throws message keys (door.activate.notAllowed). */
 export async function startActivation(a: { orgId: string; eventId: string; contactId: string; typeId: string; soldBy: string | null }): Promise<string> {
-  const day = today()
-  const [{ data: contact }, { data: type }, { data: memberships }] = await Promise.all([
+  const [{ data: contact }, { data: type }, { day, ms, add }, may] = await Promise.all([
     db().from("contacts").select("id, first_name, last_name, email").eq("id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null).maybeSingle(),
-    db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents, active").eq("id", a.typeId).eq("org_id", a.orgId).maybeSingle(),
-    db().from("memberships").select("type_id, ends_on").eq("contact_id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null),
+    db().from("membership_types").select(TYPE_COLS).eq("id", a.typeId).eq("org_id", a.orgId).maybeSingle(),
+    contactMemberships(a.orgId, a.contactId),
+    assigner(a.orgId, a.soldBy),
   ])
-  // Same rule as activate_membership(): an active type, no running or future membership.
-  if (!contact || !type?.active || memberships?.some((m) => !m.ends_on || m.ends_on >= day)) throw new Error("door.activate.notAllowed")
+  // Same rule as activate_membership(): an active type, no overlap (only with exactly one additional type).
+  if (!contact || !type?.active || !may(type) || assignPlan({ today: day, eventId: a.eventId, type, memberships: ms }).kind !== "new") throw new Error("door.activate.notAllowed")
 
   // An earlier try for this person (QR left open, page reloaded, second device, API retry) is stopped first, so they
   // can't pay twice for one membership.
@@ -40,7 +74,7 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ")
 
   const t = await orgT(a.orgId)
-  const dues = activationDues(type, day).map((d) => ({
+  const dues = duesOf(type, day, add).map((d) => ({
     ...d,
     description: (d.kind === "entry" ? t("membership.entryFeeText", { type: type.name }) : `${type.name} ${periodLabel(type.interval as Interval, d.period_start!)}`).slice(0, 140),
   }))
@@ -57,16 +91,50 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
   })
 }
 
-/** The org's membership types the door can activate into, with what an activation costs today (entry + first fee). */
-export async function doorActivationTypes(orgId: string) {
-  const { data } = await db().from("membership_types").select("id, name, fee_cents, interval, prorate, prorate_by, entry_fee_cents").eq("org_id", orgId).eq("active", true).order("name")
-  const day = today()
-  // What makes up the amount, for the button and the line above: entry fee, first (pro-rata) fee up to the period's
-  // end, then the regular fee per interval.
-  return (data ?? []).map((x) => {
+/** The active types `userId` may assign, each with what setting it does today and what it costs (entry + first fee). */
+export async function doorAssignTypes(orgId: string, userId: string | null, eventId: string, contactId: string) {
+  const [{ data }, { day, ms, add }, may] = await Promise.all([
+    db().from("membership_types").select(TYPE_COLS).eq("org_id", orgId).eq("active", true).order("name"),
+    contactMemberships(orgId, contactId),
+    assigner(orgId, userId),
+  ])
+  return (data ?? []).filter(may).map((x) => {
+    const plan: AssignPlan = assignPlan({ today: day, eventId, type: x, memberships: ms })
+    const dues = plan.kind === "new" ? duesOf(x, day, add) : []
     const p = firstPayment(x, day)
-    return { id: x.id, name: x.name, total: activationDues(x, day).reduce((s, d) => s + d.amount_cents, 0), entry: p.entry, fee: p.fee, until: p.fee > 0 ? (p.period?.end ?? null) : null, regular: x.fee_cents, interval: x.interval }
+    const fee = dues.find((d) => d.kind === "fee")?.amount_cents ?? 0
+    // For the line above the pay buttons: entry fee, first (pro-rata) fee up to the period's end, then the regular fee.
+    return { id: x.id, name: x.name, total: dues.reduce((s, d) => s + d.amount_cents, 0), entry: x.entry_fee_cents, fee, until: fee > 0 ? (p.period?.end ?? null) : null, regular: x.fee_cents, interval: x.interval, plan }
   })
+}
+
+/**
+ * Sets a type for the contact at this event (throws door.assign.* / door.activate.* keys). Costs something today: the
+ * door order (startActivation), paid like a sale. Else the membership is created or extended at once, marked with the
+ * event (`meta.door_event`: a second tap the same evening changes nothing), and open dues follow a pause it starts.
+ */
+export async function assignAtDoor(a: { orgId: string; userId: string | null; eventId: string; contactId: string; typeId: string }): Promise<{ orderId: string } | { membershipId: string }> {
+  const [{ data: type }, { day, ms, meta, add }, may] = await Promise.all([
+    db().from("membership_types").select(TYPE_COLS).eq("id", a.typeId).eq("org_id", a.orgId).eq("active", true).maybeSingle(),
+    contactMemberships(a.orgId, a.contactId),
+    assigner(a.orgId, a.userId),
+  ])
+  if (!type || !may(type)) throw new Error("door.assign.notAllowed")
+  const plan = assignPlan({ today: day, eventId: a.eventId, type, memberships: ms })
+  if (plan.kind === "blocked") throw new Error("door.assign.blocked")
+  if (plan.kind === "done") return { membershipId: ms.find((m) => m.type_id === type.id && m.door_event === a.eventId)!.id }
+  if (plan.kind === "new" && duesOf(type, day, add).length) return { orderId: await startActivation({ orgId: a.orgId, eventId: a.eventId, contactId: a.contactId, typeId: type.id, soldBy: a.userId }) }
+  const check = ({ data, error }: { data: { id: string } | null; error: { message: string } | null }) => {
+    if (error || !data) throw new Error(error?.message.includes("membership_overlap") ? "door.assign.blocked" : error?.message.includes("type_not_assignable") ? "door.assign.notAllowed" : (error?.message ?? "errors.generic"))
+    return data
+  }
+  const m = () => db().from("memberships")
+  const id =
+    plan.kind === "extend"
+      ? check(await m().update({ ends_on: plan.ends_on, meta: { ...meta(plan.id), door_event: a.eventId } }).eq("id", plan.id).eq("org_id", a.orgId).select("id").single()).id
+      : check(await m().insert({ org_id: a.orgId, contact_id: a.contactId, type_id: type.id, starts_on: plan.starts_on, ends_on: plan.ends_on, meta: { door_event: a.eventId } }).select("id").single()).id
+  await applyPauseToDues(db(), a.orgId, a.contactId)
+  return { membershipId: id }
 }
 
 /** After payment: why a door activation order created no membership (null = it did, or not an activation). */
@@ -96,51 +164,4 @@ export async function doorHistory(orgId: string, contactId: string) {
     ...(os ?? []).map((o) => ({ kind: "order" as const, date: o.placed_at ?? o.created_at, label: `#${o.number}`, detail: o.status })),
   ].sort((a, b) => b.date.localeCompare(a.date))
   return { email: c.email, phone: c.phone, tags: c.tags, since: c.created_at, items: items.slice(0, 12) }
-}
-
-// ---------- Door → "DJ-Gig" (rules in src/members/gig.ts) ----------
-
-/** What a gig would do for this contact today (null = the org has no gig type). Service role; callers check tickets.scan. */
-export async function gigPreview(orgId: string, eventId: string, contactId: string) {
-  const [{ data: type }, { data: ms }] = await Promise.all([
-    db().from("membership_types").select("id, name, gig_months").eq("org_id", orgId).eq("active", true).not("gig_months", "is", null).maybeSingle(),
-    db().from("memberships").select("id, type_id, starts_on, ends_on, fee_cents, fee_interval, fee_free_until, meta, types:membership_types(fee_cents, interval)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null),
-  ])
-  if (!type?.gig_months) return null
-  const day = today()
-  const r = (ms ?? []).find((m) => m.starts_on <= day && (!m.ends_on || m.ends_on >= day))
-  const running: GigMembership | null = r
-    ? {
-        id: r.id,
-        type_id: r.type_id,
-        starts_on: r.starts_on,
-        ends_on: r.ends_on,
-        interval: (r.fee_interval ?? r.types?.interval ?? "none") as Interval,
-        fee_cents: r.fee_cents ?? r.types?.fee_cents ?? 0,
-        fee_free_until: r.fee_free_until,
-        gig_event: (r.meta as { gig_event?: string } | null)?.gig_event ?? null,
-      }
-    : null
-  const upcoming = (ms ?? []).some((m) => m.starts_on > day)
-  const plan = gigPlan({ today: day, eventId, gigTypeId: type.id, months: type.gig_months, running, upcoming })
-  return { type: { id: type.id, name: type.name, months: type.gig_months }, meta: (r?.meta ?? {}) as Record<string, unknown>, plan }
-}
-
-/** Books the gig (throws door.gig.* keys) and returns what it did. The same event's gig twice changes nothing. */
-export async function bookGig(orgId: string, eventId: string, contactId: string) {
-  const p = await gigPreview(orgId, eventId, contactId)
-  if (!p) throw new Error("door.gig.noType")
-  const { plan } = p
-  if (plan.kind === "blocked") throw new Error("door.gig.blocked")
-  const meta = { ...p.meta, gig_event: eventId } // remembers the event, so a second tap doesn't add another gig
-  const check = ({ error }: { error: { message: string } | null }) => {
-    if (error) throw new Error(error.message.includes("membership_overlap") ? "door.gig.blocked" : error.message)
-  }
-  const m = () => db().from("memberships")
-  if (plan.kind === "pause") check(await m().update({ fee_free_until: plan.fee_free_until, meta }).eq("id", plan.id).eq("org_id", orgId))
-  if (plan.kind === "extend") check(await m().update({ ends_on: plan.ends_on, meta }).eq("id", plan.id).eq("org_id", orgId))
-  if (plan.kind === "switch") check(await m().update({ ends_on: plan.end_on }).eq("id", plan.end_id).eq("org_id", orgId))
-  if (plan.kind === "new" || plan.kind === "switch")
-    check(await m().insert({ org_id: orgId, contact_id: contactId, type_id: p.type.id, starts_on: plan.starts_on, ends_on: plan.ends_on, meta: { gig_event: eventId } }))
-  return p
 }

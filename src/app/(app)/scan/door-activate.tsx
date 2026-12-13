@@ -3,29 +3,31 @@
 import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { BanknoteIcon, CheckCircle2Icon, CreditCardIcon, QrCodeIcon, XCircleIcon } from "lucide-react"
-import { Segment, SegmentGroup } from "@/components/choice"
+import { SubmitButton } from "@/components/submit-button"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/client"
 import type { DoorMethod } from "@/tickets/door-fields"
-import { doorActivate, doorActivationFailed, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
+import type { AssignPlan } from "@/members/assign"
+import { doorActivate, doorActivationFailed, doorAssign, doorCancel, doorPay, doorStatus, type DoorPay } from "./actions"
 import { CashStep } from "./cash-step"
 import { doorChanged } from "./door-stats"
 
-type Option = { id: string; name: string; total: number; entry: number; fee: number; until: string | null; regular: number; interval: string }
+type Option = { id: string; name: string; total: number; entry: number; fee: number; until: string | null; regular: number; interval: string; plan: AssignPlan }
 type Phase = { kind: "choose" } | { kind: "cash"; orderId?: string } | { kind: "waiting"; orderId: string; qr?: string } | { kind: "done"; name: string } | { kind: "failed"; orderId?: string; error: string }
 
 const ICONS = { cash: BanknoteIcon, qr: QrCodeIcon, terminal: CreditCardIcon }
 
-// Door → Kontakte: a contact without a running membership picks a type, pays (cash, QR, terminal) and is then let in as a
-// member of that type. The membership is created by the payment (src/members/door-activate.ts), the check-in here.
+// Door → Kontakte → "Mitgliedschaft setzen": one row per type the person at the door may assign, with what it does. A
+// free one is set at once (doorAssign, asks first); one that costs something today is paid here (cash, QR, terminal) and
+// the payment creates the membership (src/members/door-activate.ts). Letting in is its own step on the card.
 export function DoorActivate({ eventId, contactId, name, options, methods, provider }: { eventId: string; contactId: string; name: string; options: Option[]; methods: DoorMethod[]; provider: string | null }) {
   const t = useT()
   const router = useRouter()
   const providerName = provider === "sumup" ? "SumUp" : provider === "stripe" ? "Stripe" : ""
   const methodLabel = (m: DoorMethod) => (m !== "cash" && providerName ? t.dynamic(`door.sale.via.${m}`, { provider: providerName }) : t.dynamic(`door.sale.method.${m}`))
   const money = (cents: number) => (cents ? t.money(cents) : t("door.activate.free"))
-  // Several types: none picked, so nobody books the alphabetically first one by mistake.
-  const [typeId, setTypeId] = useState(options.length === 1 ? options[0].id : "")
+  // The type being paid for ("" = the list).
+  const [typeId, setTypeId] = useState("")
   const type = options.find((o) => o.id === typeId)
   // "10,00 € Aufnahmegebühr · 10,00 € bis 31.12., danach 30,00 € pro Quartal"
   const breakdown = (o: Option) =>
@@ -33,6 +35,17 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       o.entry > 0 && t("door.activate.entry", { price: money(o.entry) }),
       o.fee > 0 && o.until && t("door.activate.firstFee", { price: money(o.fee), date: t.date(o.until, { day: "2-digit", month: "2-digit" }), regular: money(o.regular), interval: t.dynamic(`membership.intervals.${o.interval}`) }),
     ].filter(Boolean).join(" · ")
+  const day = (d: string) => t.date(d, { dateStyle: "medium" })
+  const preview = (o: Option) => {
+    const p = o.plan
+    if (p.kind === "extend") return t("door.assign.extend", { type: o.name, date: day(p.ends_on) })
+    if (p.kind !== "new") return t.dynamic(`door.assign.${p.kind}`)
+    return [
+      p.ends_on ? t("door.assign.new", { type: o.name, date: day(p.ends_on) }) : t("door.assign.newOpen", { type: o.name }),
+      p.pauses.length > 0 && (p.pauses[0].until ? t("door.assign.pause", { date: day(p.pauses[0].until) }) : t("door.assign.pauseOpen")),
+      o.total > 0 && money(o.total),
+    ].filter(Boolean).join(" · ")
+  }
   const [phase, setPhase] = useState<Phase>({ kind: "choose" })
   const [error, setError] = useState("")
   const [pending, start] = useTransition()
@@ -161,32 +174,66 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
       </div>
     )
 
+  if (!type)
+    return (
+      <div className="grid gap-3 rounded-xl border p-4">
+        <p className="text-sm font-medium">{t("door.assign.title")}</p>
+        <ul className="grid gap-3">
+          {options.map((o) => {
+            const can = o.plan.kind === "new" || o.plan.kind === "extend"
+            const paid = o.plan.kind === "new" && o.total > 0
+            return (
+              <li key={o.id} className="grid gap-2 sm:flex sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{o.name}</p>
+                  <p className="text-sm text-muted-foreground">{preview(o)}</p>
+                  {paid && !methods.length && <p className="text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>}
+                </div>
+                {can &&
+                  (paid ? (
+                    methods.length > 0 && (
+                      <Button size="lg" variant="outline" className="h-12" disabled={pending} onClick={() => setTypeId(o.id)}>
+                        {t("door.activate.pay")}
+                      </Button>
+                    )
+                  ) : (
+                    <form action={doorAssign} className="grid">
+                      <input type="hidden" name="event" value={eventId} />
+                      <input type="hidden" name="contact" value={contactId} />
+                      <input type="hidden" name="type" value={o.id} />
+                      <SubmitButton size="lg" variant="outline" className="h-12" data-confirm="door.assign.confirm">
+                        {t("door.assign.set")}
+                      </SubmitButton>
+                    </form>
+                  ))}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    )
+
   return (
     <div className="grid gap-4 rounded-xl border p-5">
       <div className="grid gap-1">
         <p className="text-xl font-semibold">{name}</p>
-        <p className="text-muted-foreground">{type ? t("door.activate.action", { type: type.name, price: money(type.total) }) : t("door.activate.pickFirst")}</p>
-        {type && type.total > 0 && <p className="text-sm text-muted-foreground">{breakdown(type)}</p>}
+        <p className="text-muted-foreground">{t("door.activate.action", { type: type.name, price: money(type.total) })}</p>
+        <p className="text-sm text-muted-foreground">{[preview(type), breakdown(type)].filter(Boolean).join(" · ")}</p>
       </div>
-      {options.length > 1 && (
-        <SegmentGroup label={t("door.activate.pick")}>
-          {options.map((o) => (
-            <Segment key={o.id} name="door-activate-type" value={o.id} label={`${o.name} · ${money(o.total)}${o.until ? ` ${t("door.activate.until", { date: t.date(o.until, { day: "2-digit", month: "2-digit" }) })}` : ""}`} defaultChecked={o.id === typeId} onPick={setTypeId} />
-          ))}
-        </SegmentGroup>
-      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-2 sm:grid-cols-3">
-        {/* Free: one button; collect() marks a 0 € order paid with any method. */}
-        {(!type || type.total ? methods : methods.slice(0, 1)).map((m) => {
+        {methods.map((m) => {
           const Icon = ICONS[m]
           return (
-            <Button key={m} size="lg" className="h-12" disabled={pending || !type} onClick={() => choose(m)}>
-              <Icon /> {!type || type.total ? methodLabel(m) : t("door.activate.pay")}
+            <Button key={m} size="lg" className="h-12" disabled={pending} onClick={() => choose(m)}>
+              <Icon /> {methodLabel(m)}
             </Button>
           )
         })}
       </div>
+      <Button variant="ghost" size="lg" className="h-12" disabled={pending} onClick={() => (setError(""), setTypeId(""))}>
+        {t("door.sale.cancel")}
+      </Button>
     </div>
   )
 }

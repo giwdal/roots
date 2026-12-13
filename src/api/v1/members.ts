@@ -123,7 +123,7 @@ const Membership = z.object({
   fee_cents: z.number().int().nullable().describe("Own fee per interval in cents (null = the type's fee)"),
   fee_interval: Interval.nullable().describe("Own interval (null = the type's)"),
   payment_method: z.enum(["sepa", "transfer", "cash", "paypal", "other"]).nullable().describe("null = SEPA when a mandate is on file, else transfer. Only SEPA members go into SEPA runs"),
-  fee_free_until: day.nullable().describe("No fees for periods ending on or before this date (e.g. a DJ voucher)"),
+  fee_free_until: day.nullable().describe("No fees for periods ending on or before this date (e.g. a voucher)"),
   custom: Custom.describe("Custom fields of the org for memberships"),
   active: z.boolean().describe("Started and not ended (today)"),
   has_mandate: z.boolean().describe("SEPA direct debit mandate on file (bank details are not exposed)"),

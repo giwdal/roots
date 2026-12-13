@@ -2715,14 +2715,11 @@
     "activate": {
       "action": "Activate: {type} · {price}",
       "free": "free",
-      "notAllowed": "This person already has a running membership.",
-      "pick": "Membership type",
-      "pickFirst": "Pick a membership type, then take the payment.",
+      "notAllowed": "This membership type isn't possible for this person here (a running membership, or not allowed).",
       "pay": "Collect",
       "done": "Activated and let in: {name}",
       "noMethods": "No payment method is set up at the door for this event (Tickets → Door sales).",
       "failedUsed": "Paid, but no membership was created (already a running membership). Please give the money back.",
-      "until": "until {date}",
       "entry": "{price} entry fee",
       "firstFee": "{price} until {date}, then {regular} per {interval}"
     },
@@ -2949,17 +2946,20 @@
       "printCard": "Print card",
       "details": "Details · contact & history"
     },
-    "gig": {
-      "button": "{type} gig",
-      "confirm": "Book the gig? This changes the person's membership.",
-      "new": "Gig: {type} until {date}",
-      "switch": "Gig: current membership ends on {end}, {type} from {start} until {date}",
-      "extend": "Gig: {type} extended until {date}",
-      "pause": "Gig: no fees until {date}",
-      "done": "The gig for this event is booked.",
-      "blocked": "A later membership already exists. Change it under Members.",
-      "noType": "No membership type is set up for gigs (Members → Settings).",
-      "booked": "Gig booked."
+    "assign": {
+      "title": "Set a membership",
+      "set": "Set",
+      "confirm": "Set this membership? This changes the person's memberships. Open dues of a paused membership are cancelled.",
+      "new": "{type} until {date}",
+      "newOpen": "{type} from today, no end",
+      "extend": "{type} extended until {date}",
+      "pause": "running membership paused until {date}",
+      "pauseOpen": "running membership paused",
+      "done": "Already set at this event.",
+      "blocked": "Not possible: another membership runs or is already planned.",
+      "notAllowed": "Your role may not assign this membership type.",
+      "changed": "This membership type costs something now. Open the card again and collect.",
+      "saved": "Membership set."
     }
   },
   "shifts": {

@@ -5,7 +5,7 @@ import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { refresh } from "next/cache"
 import { back } from "@/lib/back"
-import { activationResult, bookGig, startActivation } from "@/members/door-activate"
+import { activationResult, assignAtDoor, startActivation } from "@/members/door-activate"
 import { isMemberCode, memberDoor, memberDoorList, queuedMember, type MemberAtDoor } from "@/members/door"
 import { cancelDoorSale, doorSaleStatus, doorStats, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines, type DoorMethod } from "@/tickets/door-fields"
@@ -219,21 +219,25 @@ export async function memberDoorCheckIn(fd: FormData) {
   back(here, { error: t.dynamic(`door.member.${r!.result}`) })
 }
 
-/** Door → "DJ-Gig" on the person's card: gives / extends the org's gig type, or makes a paying member's next periods free. */
-export async function doorGig(fd: FormData) {
+/** Door → "Mitgliedschaft setzen" on the person's card, for a type that costs nothing today (paid ones: doorActivate). */
+export async function doorAssign(fd: FormData) {
   const ctx = await requirePerm("tickets.scan")
   const t = await getT()
   const event = String(fd.get("event") ?? "")
   const contact = String(fd.get("contact") ?? "")
+  const type = String(fd.get("type") ?? "")
   const here = `/scan?${new URLSearchParams({ event, tab: "members", q: String(fd.get("q") ?? ""), who: contact })}`
-  if (!ctx.modules.has("members") || !/^[0-9a-f-]{36}$/.test(event) || !/^[0-9a-f-]{36}$/.test(contact)) back(here, { error: t("errors.invalid_input") })
+  if (!ctx.modules.has("members") || ![event, contact, type].every((x) => /^[0-9a-f-]{36}$/.test(x))) back(here, { error: t("errors.invalid_input") })
+  let r: Awaited<ReturnType<typeof assignAtDoor>>
   try {
-    await bookGig(ctx.org.id, event, contact)
+    r = await assignAtDoor({ orgId: ctx.org.id, userId: ctx.userId, eventId: event, contactId: contact, typeId: type })
   } catch (e) {
     const key = (e as Error).message
-    back(here, { error: key.startsWith("door.gig.") ? t.dynamic(key) : dbError(t, e as { message: string }) })
+    back(here, { error: /^door\.(assign|activate)\./.test(key) ? t.dynamic(key) : dbError(t, e as { message: string }) })
   }
-  back(here, { ok: t("door.gig.booked") })
+  // It costs something now (changed since the card was shown): the card offers the payment.
+  if ("orderId" in r!) back(here, { error: t("door.assign.changed") })
+  back(here, { ok: t("door.assign.saved") })
 }
 
 // Door → Verkauf tab: sell tickets / free amounts and collect them (cash, QR on the buyer's phone, card terminal).

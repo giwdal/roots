@@ -14,8 +14,12 @@ async function duesPaid(o: PaidOrder) {
 // Door activation (src/members/door-activate.ts): the membership + its paid dues come into being now, once.
 const isActivation = (o: PaidOrder) => !!(o.metadata as { activate?: unknown } | null)?.activate
 async function activate(o: PaidOrder) {
-  const { error } = await createAdminClient().rpc("activate_membership", { p_order: o.id })
+  const db = createAdminClient()
+  const { data, error } = await db.rpc("activate_membership", { p_order: o.id })
   if (error) throw error
+  // A new membership can start or end a pause (additional types): open dues of the person follow.
+  const contact = (o.metadata as { activate?: { contact_id?: string } }).activate?.contact_id
+  if (data && contact) await (await import("@/members/server")).applyPauseToDues(db, o.org_id, contact)
 }
 // Money back for an activation: the membership ends today, its dues are cancelled (not reopened: no reminders).
 async function refundActivation(o: PaidOrder) {

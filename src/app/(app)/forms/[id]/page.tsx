@@ -30,7 +30,7 @@ export default async function FormBuilderPage({ params, searchParams }: PageProp
     formHeader(ctx, id, "builder", param(sp, "new")),
     loadFields(ctx.supabase, ctx.org.id, "contacts"),
     ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
-    ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name"),
+    ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).eq("self_service", true).order("name"),
     ctx.supabase.from("forms").select("id, title").eq("org_id", ctx.org.id).neq("id", id).is("deleted_at", null).order("title").limit(50),
     ctx.supabase.from("email_templates").select("id, name, subject, body").eq("org_id", ctx.org.id).order("name"),
   ])

@@ -4,6 +4,7 @@ import { ChevronRightIcon, Trash2Icon } from "lucide-react"
 import { ActionsMenu, MenuSubmit } from "@/components/actions-menu"
 import { AllOrSome } from "@/components/all-or-some"
 import { Choice } from "@/components/choice"
+import { MultiSelect, type MultiOption } from "@/components/multi-select"
 import { CopyButton } from "@/components/copy-button"
 import { Notice } from "@/components/notice"
 import { NumberRangeFields } from "@/components/number-range-form"
@@ -35,12 +36,13 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
   const t = await getT()
   const sp = await searchParams
   const now = today()
-  const [{ data: settings }, { data: range }, { data: types }, { data: active }, { data: eventTypes }] = await Promise.all([
+  const [{ data: settings }, { data: range }, { data: types }, { data: active }, { data: eventTypes }, { data: roles }] = await Promise.all([
     ctx.supabase.from("member_settings").select("*").eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("number_ranges").select("format, next_number, yearly_reset").eq("org_id", ctx.org.id).eq("kind", "member").maybeSingle(),
     ctx.supabase.from("membership_types").select("*").eq("org_id", ctx.org.id).order("name"),
     ctx.supabase.from("memberships").select("type_id").eq("org_id", ctx.org.id).is("deleted_at", null).lte("starts_on", now).or(`ends_on.is.null,ends_on.gte.${now}`),
     ctx.supabase.from("event_types").select("id, name, active").eq("org_id", ctx.org.id).order("name"),
+    ctx.supabase.from("roles").select("id, name").eq("org_id", ctx.org.id).order("created_at"),
   ])
   const counts = new Map<string, number>()
   for (const m of active ?? []) counts.set(m.type_id, (counts.get(m.type_id) ?? 0) + 1)
@@ -66,7 +68,8 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
                   x.notice_months ? t("membership.noticeShortValue", { n: x.notice_months }) : null,
                   x.prorate && t.dynamic(`membership.prorateBy.${x.prorate_by}`),
                   x.visit_limit ? t("membership.visitLimitShort", { n: x.visit_limit }) : null,
-                  x.gig_months ? t("membership.gigShort", { n: x.gig_months }) : null,
+                  x.term_months ? t("membership.assign.termShort", { n: x.term_months }) : null,
+                  x.additional ? t("membership.assign.additionalShort") : null,
                   x.visit_limit && x.visit_event_types
                     ? t("membership.countRuleShort", { types: t.list(x.visit_event_types.map((id) => eventTypes?.find((e) => e.id === id)?.name ?? "?")) })
                     : null,
@@ -142,14 +145,14 @@ export default async function MembersSettingsPage({ searchParams }: PageProps<"/
               <input type="hidden" name="id" value={edit.id} />
             </form>
           )}
-          <TypeForm t={t} type={edit} eventTypes={eventTypes ?? []} />
+          <TypeForm t={t} type={edit} eventTypes={eventTypes ?? []} roles={(roles ?? []).map((r) => ({ value: r.id, label: t.pick(r.name) }))} />
         </UrlSheet>
       )}
     </Page>
   )
 }
 
-function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_types">; eventTypes: { id: string; name: string; active: boolean }[] }) {
+function TypeForm({ t, type, eventTypes, roles }: { t: T; type?: Tables<"membership_types">; eventTypes: { id: string; name: string; active: boolean }[]; roles: MultiOption[] }) {
   const counted = type?.visit_event_types ?? []
   // Inactive types only show while this membership type still counts them.
   const offered = eventTypes.filter((e) => e.active || counted.includes(e.id))
@@ -209,11 +212,6 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
           <Label htmlFor={`t-visits-${id}`}>{t("membership.visitLimit")}</Label>
           <TypedInput kind="number" id={`t-visits-${id}`} name="visit_limit" min={1} max={1000} defaultValue={type?.visit_limit ?? ""} placeholder="∞" />
         </div>
-        <div className="grid content-start gap-2">
-          <Label htmlFor={`t-gig-${id}`}>{t("membership.gigMonths")}</Label>
-          <TypedInput kind="number" id={`t-gig-${id}`} name="gig_months" min={1} max={36} defaultValue={type?.gig_months ?? ""} />
-          <p className="text-xs text-muted-foreground">{t("membership.gigMonthsHint")}</p>
-        </div>
         {offered.length > 0 && (
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm font-medium">{t("membership.countRule")}</legend>
@@ -221,6 +219,31 @@ function TypeForm({ t, type, eventTypes }: { t: T; type?: Tables<"membership_typ
           </fieldset>
         )}
       </div>
+      <Section title={t("membership.assign.section")}>
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor={`t-roles-${id}`}>{t("membership.assign.roles")}</Label>
+            <MultiSelect name="assign_roles" id={`t-roles-${id}`} options={roles} defaultValue={type?.assign_roles ?? []} placeholder={t("membership.assign.rolesPlaceholder")} />
+            <p className="text-xs text-muted-foreground">{t("membership.assign.rolesHint")}</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" name="self_service" value="on" defaultChecked={type?.self_service ?? true} />
+            {t("membership.assign.selfService")}
+          </label>
+          <div className="grid content-start gap-2">
+            <Label htmlFor={`t-term-${id}`}>{t("membership.assign.term")}</Label>
+            <TypedInput kind="number" id={`t-term-${id}`} name="term_months" min={1} max={120} defaultValue={type?.term_months ?? ""} />
+            <p className="text-xs text-muted-foreground">{t("membership.assign.termHint")}</p>
+          </div>
+          <div className="grid gap-1">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-primary" name="additional" value="on" defaultChecked={type?.additional ?? false} aria-describedby={`t-add-hint-${id}`} />
+              {t("membership.assign.additional")}
+            </label>
+            <p id={`t-add-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.assign.additionalHint")}</p>
+          </div>
+        </div>
+      </Section>
       <SaveBar label={type ? undefined : t("membership.createType")} always={!type} />
     </form>
   )

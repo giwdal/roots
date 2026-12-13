@@ -3613,9 +3613,19 @@
       "one": "Membership moved to the trash.",
       "other": "{count} memberships moved to the trash."
     },
-    "gigMonths": "For gigs at the door (months)",
-    "gigMonthsHint": "Empty = off. A gig gives this type for that many months or extends it. Paying members pay no fees for that long. Only one type per organisation.",
-    "gigShort": "Gig: {n} months"
+    "assign": {
+      "section": "Assignment and term",
+      "roles": "Who may give this type?",
+      "rolesPlaceholder": "Everyone who manages memberships",
+      "rolesHint": "Empty = everyone who may manage memberships. Owners always may.",
+      "selfService": "Customers may choose it",
+      "term": "Term (months)",
+      "termHint": "Empty = open-ended. New memberships end this many months after they start. Existing ones stay unchanged.",
+      "additional": "Runs in addition",
+      "additionalHint": "May run next to another membership. While it runs, the person's paying memberships pause.",
+      "termShort": "{n} months term",
+      "additionalShort": "additional"
+    }
   },
   "forms": {
     "offered": "Offered in this form",

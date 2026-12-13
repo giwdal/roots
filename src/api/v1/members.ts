@@ -43,9 +43,12 @@ const MembershipType = z.object({
   prorate: z.boolean(),
   prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
-  gig_months: z.number().int().nullable().describe("The org's gig type (one per org): a gig at the door (POST /pos/members/{contact_id}/gig) gives this type for that many months; null = not the gig type"),
+  assign_roles: z.array(uuid).nullable().describe("Roles (ids from the org's roles) that may give this type to a person; null = everyone who may manage memberships. Owners always may"),
+  self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area); false = only the team gives it"),
+  term_months: z.number().int().nullable().describe("Fixed term in months: a new membership of this type gets an end date that many months after its start; null = open-ended"),
+  additional: z.boolean().describe("Runs in addition to another membership: it may overlap one, and while it runs the person's paying memberships pause"),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, gig_months"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, assign_roles, self_service, term_months, additional"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -59,7 +62,10 @@ const TypeInput = z
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
     prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
-    gig_months: z.number().int().min(1).max(36).nullable().describe("Make this the gig type (e.g. DJ): months a gig at the door gives; null = off. Only one type per org"),
+    assign_roles: z.array(uuid).max(50).nullable().describe("Roles that may give this type to a person (ids of this organisation's roles); null or [] = everyone who may manage memberships. Owners always may"),
+    self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area)"),
+    term_months: z.number().int().min(1).max(120).nullable().describe("Fixed term in months for new memberships of this type (end date = start + term); null = open-ended. Existing memberships keep their end date"),
+    additional: z.boolean().describe("Runs in addition to another membership: may overlap one and pauses the person's paying memberships while it runs"),
   })
   .partial()
   .strict()
@@ -83,7 +89,10 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
   ...(b.active !== undefined && { active: b.active }),
-  ...(b.gig_months !== undefined && { gig_months: b.gig_months }),
+  ...(b.assign_roles !== undefined && { assign_roles: b.assign_roles?.length ? b.assign_roles : null }),
+  ...(b.self_service !== undefined && { self_service: b.self_service }),
+  ...(b.term_months !== undefined && { term_months: b.term_months }),
+  ...(b.additional !== undefined && { additional: b.additional }),
 })
 
 const maskIban = (iban: string | null) => (iban ? `${iban.slice(0, 4)}…${iban.slice(-4)}` : null)

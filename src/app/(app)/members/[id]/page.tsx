@@ -29,7 +29,7 @@ import { earliestEnd, INTERVALS, paidUntil, type Interval } from "@/members/dues
 import { bankOf, MEMBERSHIP_COLS, NO_BANK, PAYMENT_METHODS, type Bank } from "@/members/server"
 import { IdCard } from "@/members/id-card"
 import { DueBadge, isOverdueDue, MemberStateBadge, memberState } from "../badges"
-import { DateField, Field, MandateFields, MembershipFields, TYPE_COLS, type Type } from "../membership-parts"
+import { assignableTypes, DateField, Field, MandateFields, MembershipFields, TYPE_COLS, type Type } from "../membership-parts"
 import { bulkDues, endMembership, patchMembership, pauseMembership, resetMemberCode, restoreMembership, resumeMembership, saveMembership, saveMembershipBank, sendReminders, setDueStatus, trashMembership } from "../actions"
 
 type Ctx = Awaited<ReturnType<typeof requirePerm>>
@@ -333,7 +333,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
         <UrlSheet params={["edit"]} title={name}>
           <form action={saveMembership} className="grid gap-6">
             <input type="hidden" name="id" value={m.id} />
-            <MembershipFields t={t} types={types} m={m} defs={defs} />
+            <MembershipFields t={t} types={await assignableTypes(ctx.supabase, ctx.org.id, types, m.type_id)} m={m} defs={defs} />
             <SaveBar />
           </form>
         </UrlSheet>

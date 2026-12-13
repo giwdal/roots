@@ -260,10 +260,16 @@ export async function saveType(fd: FormData) {
       const n = Math.floor(Number(fd.get("visit_limit")))
       return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit
     })(),
-    gig_months: (() => {
-      const n = Math.floor(Number(fd.get("gig_months")))
-      return n >= 1 ? Math.min(36, n) : null // empty = not the gig type
+    assign_roles: (() => {
+      const ids = fd.getAll("assign_roles").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v))
+      return ids.length ? ids : null // empty = everyone who manages memberships; the DB checks the roles belong to the org
     })(),
+    self_service: fd.get("self_service") === "on",
+    term_months: (() => {
+      const n = Math.floor(Number(fd.get("term_months")))
+      return n >= 1 ? Math.min(120, n) : null // empty = open-ended
+    })(),
+    additional: fd.get("additional") === "on",
   }
   const { error } = id
     ? await ctx.supabase.from("membership_types").update(row).eq("id", id).eq("org_id", ctx.org.id)

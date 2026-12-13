@@ -3613,9 +3613,19 @@
       "one": "Mitgliedschaft im Papierkorb.",
       "other": "{count} Mitgliedschaften im Papierkorb."
     },
-    "gigMonths": "Für Gigs an der Tür (Monate)",
-    "gigMonthsHint": "Leer = aus. Ein Gig gibt diese Art für so viele Monate oder verlängert sie. Zahlende Mitglieder zahlen so lange keinen Beitrag. Nur eine Art pro Organisation.",
-    "gigShort": "Gig: {n} Monate"
+    "assign": {
+      "section": "Vergabe und Laufzeit",
+      "roles": "Wer darf diese Art vergeben?",
+      "rolesPlaceholder": "Alle, die Mitgliedschaften verwalten",
+      "rolesHint": "Leer = alle, die Mitgliedschaften verwalten dürfen. Inhaber:innen dürfen immer.",
+      "selfService": "Kunden dürfen wählen",
+      "term": "Laufzeit (Monate)",
+      "termHint": "Leer = unbefristet. Neue Mitgliedschaften enden so viele Monate nach dem Start. Bestehende bleiben unverändert.",
+      "additional": "Läuft zusätzlich",
+      "additionalHint": "Darf neben einer anderen Mitgliedschaft laufen. Solange sie läuft, pausieren die zahlenden Mitgliedschaften der Person.",
+      "termShort": "{n} Monate Laufzeit",
+      "additionalShort": "zusätzlich"
+    }
   },
   "forms": {
     "offered": "Angeboten in diesem Formular",

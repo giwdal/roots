@@ -16,6 +16,11 @@ import { type CustomValues, type FieldDef } from "@/lib/custom-fields"
 
 export type Type = Pick<Tables<"membership_types">, "id" | "name" | "fee_cents" | "fee_is_minimum" | "interval" | "notice_months" | "active" | "entry_fee_cents">
 export const TYPE_COLS = "id, name, fee_cents, fee_is_minimum, interval, notice_months, active, entry_fee_cents"
+/** Types this person may give: one `can_assign_type` call per type, in one round (types are few); `keep` stays (the record's own type). */
+export async function assignableTypes<T extends { id: string }>(db: { rpc: (fn: "can_assign_type", args: { p_org: string; p_type: string }) => PromiseLike<{ data: boolean | null }> }, orgId: string, types: T[], keep?: string): Promise<T[]> {
+  const ok = await Promise.all(types.map((x) => (x.id === keep ? true : db.rpc("can_assign_type", { p_org: orgId, p_type: x.id }).then((r) => r.data === true))))
+  return types.filter((_, i) => ok[i])
+}
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 
 export function Field({ id, label, ...props }: { id: string; label: string } & React.ComponentProps<typeof Input>) {

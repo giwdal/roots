@@ -227,6 +227,10 @@ export async function restoreMembership(fd: FormData) {
   const { ctx, t } = await manager()
   const id = str(fd, "id", 36) ?? ""
   const { error } = await ctx.supabase.rpc("restore_deleted", { p_table: "public.memberships", p_id: id })
+  if (!error) {
+    const { data: m } = await ctx.supabase.from("memberships").select("contact_id").eq("id", id).eq("org_id", ctx.org.id).maybeSingle()
+    if (m) await members.applyPauseToDues(ctx.supabase, ctx.org.id, m.contact_id)
+  }
   back(`${PATH}/${id}`, error ? { error: dbError(t, error) } : { ok: t("membership.restored") })
 }
 

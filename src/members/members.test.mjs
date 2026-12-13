@@ -193,9 +193,9 @@ test("periodFee: pause by an additional membership counts by day", () => {
 test("duesAfterPause: open dues inside cancelled, current period re-added pro rata, paid kept", () => {
   const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
   const r = duesAfterPause([
-    { id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: null },
-    { id: "q2", kind: "fee", period_start: "2026-04-01", status: "open", run_id: null },
-    { id: "q0", kind: "fee", period_start: "2025-10-01", status: "paid", run_id: null },
+    { id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: null, amount_cents: 9000 },
+    { id: "q2", kind: "fee", period_start: "2026-04-01", status: "open", run_id: null, amount_cents: 9000 },
+    { id: "q0", kind: "fee", period_start: "2025-10-01", status: "paid", run_id: null, amount_cents: 9000 },
   ], m, 9000, "quarter")
   assert.deepEqual(r.cancel, ["q1", "q2"])
   assert.deepEqual(r.add, [{ period_start: "2026-01-01", amount_cents: 4000 }])
@@ -203,14 +203,36 @@ test("duesAfterPause: open dues inside cancelled, current period re-added pro ra
 })
 test("duesAfterPause: a due in a SEPA run stays", () => {
   const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
-  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: "r1" }], m, 9000, "quarter")
+  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: "r1", amount_cents: 9000 }], m, 9000, "quarter")
   assert.deepEqual(r.cancel, [])
   assert.deepEqual(r.add, [])
 })
 test("duesAfterPause: a paid fee inside the pause is kept and flagged", () => {
   const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
-  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "paid", run_id: null }], m, 9000, "quarter")
+  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "paid", run_id: null, amount_cents: 9000 }], m, 9000, "quarter")
   assert.deepEqual(r, { cancel: [], add: [], paidInPause: true })
+})
+const due = (id, start, status, amount_cents, run_id = null) => ({ id, kind: "fee", period_start: start, status, run_id, amount_cents })
+test("duesAfterPause: calling twice changes nothing the second time", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  const r = duesAfterPause([due("q1", "2026-01-01", "cancelled", 9000), due("n1", "2026-01-01", "open", 4000), due("q2", "2026-04-01", "cancelled", 9000)], m, 9000, "quarter")
+  assert.deepEqual(r, { cancel: [], add: [], paidInPause: false })
+})
+test("duesAfterPause: pause removed -> the partial due is replaced by the full fee", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: null, paused_until: null, paused_by: null }
+  const r = duesAfterPause([due("q1", "2026-01-01", "cancelled", 9000), due("n1", "2026-01-01", "open", 4000)], m, 9000, "quarter")
+  assert.deepEqual(r.cancel, ["n1"])
+  assert.deepEqual(r.add, [{ period_start: "2026-01-01", amount_cents: 9000 }])
+})
+test("duesAfterPause: pause shortened -> a period no longer touched is repriced to full", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-03-20", paused_by: "x" }
+  const r = duesAfterPause([due("q2", "2026-04-01", "cancelled", 9000), due("n2", "2026-04-01", "open", 4000)], m, 9000, "quarter")
+  assert.deepEqual(r.cancel, ["n2"])
+  assert.deepEqual(r.add, [{ period_start: "2026-04-01", amount_cents: 9000 }])
+})
+test("duesAfterPause: an ordinary open due of a never paused membership stays", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: null, paused_until: null, paused_by: null }
+  assert.deepEqual(duesAfterPause([due("a", "2026-01-01", "open", 9000)], m, 9000, "quarter"), { cancel: [], add: [], paidInPause: false })
 })
 test("activationDues: paused from the start = entry fee only", () => {
   const t = { fee_cents: 9000, interval: "quarter", prorate: false, prorate_by: "months", entry_fee_cents: 2000 }

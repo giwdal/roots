@@ -234,18 +234,17 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
 }
 
 /**
- * Open fees of a contact's paying memberships follow a pause by an additional membership (`paused_by`): fees touching the
- * pause are cancelled, a partly paused period gets a new fee for its unpaused days. Safe to run any time (no pause = nothing).
+ * Reprices the open fees of a contact's paying memberships to what generateDues would bill now (a pause by an additional
+ * membership via `paused_by`, in both directions: start, change, end). Safe to run any time: matching fees are untouched.
  */
 export async function applyPauseToDues(db: Db, orgId: string, contactId: string): Promise<Fail | { cancelled: number; added: number; paidInPause: boolean }> {
   const [{ data: ms, error }, { data: settings }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval), dues:member_dues(id, kind, period_start, status, run_id)")
+      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by), dues:member_dues(id, kind, period_start, status, run_id, amount_cents)")
       .eq("org_id", orgId)
       .eq("contact_id", contactId)
-      .is("deleted_at", null)
-      .not("paused_by", "is", null),
+      .is("deleted_at", null),
     db.from("member_settings").select("due_day").eq("org_id", orgId).maybeSingle(),
   ])
   if (error) return dbFail(error)
@@ -254,14 +253,16 @@ export async function applyPauseToDues(db: Db, orgId: string, contactId: string)
   const add: { org_id: string; membership_id: string; kind: "fee"; description: string; amount_cents: number; period_start: string; due_on: string }[] = []
   let paidInPause = false
   for (const m of ms ?? []) {
-    if (!m.types || !m.paused_by) continue
+    const fee = m.fee_cents ?? m.types?.fee_cents ?? 0
+    if (!m.types || fee <= 0) continue
     const interval = (m.fee_interval ?? m.types.interval) as Interval
-    const r = duesAfterPause(m.dues ?? [], { ...m, paused_by: m.paused_by }, m.fee_cents ?? m.types.fee_cents, interval)
+    const r = duesAfterPause(m.dues ?? [], m, fee, interval, m.types.prorate, m.types.prorate_by as ProrateBy)
     cancel.push(...r.cancel)
     paidInPause ||= r.paidInPause
     for (const a of r.add)
       add.push({ org_id: orgId, membership_id: m.id, kind: "fee", description: `${m.types.name} ${periodLabel(interval, a.period_start)}`.slice(0, 140), amount_cents: a.amount_cents, period_start: a.period_start, due_on: `${a.period_start.slice(0, 8)}${dueDay}` })
   }
+  // shortcut: cancel + insert not atomic, move into an RPC if a half-done reprice is ever seen
   if (cancel.length) {
     const { error: e } = await db.from("member_dues").update({ status: "cancelled" }).in("id", cancel).eq("org_id", orgId)
     if (e) return dbFail(e)

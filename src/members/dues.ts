@@ -142,27 +142,38 @@ export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: 
 }
 
 /**
- * A pause set by an additional membership: open fees touching the pause are cancelled (not those in a SEPA run, not paid
- * ones), a partly paused period gets a new fee for its unpaused days. paidInPause = a paid fee lies in the pause (refund by bank).
- * The caller must pass paused_by: without it periodFee would re-add the full fee.
+ * Reprices open period fees to what generateDues would bill now, so a pause by an additional membership (`paused_by`) is
+ * followed both ways. Candidates: open fees not in a SEPA run whose period touches the current pause (paused_by set), or
+ * that have a cancelled sibling for the same period (repriced before: pause shortened or removed). A fee that already
+ * matches is left alone (idempotent); else it is cancelled and, if the target is above 0, re-added. Paid fees are never
+ * touched; paidInPause = one lies in the current pause (refund by bank). The caller passes the membership's own
+ * prorate settings, like generateDues.
  */
 export function duesAfterPause(
-  dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null }[],
-  m: { starts_on: string; ends_on: string | null } & Pause & { paused_by: string },
+  dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null; amount_cents: number }[],
+  m: { starts_on: string; ends_on: string | null; paused_from?: string | null; paused_until?: string | null; fee_free_until?: string | null; paused_by: string | null },
   fee: number,
   interval: Interval,
+  prorate = false,
+  prorateBy: ProrateBy = "months",
 ) {
   const out = { cancel: [] as string[], add: [] as { period_start: string; amount_cents: number }[], paidInPause: false }
+  if (interval === "none") return out
   for (const d of dues) {
-    if (d.kind !== "fee" || !d.period_start || !m.paused_from) continue
+    if (d.kind !== "fee" || !d.period_start) continue
     const p = { start: d.period_start, end: periodEnd(d.period_start, interval) }
-    if (m.paused_from > p.end || (m.paused_until && m.paused_until < p.start)) continue
-    if (d.status === "paid") out.paidInPause = true
-    else if (d.status === "open" && !d.run_id) {
-      out.cancel.push(d.id)
-      const amount_cents = periodFee(fee, interval, p, m, false)
-      if (amount_cents > 0) out.add.push({ period_start: p.start, amount_cents })
+    const inPause = !!m.paused_by && !!m.paused_from && m.paused_from <= p.end && (!m.paused_until || m.paused_until >= p.start)
+    if (d.status === "paid") {
+      if (inPause) out.paidInPause = true
+      continue
     }
+    if (d.status !== "open" || d.run_id) continue
+    const repriced = dues.some((x) => x.kind === "fee" && x.status === "cancelled" && x.period_start === d.period_start)
+    if (!inPause && !repriced) continue
+    const target = billable(m, p) ? periodFee(fee, interval, p, m, prorate, prorateBy) : 0
+    if (target === d.amount_cents) continue
+    out.cancel.push(d.id)
+    if (target > 0) out.add.push({ period_start: p.start, amount_cents: target })
   }
   return out
 }

@@ -603,7 +603,11 @@ export const endpoints: Endpoint[] = [
     response: Membership,
     async handler({ db, orgId, params }) {
       await trashRow(db, "public.memberships", params.id, true)
-      return getMembership(db, orgId, params.id)
+      const out = await getMembership(db, orgId, params.id)
+      const { data: m } = await db.from("memberships").select("contact_id").eq("id", params.id).eq("org_id", orgId).maybeSingle()
+      const r = m ? await members.applyPauseToDues(db, orgId, m.contact_id) : null
+      if (r && "error" in r) fail(r)
+      return out
     },
   }),
 

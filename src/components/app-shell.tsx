@@ -1,6 +1,6 @@
 import { CommandSearch } from "@/components/command-search"
 import { cookies } from "next/headers"
-import { AppSidebar, PageTitle, type Me, type SidebarLink } from "@/components/app-sidebar"
+import { AppSidebar, PageTitle, SidebarToggle, type Me, type SidebarLink } from "@/components/app-sidebar"
 import { Shortcuts } from "@/components/shortcuts"
 import { Separator } from "@/components/ui/separator"
 import { ConfirmHost } from "@/components/confirm-submit"
@@ -50,6 +50,7 @@ export async function AppShell({
           {/* The App's phones navigate with the tab bar + Menü and the back chevron only (no second menu button);
               /admin has no tab bar and keeps the sidebar drawer. */}
           {!search && <SidebarTrigger className="-ml-1 md:hidden" />}
+          <SidebarToggle className="-ml-1 max-md:hidden" />
           {!search && <Separator orientation="vertical" className="mr-1 data-vertical:h-4 md:hidden" />}
           {/* Where am I: the shown record page's crumbs (<TopbarCrumbs>) or the area › page title. */}
           <TopbarTitle groups={groups}>{bar ?? <PageTitle groups={groups} fallback={title} />}</TopbarTitle>

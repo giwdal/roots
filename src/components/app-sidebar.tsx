@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { activeChildHref, appRoute, within } from "@/lib/url"
 import { useState, useTransition } from "react"
-import { CheckIcon, ChevronsLeftRightIcon, ChevronsUpDownIcon, IdCardIcon, LanguagesIcon, Loader2Icon, LogOutIcon, UserIcon, KeyboardIcon } from "lucide-react"
+import { CheckIcon, ChevronsLeftRightIcon, ChevronsUpDownIcon, IdCardIcon, LanguagesIcon, Loader2Icon, LogOutIcon, UserIcon, KeyboardIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
 import { openMyMemberArea } from "@/app/(app)/actions"
 import { signOut } from "@/app/login/actions"
 import { pruneScanData } from "@/lib/door-device"
@@ -38,6 +38,8 @@ import {
 } from "@/components/ui/sidebar"
 import { setLocale } from "@/i18n/actions"
 import { useT } from "@/i18n/client"
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { localeNames, locales } from "@/i18n/locales"
 
 // The item's icon with a spinner over it while its page loads (instant feedback on click; the area's colour tile stays).
@@ -233,5 +235,20 @@ export function PageTitle({ groups, fallback }: { groups: { items: SidebarLink[]
         </span>
       )}
     </span>
+  )
+}
+
+// From md: a visible open/close button in the top bar (tablets have no hover, so the rail's handle never shows).
+export function SidebarToggle({ className }: { className?: string }) {
+  const t = useT()
+  const { open, toggleSidebar } = useSidebar()
+  const label = t("shortcuts.sidebar")
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="outline" size="icon" className={className} aria-label={label} aria-expanded={open} onClick={toggleSidebar} />}>
+        {open ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }

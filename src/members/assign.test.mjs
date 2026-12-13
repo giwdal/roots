@@ -17,6 +17,14 @@ test("same type running: extended by the term from its end", () => {
   assert.deepEqual(plan(extra, [m({ id: "x1", type_id: "extra", additional: true, paying: false, starts_on: "2026-07-01", ends_on: "2026-12-31" })]), { kind: "extend", id: "x1", ends_on: "2027-06-30" })
 })
 
+test("extend chains the term from the day after the end", () => {
+  assert.deepEqual(plan(extra, [m({ id: "x1", type_id: "extra", additional: true, paying: false, ends_on: "2027-02-28" })]), { kind: "extend", id: "x1", ends_on: "2027-08-31" })
+})
+
+test("same paid type running: blocked (never extended at the door)", () => {
+  assert.deepEqual(plan({ ...extra, paid: true }, [m({ id: "x1", type_id: "extra", additional: true, ends_on: "2026-12-31" })]), { kind: "blocked" })
+})
+
 test("same type, already set at this event: done", () => {
   assert.deepEqual(plan(extra, [m({ id: "x1", type_id: "extra", additional: true, paying: false, ends_on: "2026-12-31", door_event: "e1" })]), { kind: "done" })
 })

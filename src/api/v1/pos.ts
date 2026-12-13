@@ -114,7 +114,7 @@ export const endpoints: Endpoint[] = [
         orderId = await startActivation({ orgId, eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id, soldBy: await creatorOf(db, keyId) })
       } catch (e) {
         const key = (e as Error).message
-        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't get this type here (inactive type, or a running or future membership).")
+        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't get this type here (inactive type, not allowed for the key's creator, or another membership of the same kind overlaps: only one normal and one additional membership may run at once).")
         throw fail(e)
       }
       try {

@@ -44,6 +44,9 @@ async function contactMemberships(orgId: string, contactId: string) {
 }
 
 /** What setting `type` costs today (entry + first fee; a paying type set while an additional one runs starts paused). */
+/** Costs something (fee with an interval, or an entry fee): paid at the door, never extended there. */
+const paid = (t: Type) => (t.fee_cents > 0 && t.interval !== "none") || t.entry_fee_cents > 0
+
 const duesOf = (type: Type, day: string, add?: AssignMembership) =>
   activationDues(type, day, add && !type.additional ? { paused_from: add.starts_on, paused_until: add.ends_on, paused_by: add.id } : undefined)
 
@@ -56,7 +59,7 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
     assigner(a.orgId, a.soldBy),
   ])
   // Same rule as activate_membership(): an active type, no overlap (only with exactly one additional type).
-  if (!contact || !type?.active || !may(type) || assignPlan({ today: day, eventId: a.eventId, type, memberships: ms }).kind !== "new") throw new Error("door.activate.notAllowed")
+  if (!contact || !type?.active || !may(type) || assignPlan({ today: day, eventId: a.eventId, type: { ...type, paid: paid(type) }, memberships: ms }).kind !== "new") throw new Error("door.activate.notAllowed")
 
   // An earlier try for this person (QR left open, page reloaded, second device, API retry) is stopped first, so they
   // can't pay twice for one membership.
@@ -99,7 +102,7 @@ export async function doorAssignTypes(orgId: string, userId: string | null, even
     assigner(orgId, userId),
   ])
   return (data ?? []).filter(may).map((x) => {
-    const plan: AssignPlan = assignPlan({ today: day, eventId, type: x, memberships: ms })
+    const plan: AssignPlan = assignPlan({ today: day, eventId, type: { ...x, paid: paid(x) }, memberships: ms })
     const dues = plan.kind === "new" ? duesOf(x, day, add) : []
     const p = firstPayment(x, day)
     const fee = dues.find((d) => d.kind === "fee")?.amount_cents ?? 0
@@ -120,7 +123,7 @@ export async function assignAtDoor(a: { orgId: string; userId: string | null; ev
     assigner(a.orgId, a.userId),
   ])
   if (!type || !may(type)) throw new Error("door.assign.notAllowed")
-  const plan = assignPlan({ today: day, eventId: a.eventId, type, memberships: ms })
+  const plan = assignPlan({ today: day, eventId: a.eventId, type: { ...type, paid: paid(type) }, memberships: ms })
   if (plan.kind === "blocked") throw new Error("door.assign.blocked")
   if (plan.kind === "done") return { membershipId: ms.find((m) => m.type_id === type.id && m.door_event === a.eventId)!.id }
   if (plan.kind === "new" && duesOf(type, day, add).length) return { orderId: await startActivation({ orgId: a.orgId, eventId: a.eventId, contactId: a.contactId, typeId: type.id, soldBy: a.userId }) }
@@ -133,7 +136,8 @@ export async function assignAtDoor(a: { orgId: string; userId: string | null; ev
     plan.kind === "extend"
       ? check(await m().update({ ends_on: plan.ends_on, meta: { ...meta(plan.id), door_event: a.eventId } }).eq("id", plan.id).eq("org_id", a.orgId).select("id").single()).id
       : check(await m().insert({ org_id: a.orgId, contact_id: a.contactId, type_id: type.id, starts_on: plan.starts_on, ends_on: plan.ends_on, meta: { door_event: a.eventId } }).select("id").single()).id
-  await applyPauseToDues(db(), a.orgId, a.contactId)
+  const r = await applyPauseToDues(db(), a.orgId, a.contactId)
+  if ("error" in r) console.error("assignAtDoor: applyPauseToDues failed", { orgId: a.orgId, contactId: a.contactId, error: r })
   return { membershipId: id }
 }
 

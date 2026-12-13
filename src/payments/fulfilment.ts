@@ -17,9 +17,18 @@ async function activate(o: PaidOrder) {
   const db = createAdminClient()
   const { data, error } = await db.rpc("activate_membership", { p_order: o.id })
   if (error) throw error
+  const meta = o.metadata as { door?: boolean; activate?: { contact_id?: string } }
+  if (!data) return
+  // Door activation: remember the event (sourceId of the door order), so a second tap the same evening changes nothing.
+  if (meta.door && o.source_id) {
+    const { data: m } = await db.from("memberships").select("meta").eq("id", data).eq("org_id", o.org_id).maybeSingle()
+    await db.from("memberships").update({ meta: { ...((m?.meta ?? {}) as Record<string, unknown>), door_event: o.source_id } }).eq("id", data).eq("org_id", o.org_id)
+  }
   // A new membership can start or end a pause (additional types): open dues of the person follow.
-  const contact = (o.metadata as { activate?: { contact_id?: string } }).activate?.contact_id
-  if (data && contact) await (await import("@/members/server")).applyPauseToDues(db, o.org_id, contact)
+  const contact = meta.activate?.contact_id
+  if (!contact) return
+  const r = await (await import("@/members/server")).applyPauseToDues(db, o.org_id, contact)
+  if ("error" in r) console.error("activate: applyPauseToDues failed", { orgId: o.org_id, contactId: contact, error: r })
 }
 // Money back for an activation: the membership ends today, its dues are cancelled (not reopened: no reminders).
 async function refundActivation(o: PaidOrder) {

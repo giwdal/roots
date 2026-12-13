@@ -22,12 +22,16 @@ export const addMonths = (day: string, n: number) => {
   return iso(y, m - 1 + n, Math.min(d, new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate()))
 }
 
-export function assignPlan(a: { today: string; eventId: string; type: { id: string; term_months: number | null; additional: boolean }; memberships: AssignMembership[] }): AssignPlan {
+export function assignPlan(a: { today: string; eventId: string; type: { id: string; term_months: number | null; additional: boolean; paid?: boolean }; memberships: AssignMembership[] }): AssignPlan {
   const { today, type } = a
   const live = a.memberships.filter((m) => !m.ends_on || m.ends_on >= today) // running or later
   const same = live.find((m) => m.type_id === type.id)
   if (same?.door_event === a.eventId) return { kind: "done" }
-  if (same) return type.term_months && same.ends_on ? { kind: "extend", id: same.id, ends_on: addMonths(same.ends_on > today ? same.ends_on : today, type.term_months) } : { kind: "blocked" }
+  // A type that costs something is never extended at the door (that would be free); the term chains from the end.
+  if (same) {
+    if (type.paid || !type.term_months || !same.ends_on) return { kind: "blocked" }
+    return { kind: "extend", id: same.id, ends_on: same.ends_on >= today ? addDays(addMonths(addDays(same.ends_on, 1), type.term_months), -1) : addMonths(today, type.term_months) }
+  }
   if (live.some((m) => m.additional === type.additional)) return { kind: "blocked" }
   const ends_on = type.term_months ? addDays(addMonths(today, type.term_months), -1) : null
   const pauses = type.additional ? live.filter((m) => m.paying && (!ends_on || m.starts_on <= ends_on)).map((m) => ({ id: m.id, until: ends_on })) : []

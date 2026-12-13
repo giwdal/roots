@@ -144,10 +144,11 @@ export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: 
 /**
  * A pause set by an additional membership: open fees touching the pause are cancelled (not those in a SEPA run, not paid
  * ones), a partly paused period gets a new fee for its unpaused days. paidInPause = a paid fee lies in the pause (refund by bank).
+ * The caller must pass paused_by: without it periodFee would re-add the full fee.
  */
 export function duesAfterPause(
   dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null }[],
-  m: { starts_on: string; ends_on: string | null } & Pause,
+  m: { starts_on: string; ends_on: string | null } & Pause & { paused_by: string },
   fee: number,
   interval: Interval,
 ) {

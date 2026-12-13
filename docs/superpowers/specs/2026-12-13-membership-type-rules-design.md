@@ -210,3 +210,14 @@ API `/members/types` bekommt die vier Felder.
 - Die Texte (de + en), Fehlercodes (`errors.<code>`), Labels in `activity.tables`.
 - `npm run db:types`, `npm run db:test` (Isolation, plus Tests für `can_assign_type` und den Overlap), `get_advisors`.
 - Tests: Pause-Regel, Beitrags-Regel (5), Auswahl der gültigen Mitgliedschaft (6), Besuchszählung (7), Vorschau am Einlass (8).
+
+## Ausblick: immer mehrere Mitgliedschaften
+
+Vielleicht darf später jeder Kontakt immer mehrere Mitgliedschaften gleichzeitig haben. Dann ändert sich wenig:
+
+- Der Trigger `memberships_no_overlap` fällt weg.
+- „Läuft zusätzlich“ (`additional`) heißt dann „Pausiert zahlende Mitgliedschaften“. Die Pause-Logik (4, 5) bleibt gleich.
+- Der Einlass-Fall „Nicht möglich“ und die Sperre in `startActivation()` fallen weg.
+- §6 braucht eine feste Rangfolge, auch für zwei zahlende Mitgliedschaften gleichzeitig.
+
+Darum baut dieser Plan die Pause-Logik unabhängig vom Overlap-Trigger.

@@ -25,7 +25,8 @@ export function periods(interval: Interval, from: string, to: string) {
 export const coversPeriod = (m: { starts_on: string; ends_on: string | null }, p: { start: string; end: string }) =>
   m.starts_on <= p.end && (!m.ends_on || m.ends_on >= p.start)
 
-type Pause = { paused_from?: string | null; paused_until?: string | null; fee_free_until?: string | null }
+// paused_by set = an additional membership paused this one (billed by day, see periodFee)
+export type Pause = { paused_from?: string | null; paused_until?: string | null; fee_free_until?: string | null; paused_by?: string | null }
 
 /** Paused on that day (open-ended pause = until resumed). */
 export const isPaused = (m: Pause, day: string) => !!m.paused_from && m.paused_from <= day && (!m.paused_until || m.paused_until >= day)
@@ -68,7 +69,17 @@ export function joiningShare(day: string, by: ProrateBy) {
  * = 2/12), the joining month by `by`. Thirds and days are rounded down to whole euros.
  */
 export function periodFee(feeCents: number, interval: Interval, p: { start: string; end: string }, m: { starts_on: string; ends_on: string | null } & Pause, prorate: boolean, by: ProrateBy = "months") {
-  if (!prorate || interval === "none") return feeCents
+  if (interval === "none") return feeCents
+  const pausedBy = !!m.paused_by && !!m.paused_from && m.paused_from <= p.end && (!m.paused_until || m.paused_until >= p.start)
+  if (pausedBy) {
+    const days = (a: string, b: string) => (a > b ? 0 : Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1)
+    const from = m.starts_on > p.start ? m.starts_on : p.start
+    const to = m.ends_on && m.ends_on < p.end ? m.ends_on : p.end
+    const pFrom = m.paused_from! > from ? m.paused_from! : from
+    const pTo = m.paused_until && m.paused_until < to ? m.paused_until : to
+    return Math.floor((feeCents * (days(from, to) - days(pFrom, pTo))) / days(p.start, p.end))
+  }
+  if (!prorate) return feeCents
   const months = periods("month", p.start, p.end)
   const covered = months.reduce((n, x) => n + (!billable(m, x) ? 0 : m.starts_on > x.start ? joiningShare(m.starts_on, by) : 1), 0)
   const amount = (feeCents * covered) / months.length
@@ -114,18 +125,43 @@ export function paidUntil(dues: { kind: string; period_start: string | null; sta
  * What a new member pays at sign-up for a type: the (pro-rata) fee of the period they join in, plus the entry fee.
  * Types without an interval have no period fee. Same numbers on the public form and on the server.
  */
-export function firstPayment(t: { fee_cents: number; interval: string; prorate: boolean; prorate_by: string; entry_fee_cents: number }, startsOn: string) {
+export function firstPayment(t: { fee_cents: number; interval: string; prorate: boolean; prorate_by: string; entry_fee_cents: number }, startsOn: string, pause?: Pause) {
   const interval = t.interval as Interval
   const period = interval === "none" || t.fee_cents <= 0 ? null : periodOf(interval, startsOn)
-  const fee = period ? periodFee(t.fee_cents, interval, period, { starts_on: startsOn, ends_on: null }, t.prorate, t.prorate_by as ProrateBy) : 0
+  const fee = period ? periodFee(t.fee_cents, interval, period, { starts_on: startsOn, ends_on: null, ...pause }, t.prorate, t.prorate_by as ProrateBy) : 0
   return { period, fee, entry: t.entry_fee_cents, total: fee + t.entry_fee_cents }
 }
 
 /** The dues entries a door activation books (paid): entry fee first, then the first period's fee; none when free. */
-export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: string) {
-  const p = firstPayment(t, startsOn)
+export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: string, pause?: Pause) {
+  const p = firstPayment(t, startsOn, pause)
   return [
     ...(p.entry > 0 ? [{ kind: "entry" as const, amount_cents: p.entry, period_start: null }] : []),
     ...(p.period && p.fee > 0 ? [{ kind: "fee" as const, amount_cents: p.fee, period_start: p.period.start }] : []),
   ]
+}
+
+/**
+ * A pause set by an additional membership: open fees touching the pause are cancelled (not those in a SEPA run, not paid
+ * ones), a partly paused period gets a new fee for its unpaused days. paidInPause = a paid fee lies in the pause (refund by bank).
+ */
+export function duesAfterPause(
+  dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null }[],
+  m: { starts_on: string; ends_on: string | null } & Pause,
+  fee: number,
+  interval: Interval,
+) {
+  const out = { cancel: [] as string[], add: [] as { period_start: string; amount_cents: number }[], paidInPause: false }
+  for (const d of dues) {
+    if (d.kind !== "fee" || !d.period_start || !m.paused_from) continue
+    const p = { start: d.period_start, end: periodEnd(d.period_start, interval) }
+    if (m.paused_from > p.end || (m.paused_until && m.paused_until < p.start)) continue
+    if (d.status === "paid") out.paidInPause = true
+    else if (d.status === "open" && !d.run_id) {
+      out.cancel.push(d.id)
+      const amount_cents = periodFee(fee, interval, p, m, false)
+      if (amount_cents > 0) out.add.push({ period_start: p.start, amount_cents })
+    }
+  }
+  return out
 }

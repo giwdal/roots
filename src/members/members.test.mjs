@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { billable, collectible, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, previousPeriod, reminderScope } from "./dues.ts"
+import { activationDues, billable, collectible, duesAfterPause, coversPeriod, earliestEnd, isPaused, joiningShare, paidUntil, periodEnd, periodFee, periodOf, periods, previousPeriod, reminderScope } from "./dues.ts"
 import { localAdmit, queuedMember, visitLimitReached } from "./door.ts"
 import { pain008, sepaText } from "./sepa.ts"
 
@@ -181,4 +181,39 @@ test("previous period: last month and last quarter, across the year end", () => 
   assert.deepEqual(previousPeriod("month", "2027-01-15"), { start: "2026-12-01", end: "2026-12-31" })
   assert.deepEqual(previousPeriod("quarter", "2026-12-02"), { start: "2026-07-01", end: "2026-09-30" })
   assert.deepEqual(previousPeriod("quarter", "2027-02-10"), { start: "2026-10-01", end: "2026-12-31" })
+})
+
+test("periodFee: pause by an additional membership counts by day", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  // Q1 2026 = 90 days, 40 unpaused (1 Jan - 9 Feb)
+  assert.equal(periodFee(9000, "quarter", { start: "2026-01-01", end: "2026-03-31" }, m, false), 4000)
+  // Q3: 9 Aug paused, 10 Aug - 30 Sep = 52 of 92 days
+  assert.equal(periodFee(9200, "quarter", { start: "2026-07-01", end: "2026-09-30" }, m, false), 5200)
+})
+test("duesAfterPause: open dues inside cancelled, current period re-added pro rata, paid kept", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  const r = duesAfterPause([
+    { id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: null },
+    { id: "q2", kind: "fee", period_start: "2026-04-01", status: "open", run_id: null },
+    { id: "q0", kind: "fee", period_start: "2025-10-01", status: "paid", run_id: null },
+  ], m, 9000, "quarter")
+  assert.deepEqual(r.cancel, ["q1", "q2"])
+  assert.deepEqual(r.add, [{ period_start: "2026-01-01", amount_cents: 4000 }])
+  assert.equal(r.paidInPause, false)
+})
+test("duesAfterPause: a due in a SEPA run stays", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "open", run_id: "r1" }], m, 9000, "quarter")
+  assert.deepEqual(r.cancel, [])
+  assert.deepEqual(r.add, [])
+})
+test("duesAfterPause: a paid fee inside the pause is kept and flagged", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  const r = duesAfterPause([{ id: "q1", kind: "fee", period_start: "2026-01-01", status: "paid", run_id: null }], m, 9000, "quarter")
+  assert.deepEqual(r, { cancel: [], add: [], paidInPause: true })
+})
+test("activationDues: paused from the start = entry fee only", () => {
+  const t = { fee_cents: 9000, interval: "quarter", prorate: false, prorate_by: "months", entry_fee_cents: 2000 }
+  const pause = { paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }
+  assert.deepEqual(activationDues(t, "2026-02-10", pause), [{ kind: "entry", amount_cents: 2000, period_start: null }])
 })

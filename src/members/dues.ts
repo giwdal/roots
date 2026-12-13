@@ -172,8 +172,8 @@ export function duesAfterPause(
       continue
     }
     if (d.status === "cancelled") {
-      // only pause-cancelled fees, nothing live for the period: bill it again if the pause no longer swallows it
-      if (d.cancel_reason !== "pause" || seen.has(p.start) || fees.some((x) => x.period_start === d.period_start && x.status !== "cancelled")) continue
+      // only pause-cancelled fees, nothing live and no hand waiver for the period: bill it again if the pause no longer swallows it
+      if (d.cancel_reason !== "pause" || seen.has(p.start) || fees.some((x) => x.period_start === d.period_start && (x.status !== "cancelled" || x.cancel_reason !== "pause"))) continue
       seen.add(p.start)
       const t = target(p)
       if (t > 0) out.add.push({ period_start: p.start, amount_cents: t })

@@ -244,6 +244,11 @@ test("duesAfterPause: a fully paused period gets its fee when the pause is gone"
   assert.deepEqual(r.add, [{ period_start: "2026-04-01", amount_cents: 9000 }])
   assert.deepEqual(r.cancel, [])
 })
+test("duesAfterPause: a replacement waived by hand is not billed again", () => {
+  const m = { starts_on: "2026-01-01", ends_on: null, paused_from: null, paused_until: null, paused_by: null }
+  const r = duesAfterPause([due("a", "2026-04-01", "cancelled", 9000, null, "pause"), due("b", "2026-04-01", "cancelled", 4000)], m, 9000, "quarter")
+  assert.deepEqual(r, { cancel: [], add: [], paidInPause: false })
+})
 test("activationDues: paused from the start = entry fee only", () => {
   const t = { fee_cents: 9000, interval: "quarter", prorate: false, prorate_by: "months", entry_fee_cents: 2000 }
   const pause = { paused_from: "2026-02-10", paused_until: "2026-08-09", paused_by: "x" }

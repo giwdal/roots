@@ -829,6 +829,31 @@ begin
     exception when unique_violation then null; end;
   end;
 
+  -- Door: a running additional membership counts first (its type, no trial limit); its days use no trial visits
+  declare v_tr uuid; v_dj uuid; v_c uuid; v_ea uuid; v_eb uuid; v_djm uuid; v_r jsonb;
+  begin
+    insert into public.membership_types (org_id, name, visit_limit, fee_cents, interval) values (org_a, 'Trial4', 4, 0, 'none') returning id into v_tr;
+    insert into public.membership_types (org_id, name, additional, fee_cents, interval) values (org_a, 'DJ4', true, 0, 'none') returning id into v_dj;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'DjTrial', 'djtrial@x.de') returning id into v_c;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_tr, current_date - 60);
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_c, v_dj, current_date - 10, current_date + 10) returning id into v_djm;
+    insert into public.events (org_id, title, slug, starts_at) values (org_a, 'DA', 'dj-a', now()), (org_a, 'DB', 'dj-b', now());
+    select id into v_ea from public.events where org_id = org_a and slug = 'dj-a'; select id into v_eb from public.events where org_id = org_a and slug = 'dj-b';
+    select r into v_r from public.member_door_rows(org_a, v_ea, v_c) r;
+    assert v_r->>'type' = 'DJ4' and v_r->'visit_limit' = 'null'::jsonb, 'a running additional membership counts first: ' || v_r::text;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.member_door(v_ea, '', v_c, true);
+    perform public.member_door(v_eb, '', v_c, true);
+    reset role;
+    update public.tickets set checked_in_at = now() - interval '7 days' where event_id = v_ea and contact_id = v_c; -- a DJ day
+    update public.tickets set checked_in_at = now() - interval '20 days' where event_id = v_eb and contact_id = v_c; -- before the DJ membership
+    update public.memberships set ends_on = current_date - 5 where id = v_djm;
+    select r into v_r from public.member_door_rows(org_a, v_ea, v_c) r;
+    assert v_r->>'type' = 'Trial4' and (v_r->>'visit_limit')::int = 4, 'after the DJ ended the trial counts again';
+    assert (v_r->>'visits')::int = 1, 'the DJ day uses no trial visit: ' || v_r::text;
+  end;
+
   -- Forms: anon gets only published forms via public_form(); B sees nothing of A
   insert into public.org_modules (org_id, module_key) values (org_a, 'forms');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);

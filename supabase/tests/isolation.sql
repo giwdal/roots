@@ -782,13 +782,36 @@ begin
     insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_trial, '2026-01-01') returning id into v_m2;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
     assert (select paused_from is null and paused_by is null from public.memberships where id = v_m2), 'a free membership is not paused';
-    -- a hand pause stays untouched
+    -- a hand pause overlapping the DJ window stays untouched; a finished one gives way
     insert into public.contacts (org_id, first_name, email) values (org_a, 'Hand', 'hand@x.de') returning id into v_cd;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
-      values (org_a, v_cd, v_full, '2026-01-01', '2026-02-01', '2026-02-15', 'Reise') returning id into v_m2;
+      values (org_a, v_cd, v_full, '2026-01-01', '2026-03-10', '2026-03-20', 'Reise') returning id into v_m2;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
     select * into v_m from public.memberships where id = v_m2;
-    assert v_m.paused_from = '2026-02-01' and v_m.paused_until = '2026-02-15' and v_m.paused_by is null and v_m.pause_reason = 'Reise', 'hand pause unchanged';
+    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-20' and v_m.paused_by is null and v_m.pause_reason = 'Reise', 'overlapping hand pause unchanged';
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'HandFertig', 'handfertig@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
+      values (org_a, v_cd, v_full, '2026-01-01', '2026-02-01', '2026-02-15', 'Reise') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31') returning id into v_dj1;
+    select * into v_m from public.memberships where id = v_m2;
+    assert v_m.paused_from = '2026-03-01' and v_m.paused_by = v_dj1 and v_m.pause_reason is null, 'a finished hand pause gives way';
+    -- the running additional membership pauses, not a later booked one
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Laeuft', 'laeuft@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_full, '2026-01-01') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5) returning id into v_dj1;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date + 30, current_date + 40);
+    assert (select paused_by from public.memberships where id = v_m2) = v_dj1, 'the running additional membership pauses';
+    -- a free membership becoming paying while the DJ one runs gets paused
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Gratis', 'gratis@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, fee_cents) values (org_a, v_cd, v_full, '2026-01-01', 0) returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5);
+    assert (select paused_by is null from public.memberships where id = v_m2), 'free: not paused';
+    update public.memberships set fee_cents = 6000 where id = v_m2;
+    assert (select paused_by is not null from public.memberships where id = v_m2), 'paying now: paused';
+    -- paused_by is readable for authenticated
+    set local role authenticated;
+    perform paused_by from public.memberships limit 1;
+    reset role;
     -- a full membership created while the DJ one runs starts paused
     insert into public.contacts (org_id, first_name, email) values (org_a, 'Spaeter', 'spaeter@x.de') returning id into v_cd;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');

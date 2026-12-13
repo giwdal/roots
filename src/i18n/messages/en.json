@@ -833,6 +833,8 @@
     }
   },
   "errors": {
+    "type_not_assignable": "You may not assign this membership type.",
+    "role_other_org": "This role belongs to another organisation.",
     "generic": "Something went wrong. Please try again.",
     "not_allowed": "You don't have permission to do that.",
     "not_signed_in": "Please sign in first.",

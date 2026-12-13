@@ -669,6 +669,59 @@ begin
   select count(*) into n from public.member_dues where org_id = org_a;       assert n = 0, 'B sees dues of A';
   reset role;
 
+  -- Membership type rules: who may assign, term, roles of the same org, self-service in public_form()
+  declare v_role uuid; v_role2 uuid; v_role_b uuid; v_t uuid; v_t6 uuid; v_c uuid; v_m uuid; v_end date;
+  begin
+    select id into v_role from public.roles where org_id = org_a and name ->> 'en' = 'Member';
+    select id into v_role_b from public.roles where org_id = org_b and name ->> 'en' = 'Member';
+    select id into v_c from public.contacts where org_id = org_a and email = 'erika@x.de';
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Nur Vorstand', array[(select id from public.roles where org_id = org_a and is_owner)]) returning id into v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    begin
+      insert into public.memberships (org_id, contact_id, type_id) values (org_a, v_c, v_t);
+      assert false, 'a member without the role must not assign the type';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    assert public.can_assign_type(org_a, v_t), 'owner may assign';
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    assert not public.can_assign_type(org_a, v_t), 'plain member may not assign';
+    update public.membership_types set assign_roles = array[v_role] where id = v_t;
+    assert public.can_assign_type(org_a, v_t), 'the listed role may assign';
+    insert into public.memberships (org_id, contact_id, type_id) values (org_a, v_c, v_t) returning id into v_m;
+    delete from public.memberships where id = v_m;
+    -- term: 6 months from 31 Jan -> 30 Jul
+    insert into public.membership_types (org_id, name, term_months) values (org_a, 'Halbjahr', 6) returning id into v_t6;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_t6, '2026-01-31') returning ends_on into v_end;
+    assert v_end = '2026-07-30', 'term_months sets ends_on';
+    -- roles of another org are rejected
+    begin
+      update public.membership_types set assign_roles = array[v_role_b] where id = v_t;
+      assert false, 'assign_roles with a role of another org must fail';
+    exception when raise_exception then
+      assert sqlerrm = 'role_other_org', 'error code role_other_org';
+    end;
+    -- deleting a role removes it from assign_roles (empty = null)
+    insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Gast"}', '{}') returning id into v_role2;
+    update public.membership_types set assign_roles = array[v_role, v_role2] where id = v_t;
+    delete from public.roles where id = v_role2;
+    assert (select assign_roles = array[v_role] from public.membership_types where id = v_t), 'deleted role leaves assign_roles';
+    insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Gast2"}', '{}') returning id into v_role2;
+    update public.membership_types set assign_roles = array[v_role2] where id = v_t;
+    delete from public.roles where id = v_role2;
+    assert (select assign_roles is null from public.membership_types where id = v_t), 'an emptied list becomes null';
+    -- self_service = false hides the type from the public form
+    insert into public.membership_types (org_id, name, self_service) values (org_a, 'Intern', false);
+    insert into public.org_modules (org_id, module_key) values (org_a, 'forms') on conflict do nothing;
+    insert into public.forms (org_id, title, slug, status, purpose) values (org_a, 'Beitritt', 'beitritt', 'published', 'membership');
+    perform set_config('request.jwt.claims', '{}', true);
+    assert not exists (select 1 from jsonb_array_elements(public.public_form(org_a, 'beitritt')->'types') e where e->>'name' = 'Intern'), 'public_form hides non-self-service types';
+    assert exists (select 1 from jsonb_array_elements(public.public_form(org_a, 'beitritt')->'types') e where e->>'name' = 'Halbjahr'), 'public_form shows self-service types';
+    delete from public.forms where slug = 'beitritt' and org_id = org_a;
+    delete from public.org_modules where org_id = org_a and module_key = 'forms';
+  end;
+
   -- Forms: anon gets only published forms via public_form(); B sees nothing of A
   insert into public.org_modules (org_id, module_key) values (org_a, 'forms');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);

@@ -833,6 +833,8 @@
     }
   },
   "errors": {
+    "type_not_assignable": "Diese Mitgliedsart darfst du nicht vergeben.",
+    "role_other_org": "Diese Rolle gehört zu einer anderen Organisation.",
     "generic": "Etwas ist schiefgelaufen. Bitte versuch es noch einmal.",
     "not_allowed": "Dafür hast du keine Berechtigung.",
     "not_signed_in": "Bitte melde dich zuerst an.",

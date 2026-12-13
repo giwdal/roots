@@ -16,6 +16,7 @@ import { contactVars, memberVars, renderMail } from "@/email/render"
 import { recipient } from "./recipient"
 import { createFormLink, sendFormLink } from "@/forms/links"
 import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
+import { pickCurrent } from "@/members/assign"
 import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
@@ -246,25 +247,26 @@ export async function context(db: Db, run: Pick<Run, "org_id" | "contact_id" | "
 
   const contact = out.contact ?? null
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
-  const [{ data: tickets }, { data: current }, { data: org }] = await Promise.all([
+  const [{ data: tickets }, { data: runningRows }, { data: org }] = await Promise.all([
     keys.includes("tickets") && typeof payload.order_id === "string"
       ? db.from("tickets").select("ticket_types(name)").eq("order_id", payload.order_id).eq("org_id", run.org_id).neq("status", "void")
       : { data: null },
     !out.membership && contact && keys.includes("membership")
       ? db
           .from("memberships")
-          .select("id, type_id, member_no, starts_on, ends_on, note, contact_id, custom")
+          .select("id, type_id, member_no, starts_on, ends_on, note, contact_id, custom, paused_from, paused_until, membership_types(additional)")
           .eq("contact_id", contact.id as string)
           .eq("org_id", run.org_id)
           .is("deleted_at", null)
           .lte("starts_on", today)
           .or(`ends_on.is.null,ends_on.gte.${today}`)
           .order("starts_on", { ascending: false })
-          .limit(1)
-          .maybeSingle()
       : { data: null },
     db.from("orgs").select("name").eq("id", run.org_id).single(),
   ])
+  const best = pickCurrent(((runningRows ?? []) as unknown as (Row & { starts_on: string; ends_on: string | null; paused_from: string | null; paused_until: string | null; membership_types: { additional: boolean } | null })[]).map((r) => ({ ...r, additional: r.membership_types?.additional })), today)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const current = best && (({ paused_from, paused_until, membership_types, additional, ...rest }) => rest)(best) // only the catalog's columns go on
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((p) => [p.type, p.value]))
   const name = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || (contact.company as string) || (contact.email as string) || "" : ""
   return {

@@ -25,7 +25,8 @@ import { requirePerm } from "@/lib/context"
 import { loadFields, type FieldDef } from "@/lib/custom-fields"
 import type { Tables } from "@/lib/supabase/types"
 import { param, withParams, type SearchParams } from "@/lib/url"
-import { earliestEnd, INTERVALS, paidUntil, type Interval } from "@/members/dues"
+import { earliestEnd, INTERVALS, paidUntil, periodEnd, type Interval } from "@/members/dues"
+import { pauseNote } from "@/members/pause-note"
 import { bankOf, MEMBERSHIP_COLS, NO_BANK, PAYMENT_METHODS, type Bank } from "@/members/server"
 import { IdCard } from "@/members/id-card"
 import { DueBadge, isOverdueDue, MemberStateBadge, memberState } from "../badges"
@@ -49,7 +50,7 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
       .eq("membership_id", m.id)
       .order("due_on", { ascending: false })
       .limit(100),
-    ctx.supabase.from("memberships").select("id, starts_on, ends_on, paused_from, paused_until, member_no, membership_types(name)").eq("org_id", ctx.org.id).eq("contact_id", m.contact_id).neq("id", m.id).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10),
+    ctx.supabase.from("memberships").select("id, starts_on, ends_on, paused_from, paused_until, paused_by, member_no, membership_types(name)").eq("org_id", ctx.org.id).eq("contact_id", m.contact_id).neq("id", m.id).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10),
     ctx.supabase.from("member_settings").select("card_label").eq("org_id", ctx.org.id).maybeSingle(),
   ])
   const now = today()
@@ -72,6 +73,9 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
   // Paid by direct debit: a mandate and SEPA chosen (or left automatic). Then the next step is the SEPA run.
   const bySepa = !!m.has_mandate && (m.payment_method === "sepa" || !m.payment_method)
   const pausedNow = !!m.paused_from && (!m.paused_until || m.paused_until >= now)
+  const { by: pauseBy, pauses } = pauseNote({ id: m.id, member_no: m.member_no, type: type?.name ?? null, paused_from: m.paused_from, paused_until: m.paused_until, paused_by: m.paused_by }, (others ?? []).map((o) => ({ id: o.id, member_no: o.member_no, type: o.membership_types?.name ?? null, paused_from: o.paused_from, paused_until: o.paused_until, paused_by: o.paused_by })), now)
+  // A fee paid for a period that lies (partly) in the pause: roots moves no money, the bank refunds it.
+  const paidInPause = !m.paused_from ? null : (dues ?? []).filter((d) => d.kind === "fee" && d.status === "paid" && d.period_start && d.period_start <= (m.paused_until ?? "9999-12-31") && periodEnd(d.period_start, interval) >= m.paused_from!).map((d) => periodEnd(d.period_start!, interval)).sort().pop() ?? null
   const fee = m.fee_cents ?? type?.fee_cents ?? 0
   const sheet = param(sp, "edit") === "details" ? "edit" : param(sp, "edit") === "bank" ? "bank" : (["pause", "cancel"] as const).find((x) => x === param(sp, "new"))
   const editHref = withParams(sp, { edit: "details", new: undefined })
@@ -145,7 +149,22 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
         crumbs={[{ href: "/members", label: t("membership.nav") }, { label: name }]}
         title={name}
         badge={m.deleted_at ? <Badge variant="destructive">{t("membership.filters.trash")}</Badge> : <MemberStateBadge t={t} m={m} now={now} />}
-        meta={[m.member_no && t("membership.numberShort", { number: m.member_no }), type?.name].filter(Boolean).join(" · ")}
+        meta={
+          <>
+            <span>{[m.member_no && t("membership.numberShort", { number: m.member_no }), type?.name].filter(Boolean).join(" · ")}</span>
+            {pauseBy && (
+              <Link href={`/members/${pauseBy.id}`} className="text-[var(--link)] hover:underline">
+                {t(m.paused_until ? "membership.pauseBecause" : "membership.pauseBecauseOpen", { date: m.paused_until ? t.date(m.paused_until) : "", type: pauseBy.type ?? "–" })}
+              </Link>
+            )}
+            {pauses.map((o) => (
+              <Link key={o.id} href={`/members/${o.id}`} className="text-[var(--link)] hover:underline">
+                {t(o.paused_until ? "membership.pausesOther" : "membership.pausesOtherOpen", { type: o.type ?? "–", number: o.member_no ?? "", date: o.paused_until ? t.date(o.paused_until) : "" })}
+              </Link>
+            ))}
+            {paidInPause && <span>{t("membership.paidInPause", { date: t.date(paidInPause) })}</span>}
+          </>
+        }
         actions={
           <>
             {m.contacts && (

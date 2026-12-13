@@ -8,6 +8,7 @@ import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { earliestEnd, type Interval } from "@/members/dues"
 import { IdCard } from "@/members/id-card"
+import { pickCurrent } from "@/members/assign"
 import { sitePath } from "@/lib/url"
 import type { SectionProps } from "../sections"
 
@@ -16,19 +17,18 @@ const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/B
 export async function MembersSection({ orgId, orgName, site, contact, tab }: SectionProps) {
   const t = await getT()
   const db = createAdminClient()
-  const [{ data: m }, { data: creditor }, { data: card }] = await Promise.all([
+  const [{ data: all }, { data: creditor }, { data: card }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, member_no, starts_on, ends_on, iban, account_holder, fee_cents, fee_interval, payment_method, fee_free_until, types:membership_types(name, fee_cents, interval, notice_months)")
+      .select("id, member_no, starts_on, ends_on, iban, account_holder, fee_cents, fee_interval, payment_method, fee_free_until, paused_from, paused_until, types:membership_types(name, fee_cents, interval, notice_months, additional)")
       .eq("org_id", orgId)
       .eq("contact_id", contact.id)
       .is("deleted_at", null)
-      .order("starts_on", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .order("starts_on", { ascending: false }),
     db.from("member_settings").select("creditor_name, creditor_id, card_label").eq("org_id", orgId).maybeSingle(),
     db.from("contacts").select("member_code").eq("id", contact.id).eq("org_id", orgId).maybeSingle(),
   ])
+  const m = pickCurrent((all ?? []).map((r) => ({ ...r, additional: r.types?.additional })), today())
   if (!m) return null
   const { data: dues } = await db.from("member_dues").select("id, description, amount_cents, due_on, status").eq("org_id", orgId).eq("membership_id", m.id).neq("status", "cancelled").order("due_on", { ascending: false }).limit(20)
   const now = today()

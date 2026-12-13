@@ -51,3 +51,29 @@ test("two additional ones: blocked; ended ones don't count", () => {
 test("addMonths clamps to the month's end", () => {
   assert.equal(addMonths("2026-08-31", 6), "2027-02-28")
 })
+
+import { pickCurrent } from "./assign.ts"
+const p = (x) => ({ id: "a", starts_on: "2026-01-01", ends_on: null, paused_from: null, paused_until: null, additional: false, ...x })
+
+test("pickCurrent: additional beats a paused full", () => {
+  const full = p({ id: "f", paused_from: "2026-12-01", paused_until: "2027-06-01" })
+  assert.equal(pickCurrent([full, p({ id: "dj", additional: true, starts_on: "2026-12-01" })], today).id, "dj")
+})
+test("pickCurrent: additional beats a running trial", () => {
+  assert.equal(pickCurrent([p({ id: "t", starts_on: "2026-12-10" }), p({ id: "dj", additional: true })], today).id, "dj")
+})
+test("pickCurrent: running beats later and ended; only ended = newest", () => {
+  assert.equal(pickCurrent([p({ id: "n", starts_on: "2027-01-01" }), p({ id: "r" })], today).id, "r")
+  assert.equal(pickCurrent([p({ id: "o", ends_on: "2025-12-31" }), p({ id: "n", starts_on: "2026-02-01", ends_on: "2026-06-30" })], today).id, "n")
+  assert.equal(pickCurrent([], today), null)
+})
+
+import { pauseNote } from "./pause-note.ts"
+test("pauseNote: finds who paused and who is paused", () => {
+  const r = (x) => ({ id: "a", member_no: "1", type: "T", paused_from: null, paused_until: null, paused_by: null, ...x })
+  const full = r({ id: "f", paused_from: "2026-12-01", paused_until: "2027-06-01", paused_by: "dj" })
+  const dj = r({ id: "dj" })
+  assert.equal(pauseNote(full, [dj], today).by.id, "dj")
+  assert.deepEqual(pauseNote(dj, [full], today).pauses.map((x) => x.id), ["f"])
+  assert.equal(pauseNote({ ...full, paused_until: "2026-12-01" }, [dj], today).by, null)
+})

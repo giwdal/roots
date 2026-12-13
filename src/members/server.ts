@@ -222,7 +222,7 @@ export async function generateDues(db: Db, orgId: string, from: string, to: stri
   })
   // ponytail: existing check per run over ≤ a few thousand rows; chunk the .in() if a Verein has more members.
   const { data: existing } = wanted.length
-    ? await db.from("member_dues").select("membership_id, period_start").eq("org_id", orgId).eq("kind", "fee").neq("status", "cancelled").gte("period_start", from).lte("period_start", to)
+    ? await db.from("member_dues").select("membership_id, period_start").eq("org_id", orgId).eq("kind", "fee").or("status.neq.cancelled,cancel_reason.is.null").gte("period_start", from).lte("period_start", to)
     : { data: [] }
   const have = new Set(existing?.map((d) => `${d.membership_id}:${d.period_start}`))
   const rows = wanted.filter((r) => !have.has(`${r.membership_id}:${r.period_start}`))
@@ -241,7 +241,7 @@ export async function applyPauseToDues(db: Db, orgId: string, contactId: string)
   const [{ data: ms, error }, { data: settings }] = await Promise.all([
     db
       .from("memberships")
-      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by), dues:member_dues(id, kind, period_start, status, run_id, amount_cents)")
+      .select("id, starts_on, ends_on, paused_from, paused_until, paused_by, fee_free_until, fee_cents, fee_interval, types:membership_types(name, fee_cents, interval, prorate, prorate_by), dues:member_dues(id, kind, period_start, status, run_id, amount_cents, cancel_reason)")
       .eq("org_id", orgId)
       .eq("contact_id", contactId)
       .is("deleted_at", null),
@@ -264,7 +264,7 @@ export async function applyPauseToDues(db: Db, orgId: string, contactId: string)
   }
   // shortcut: cancel + insert not atomic, move into an RPC if a half-done reprice is ever seen
   if (cancel.length) {
-    const { error: e } = await db.from("member_dues").update({ status: "cancelled" }).in("id", cancel).eq("org_id", orgId)
+    const { error: e } = await db.from("member_dues").update({ status: "cancelled", cancel_reason: "pause" }).in("id", cancel).eq("org_id", orgId)
     if (e) return dbFail(e)
   }
   if (add.length) {

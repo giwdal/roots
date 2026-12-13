@@ -144,13 +144,14 @@ export function activationDues(t: Parameters<typeof firstPayment>[0], startsOn: 
 /**
  * Reprices open period fees to what generateDues would bill now, so a pause by an additional membership (`paused_by`) is
  * followed both ways. Candidates: open fees not in a SEPA run whose period touches the current pause (paused_by set), or
- * that have a cancelled sibling for the same period (repriced before: pause shortened or removed). A fee that already
- * matches is left alone (idempotent); else it is cancelled and, if the target is above 0, re-added. Paid fees are never
- * touched; paidInPause = one lies in the current pause (refund by bank). The caller passes the membership's own
- * prorate settings, like generateDues.
+ * that have a pause-cancelled sibling for the same period (pause shortened or removed). A fee that already matches is left
+ * alone (idempotent); else it is cancelled (cancel_reason 'pause') and, if the target is above 0, re-added. A period with
+ * only pause-cancelled fees gets the target fee added once the pause no longer covers it. Fees cancelled by hand
+ * (cancel_reason null) and paid ones are never touched; paidInPause = a paid fee lies in the current pause (refund by
+ * bank). The caller passes the membership's own prorate settings, like generateDues.
  */
 export function duesAfterPause(
-  dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null; amount_cents: number }[],
+  dues: { id: string; kind: string; period_start: string | null; status: string; run_id: string | null; amount_cents: number; cancel_reason?: string | null }[],
   m: { starts_on: string; ends_on: string | null; paused_from?: string | null; paused_until?: string | null; fee_free_until?: string | null; paused_by: string | null },
   fee: number,
   interval: Interval,
@@ -159,21 +160,31 @@ export function duesAfterPause(
 ) {
   const out = { cancel: [] as string[], add: [] as { period_start: string; amount_cents: number }[], paidInPause: false }
   if (interval === "none") return out
-  for (const d of dues) {
-    if (d.kind !== "fee" || !d.period_start) continue
-    const p = { start: d.period_start, end: periodEnd(d.period_start, interval) }
+  const fees = dues.filter((d) => d.kind === "fee" && d.period_start)
+  const target = (p: { start: string; end: string }) => (billable(m, p) ? periodFee(fee, interval, p, m, prorate, prorateBy) : 0)
+  const seen = new Set<string>()
+  for (const d of fees) {
+    const p = { start: d.period_start!, end: periodEnd(d.period_start!, interval) }
     const inPause = !!m.paused_by && !!m.paused_from && m.paused_from <= p.end && (!m.paused_until || m.paused_until >= p.start)
+    const byPause = fees.some((x) => x.period_start === d.period_start && x.status === "cancelled" && x.cancel_reason === "pause")
     if (d.status === "paid") {
       if (inPause) out.paidInPause = true
       continue
     }
+    if (d.status === "cancelled") {
+      // only pause-cancelled fees, nothing live for the period: bill it again if the pause no longer swallows it
+      if (d.cancel_reason !== "pause" || seen.has(p.start) || fees.some((x) => x.period_start === d.period_start && x.status !== "cancelled")) continue
+      seen.add(p.start)
+      const t = target(p)
+      if (t > 0) out.add.push({ period_start: p.start, amount_cents: t })
+      continue
+    }
     if (d.status !== "open" || d.run_id) continue
-    const repriced = dues.some((x) => x.kind === "fee" && x.status === "cancelled" && x.period_start === d.period_start)
-    if (!inPause && !repriced) continue
-    const target = billable(m, p) ? periodFee(fee, interval, p, m, prorate, prorateBy) : 0
-    if (target === d.amount_cents) continue
+    if (!inPause && !byPause) continue
+    const t = target(p)
+    if (t === d.amount_cents) continue
     out.cancel.push(d.id)
-    if (target > 0) out.add.push({ period_start: p.start, amount_cents: target })
+    if (t > 0) out.add.push({ period_start: p.start, amount_cents: t })
   }
   return out
 }

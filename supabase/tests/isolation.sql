@@ -670,7 +670,7 @@ begin
   reset role;
 
   -- Membership type rules: who may assign, term, roles of the same org, self-service in public_form()
-  declare v_role uuid; v_role2 uuid; v_role_b uuid; v_t uuid; v_t6 uuid; v_c uuid; v_m uuid; v_end date;
+  declare v_role uuid; v_role2 uuid; v_role_b uuid; v_t uuid; v_t6 uuid; v_c uuid; v_m uuid; v_m6 uuid; v_end date;
   begin
     select id into v_role from public.roles where org_id = org_a and name ->> 'en' = 'Member';
     select id into v_role_b from public.roles where org_id = org_b and name ->> 'en' = 'Member';
@@ -693,7 +693,7 @@ begin
     delete from public.memberships where id = v_m;
     -- term: 6 months from 31 Jan -> 30 Jul
     insert into public.membership_types (org_id, name, term_months) values (org_a, 'Halbjahr', 6) returning id into v_t6;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_t6, '2026-01-31') returning ends_on into v_end;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_t6, '2026-01-31') returning id, ends_on into v_m6, v_end;
     assert v_end = '2026-07-30', 'term_months sets ends_on';
     -- roles of another org are rejected
     begin
@@ -702,6 +702,29 @@ begin
     exception when raise_exception then
       assert sqlerrm = 'role_other_org', 'error code role_other_org';
     end;
+    -- changing to a restricted type needs the right; re-sending the same type does not
+    update public.membership_types set assign_roles = array[(select id from public.roles where org_id = org_a and is_owner)] where id = v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    begin
+      update public.memberships set type_id = v_t where id = v_m6;
+      assert false, 'a member without the role must not switch a membership to the type';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'update: error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    update public.memberships set type_id = v_t where id = v_m6;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    update public.memberships set type_id = v_t where id = v_m6;  -- same value: allowed
+    assert public.can_assign_type(org_a, v_t6), 'null assign_roles: everyone may assign';
+    assert not has_function_privilege('anon', 'public.can_assign_type(uuid, uuid)', 'execute'), 'anon must not run can_assign_type';
+    assert has_function_privilege('authenticated', 'public.can_assign_type(uuid, uuid)', 'execute'), 'authenticated runs can_assign_type';
+    perform set_config('request.jwt.claims', json_build_object('sub', d, 'role', 'authenticated')::text, true);
+    assert public.can_assign_type(org_a, v_t), 'platform admin may assign';
+    perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+    perform set_config('request.headers', '{}', true);
+    assert public.can_assign_type(org_a, v_t), 'service role without person or key: the server checks';
+    update public.membership_types set assign_roles = array[v_role] where id = v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
     -- deleting a role removes it from assign_roles (empty = null)
     insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Gast"}', '{}') returning id into v_role2;
     update public.membership_types set assign_roles = array[v_role, v_role2] where id = v_t;
@@ -1498,6 +1521,17 @@ begin
   assert not public.has_perm(org_b, 'events.manage'), 'key with another org header passes nothing';
   perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('d', 64))::text, true);
   assert not public.has_perm(org_a, 'events.manage'), 'key cannot exceed its creator (C is a plain member)';
+  -- can_assign_type with a key: the creator's role decides (b: owner A, d: member C)
+  declare v_ro uuid; v_rm uuid;
+  begin
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Key-Inhaber', array[(select id from public.roles where org_id = org_a and is_owner)]) returning id into v_ro;
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Key-Mitglied', array[(select id from public.roles where org_id = org_a and name ->> 'en' = 'Member')]) returning id into v_rm;
+    perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('b', 64))::text, true);
+    assert public.can_assign_type(org_a, v_ro), 'key of an owner may assign owner-only types';
+    perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('d', 64))::text, true);
+    assert public.can_assign_type(org_a, v_rm), 'key whose creator role is listed may assign';
+    assert not public.can_assign_type(org_a, v_ro), 'key whose creator role is not listed may not assign';
+  end;
   update public.api_keys set expires_at = now() - interval '1 second' where key_hash = repeat('b', 64);
   perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('b', 64))::text, true);
   assert not public.has_perm(org_a, 'events.manage'), 'expired key passes nothing';

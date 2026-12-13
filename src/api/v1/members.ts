@@ -236,13 +236,20 @@ export const endpoints: Endpoint[] = [
     permission: "members.manage",
     tag: "Members",
     summary: "Change a membership type",
-    description: "Only the given fields change. Existing dues keep their amounts.",
+    description: "Only the given fields change. Paid and collected dues keep their amounts; a new fee or interval reprices the open dues of people whose membership of this type is paused by an additional one. `additional` can't change while the type has running memberships (409 type_in_use_additional).",
     body: TypeInput,
     response: MembershipType,
     async handler({ db, orgId, params, body }) {
-      const { data, error } = await db.from("membership_types").update({ ...typeRow(body), ...(await ruleRow(db, orgId, body)) }).eq("id", params.id).eq("org_id", orgId).select(TYPE_COLS).maybeSingle()
+      const row = typeRow(body)
+      const change = await members.typeChange(db, orgId, params.id, row)
+      if ("error" in change) {
+        if (change.error === "errors.type_in_use_additional") throw new ApiError(409, "type_in_use_additional", en(change.error))
+        fail(change)
+      }
+      const { data, error } = await db.from("membership_types").update({ ...row, ...(await ruleRow(db, orgId, body)) }).eq("id", params.id).eq("org_id", orgId).select(TYPE_COLS).maybeSingle()
       if (error) throw dbError(error)
       if (!data) throw notFound()
+      if (change.resync) await members.resyncType(db, orgId, params.id)
       return data
     },
   }),
@@ -658,7 +665,7 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { data, error } = await db
         .from("member_dues")
-        .update(body.status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString() } : { status: body.status, paid_on: body.status === "paid" ? (body.paid_on ?? berlinToday()) : null })
+        .update(body.status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString(), cancel_reason: null } : { status: body.status, paid_on: body.status === "paid" ? (body.paid_on ?? berlinToday()) : null, cancel_reason: null })
         .eq("id", params.id)
         .eq("org_id", orgId)
         .select(DUE_COLS)

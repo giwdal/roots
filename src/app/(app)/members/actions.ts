@@ -271,10 +271,13 @@ export async function saveType(fd: FormData) {
     })(),
     additional: fd.get("additional") === "on",
   }
+  const change = id ? await members.typeChange(ctx.supabase, ctx.org.id, id, row) : { resync: false }
+  if ("error" in change) back(TYPES, { error: message(t, change) })
   const { error } = id
     ? await ctx.supabase.from("membership_types").update(row).eq("id", id).eq("org_id", ctx.org.id)
     : await ctx.supabase.from("membership_types").insert({ ...row, org_id: ctx.org.id })
   if (error) back(TYPES, { error: dbError(t, error) })
+  if (id && change.resync) await members.resyncType(ctx.supabase, ctx.org.id, id)
   back(TYPES, { ok: t("membership.typeSaved") })
 }
 
@@ -341,7 +344,7 @@ export async function setDueStatus(fd: FormData) {
   // failed = the payment came back (Rücklastschrift): open again, still owed, with the date it failed.
   let update = ctx.supabase
     .from("member_dues")
-    .update(status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString() } : { status, paid_on: status === "paid" ? today() : null })
+    .update(status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString(), cancel_reason: null } : { status, paid_on: status === "paid" ? today() : null, cancel_reason: null })
     .eq("id", str(fd, "id", 36) ?? "")
     .eq("org_id", ctx.org.id)
   if (status === "open") update = update.is("run_id", null) // collected by a SEPA run: stays paid (cancel the run instead)

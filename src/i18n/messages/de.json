@@ -833,6 +833,7 @@
     }
   },
   "errors": {
+    "type_in_use_additional": "Diese Mitgliedsart hat noch laufende Mitgliedschaften. „Zusätzlich“ lässt sich erst ändern, wenn sie beendet sind.",
     "type_not_assignable": "Diese Mitgliedsart darfst du nicht vergeben.",
     "role_other_org": "Diese Rolle gehört zu einer anderen Organisation.",
     "generic": "Etwas ist schiefgelaufen. Bitte versuch es noch einmal.",

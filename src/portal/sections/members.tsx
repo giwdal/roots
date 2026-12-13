@@ -105,7 +105,7 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
             <dt className="text-muted-foreground">{t("membership.since")}</dt>
             <dd>{t.date(m.starts_on)}</dd>
             {pauseLine(m.id).map((x) => (
-              <p key={x as string} className="text-muted-foreground sm:col-span-2">{x}</p>
+              <dd key={x as string} className="text-muted-foreground sm:col-span-2">{x}</dd>
             ))}
             <dt className="text-muted-foreground">{t("portal.payment")}</dt>
             <dd>{m.payment_method && m.payment_method !== "sepa" ? t.dynamic(`membership.paymentMethods.${m.payment_method}`) : m.iban ? t("portal.debitFrom", { iban: `${m.iban.slice(0, 4)} •••• ${m.iban.slice(-4)}` }) : t("portal.noDebit")}</dd>

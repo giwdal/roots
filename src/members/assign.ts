@@ -38,11 +38,11 @@ export function assignPlan(a: { today: string; eventId: string; type: { id: stri
   return { kind: "new", starts_on: today, ends_on, pauses }
 }
 
-/** The membership that counts as "the current one" (spec §6, same order as member_door_rows): running today, additional type, not paused today, newest start. */
+/** The membership that counts as "the current one" (spec §6, same order as member_door_rows): running today, additional type (only while running), not paused today, newest start. */
 export function pickCurrent<T extends { starts_on: string; ends_on: string | null; paused_from?: string | null; paused_until?: string | null; additional?: boolean }>(ms: T[], today: string): T | null {
   const running = (m: T) => m.starts_on <= today && (!m.ends_on || m.ends_on >= today)
   const paused = (m: T) => !!m.paused_from && m.paused_from <= today && (!m.paused_until || m.paused_until >= today)
-  const rank = (m: T) => [running(m) ? 0 : 1, m.additional ? 0 : 1, paused(m) ? 1 : 0]
+  const rank = (m: T) => [running(m) ? 0 : 1, running(m) && m.additional ? 0 : 1, paused(m) ? 1 : 0] // additional first only while it runs
   return (
     [...ms].sort((a, b) => {
       const [x, y] = [rank(a), rank(b)]

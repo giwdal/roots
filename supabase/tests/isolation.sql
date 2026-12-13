@@ -687,7 +687,17 @@ begin
     assert public.can_assign_type(org_a, v_t), 'owner may assign';
     perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
     assert not public.can_assign_type(org_a, v_t), 'plain member may not assign';
+    -- the list itself: a role outside it can't change it, the owner can
+    begin
+      update public.membership_types set assign_roles = array[v_role] where id = v_t;
+      assert false, 'a role outside assign_roles must not change the list';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'list change: error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     update public.membership_types set assign_roles = array[v_role] where id = v_t;
+    assert (select assign_roles = array[v_role] from public.membership_types where id = v_t), 'the owner changes the list';
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
     assert public.can_assign_type(org_a, v_t), 'the listed role may assign';
     insert into public.memberships (org_id, contact_id, type_id) values (org_a, v_c, v_t) returning id into v_m;
     delete from public.memberships where id = v_m;

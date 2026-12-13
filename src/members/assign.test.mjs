@@ -67,6 +67,10 @@ test("pickCurrent: running beats later and ended; only ended = newest", () => {
   assert.equal(pickCurrent([p({ id: "o", ends_on: "2025-12-31" }), p({ id: "n", starts_on: "2026-02-01", ends_on: "2026-06-30" })], today).id, "n")
   assert.equal(pickCurrent([], today), null)
 })
+test("pickCurrent: an ended additional doesn't beat a newer upcoming normal one", () => {
+  const ended = p({ id: "dj", additional: true, starts_on: "2026-06-01", ends_on: "2026-09-30" })
+  assert.equal(pickCurrent([ended, p({ id: "n", starts_on: "2027-01-01" })], today).id, "n")
+})
 
 import { pauseNote } from "./pause-note.ts"
 test("pauseNote: finds who paused and who is paused", () => {

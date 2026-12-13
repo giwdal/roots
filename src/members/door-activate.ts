@@ -43,10 +43,10 @@ async function contactMemberships(orgId: string, contactId: string) {
   return { day, ms, meta: (id: string) => ((data ?? []).find((m) => m.id === id)?.meta ?? {}) as Record<string, unknown>, add }
 }
 
-/** What setting `type` costs today (entry + first fee; a paying type set while an additional one runs starts paused). */
 /** Costs something (fee with an interval, or an entry fee): paid at the door, never extended there. */
 const paid = (t: Type) => (t.fee_cents > 0 && t.interval !== "none") || t.entry_fee_cents > 0
 
+/** What setting `type` costs today (entry + first fee; a paying type set while an additional one runs starts paused). */
 const duesOf = (type: Type, day: string, add?: AssignMembership) =>
   activationDues(type, day, add && !type.additional ? { paused_from: add.starts_on, paused_until: add.ends_on, paused_by: add.id } : undefined)
 

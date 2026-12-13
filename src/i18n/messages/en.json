@@ -833,6 +833,7 @@
     }
   },
   "errors": {
+    "type_in_use_additional": "This membership type still has running memberships. \"Additional\" can only change once they have ended.",
     "type_not_assignable": "You may not assign this membership type.",
     "role_other_org": "This role belongs to another organisation.",
     "generic": "Something went wrong. Please try again.",

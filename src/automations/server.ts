@@ -17,7 +17,6 @@ import { recipient } from "./recipient"
 import { createFormLink, sendFormLink } from "@/forms/links"
 import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { pickCurrent } from "@/members/assign"
-import { repriceLogged } from "@/members/server"
 import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
@@ -400,7 +399,6 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
       const table = def(type).table as "contacts"
       const { error } = mode === "soft" ? await db.from(table).update({ deleted_at: new Date().toISOString() } as never).eq("id", row.id as string).eq("org_id", run.org_id).is("deleted_at", null) : await db.from(table).delete().eq("id", row.id as string).eq("org_id", run.org_id)
       if (error) throw new Error(error.message)
-      await reprice(db, run, table, row.id as string)
       return `${type} ${mode === "soft" ? "→ trash" : "deleted"}`
     }
     case "webhook": {
@@ -446,13 +444,6 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
   }
 }
 
-/** A membership written by a step: its person's open dues follow the pauses (same as the App). */
-async function reprice(db: Db, run: Run, table: string, id: string) {
-  if (table !== "memberships") return
-  const { data } = await db.from("memberships").select("contact_id").eq("id", id).eq("org_id", run.org_id).maybeSingle()
-  if (data) await repriceLogged(db, run.org_id, data.contact_id, `automation run ${run.id}`)
-}
-
 // "Change record": any writable catalog field of an object the run has ("membership.ends_on", "ticket_type.active",
 // "contact.custom.level"; old drafts: just the custom field key). Validated by the field's kind.
 async function setField(db: Db, run: Run, rawPath: string, raw: string, ctx: Ctx): Promise<string | void> {
@@ -486,7 +477,6 @@ async function setField(db: Db, run: Run, rawPath: string, raw: string, ctx: Ctx
   const value = await coerce(db, run.org_id, f, raw, path)
   const { error } = await db.from(d.table as "contacts").update({ [field]: value } as never).eq("id", row.id as string).eq("org_id", run.org_id)
   if (error) throw new Error(error.message)
-  await reprice(db, run, d.table, row.id as string)
   row[field] = value
   return `${path} = ${value ?? "–"}`
 }
@@ -578,7 +568,6 @@ async function createRecord(db: Db, run: Run, object: string, values: Record<str
   }
   const { data, error } = await db.from(d.table as "contacts").insert(row as never).select("id").single()
   if (error) throw new Error(error.message)
-  await reprice(db, run, d.table, data.id)
   if (object === "guest" && typeof row.list_id === "string") await syncTickets(row.list_id) // free ticket for the door
   return `${object} ${data.id}`
 }

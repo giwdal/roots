@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { activeChildHref, appRoute, within } from "@/lib/url"
 import { useState, useTransition } from "react"
-import { CheckIcon, ChevronsLeftRightIcon, ChevronsUpDownIcon, IdCardIcon, LanguagesIcon, Loader2Icon, LogOutIcon, UserIcon, KeyboardIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon, IdCardIcon, LanguagesIcon, Loader2Icon, LogOutIcon, UserIcon, KeyboardIcon } from "lucide-react"
 import { openMyMemberArea } from "@/app/(app)/actions"
 import { signOut } from "@/app/login/actions"
 import { pruneScanData } from "@/lib/door-device"
@@ -38,8 +38,6 @@ import {
 } from "@/components/ui/sidebar"
 import { setLocale } from "@/i18n/actions"
 import { useT } from "@/i18n/client"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { localeNames, locales } from "@/i18n/locales"
 
 // The item's icon with a spinner over it while its page loads (instant feedback on click; the area's colour tile stays).
@@ -138,12 +136,7 @@ export function AppSidebar({
       <SidebarFooter>
         <UserMenu me={me} />
       </SidebarFooter>
-      {/* Open/close on the sidebar's edge (desktop): a <> handle appears on hover. */}
-      <SidebarRail className="group/rail">
-        <span className="pointer-events-none absolute top-1/2 left-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/rail:opacity-100">
-          <ChevronsLeftRightIcon className="size-3.5" />
-        </span>
-      </SidebarRail>
+      <EdgeToggle />
     </Sidebar>
   )
 }
@@ -238,17 +231,16 @@ export function PageTitle({ groups, fallback }: { groups: { items: SidebarLink[]
   )
 }
 
-// From md: a visible open/close button in the top bar (tablets have no hover, so the rail's handle never shows).
-export function SidebarToggle({ className }: { className?: string }) {
+// The round open/close button floating on the sidebar's edge (from md; always visible, tablets have no hover).
+function EdgeToggle() {
   const t = useT()
-  const { open, toggleSidebar } = useSidebar()
+  const { open } = useSidebar()
   const label = t("shortcuts.sidebar")
   return (
-    <Tooltip>
-      <TooltipTrigger render={<Button variant="outline" size="icon" className={className} aria-label={label} aria-expanded={open} onClick={toggleSidebar} />}>
-        {open ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <SidebarRail tabIndex={0} aria-label={label} aria-expanded={open} title={label}>
+      <span className="pointer-events-none absolute top-1/2 left-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors group-hover/rail:text-foreground">
+        {open ? <ChevronLeftIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
+      </span>
+    </SidebarRail>
   )
 }

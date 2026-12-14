@@ -2945,7 +2945,12 @@
       "freeAmountHint": "Spende, Getränk …",
       "saleUnavailable": "Für dieses Event ist kein Verkauf möglich (abgesagt oder gelöscht).",
       "printCard": "Karte drucken",
-      "details": "Details · Kontakt & Verlauf"
+      "details": "Details · Kontakt & Verlauf",
+      "listTickets": "Tickets",
+      "listGuests": "Gästelisten",
+      "manageLists": "Gästelisten verwalten",
+      "guestReady": "Auf der Gästeliste",
+      "listCut": "Nicht alle Einträge sind hier sichtbar. Bitte nach dem Namen suchen."
     },
     "assign": {
       "title": "Mitgliedschaft setzen",

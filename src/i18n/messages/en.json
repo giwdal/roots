@@ -2945,7 +2945,12 @@
       "freeAmountHint": "Donation, drink …",
       "saleUnavailable": "No sales for this event (cancelled or deleted).",
       "printCard": "Print card",
-      "details": "Details · contact & history"
+      "details": "Details · contact & history",
+      "listTickets": "Tickets",
+      "listGuests": "Guest lists",
+      "manageLists": "Manage guest lists",
+      "guestReady": "On the guest list",
+      "listCut": "Not every entry is shown here. Search by name."
     },
     "assign": {
       "title": "Set a membership",

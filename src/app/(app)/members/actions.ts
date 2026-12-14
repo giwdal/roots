@@ -255,7 +255,7 @@ export async function saveType(fd: FormData) {
     active: !fd.has("active") || fd.getAll("active").includes("on"), // new types have no checkbox
     prorate: PRORATE_BY.includes(fd.get("prorate") as ProrateBy),
     prorate_by: PRORATE_BY.find((x) => x === fd.get("prorate")) ?? "months",
-    fee_is_minimum: fd.get("fee_is_minimum") === "on",
+    fee_is_minimum: interval !== "none" && fd.get("fee_is_minimum") === "on", // the checkbox is hidden with "kein Beitrag"
     visit_limit: (() => {
       const n = Math.floor(Number(fd.get("visit_limit")))
       return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit

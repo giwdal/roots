@@ -143,7 +143,7 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
         {q ? (
           <Everyone eventId={eventId} q={q} canScan={canScan} canGuests={canGuests} canMembers={canMembers} />
         ) : view ? (
-          <ListView eventId={eventId} view={view} canMembers={canMembers} />
+          <ListView eventId={eventId} view={view} canMembers={canMembers} canGuests={canGuests} />
         ) : (
           <Recent eventId={eventId} canScan={canScan} canGuests={canGuests} canMembers={canMembers} />
         )}
@@ -306,7 +306,8 @@ async function loadTickets(ctx: Ctx, eventId: string, q?: string) {
   const { data } = await query
   // Cancelled = void tickets of orders that were paid (refunds), not reservations that simply expired.
   // ponytail: expired reservations still count toward the 200 limit; filter in SQL if that bites.
-  return (data ?? []).filter((k) => k.status !== "void" || k.pay_orders?.paid_at)
+  // `cut`: the limit was hit, so the list may be incomplete (the Tickets tab says so).
+  return Object.assign((data ?? []).filter((k) => k.status !== "void" || k.pay_orders?.paid_at), { cut: (data?.length ?? 0) >= 200 })
 }
 type TicketRow = Awaited<ReturnType<typeof loadTickets>>[number]
 const ticketName = (k: TicketRow) => k.holder_name ?? k.pay_orders?.customer_name ?? "–"
@@ -462,14 +463,10 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
   )
 }
 
-// Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
-// "Einlassen", then "Mitgliedschaft setzen" (every type the person at the door may assign, paid here when it costs
-// something); below, a short version of the contact and what happened with them, so the box office can decide.
 // The Tickets / Gästelisten tab (?view=): every row of the event, same rows as the search, one row per person (dedupe.ts).
-async function ListView({ eventId, view, canMembers }: { eventId: string; view: "tickets" | "guests"; canMembers: boolean }) {
+async function ListView({ eventId, view, canMembers, canGuests }: { eventId: string; view: "tickets" | "guests"; canMembers: boolean; canGuests: boolean }) {
   const ctx = await getContext()
   const t = await getT()
-  const canGuests = ctx.can("guestlists.checkin")
   const [tickets, guests] = await Promise.all([view === "tickets" ? loadTickets(ctx, eventId) : [], canGuests ? loadGuests(ctx, eventId).then((g) => g.rows) : []])
   const canCancel = ctx.can("tickets.manage") || ctx.can("payments.refund")
   const rows = view === "tickets" ? withoutGuestTickets(tickets, guests).map((k) => ticketRow(t, eventId, k, { tab: "all", view, canCancel, person: canMembers && k.contact_id ? `/scan?${new URLSearchParams({ event: eventId, who: k.contact_id })}` : undefined })) : guests.map((g) => guestRow(t, eventId, g, { tab: "all", view }))
@@ -477,6 +474,7 @@ async function ListView({ eventId, view, canMembers }: { eventId: string; view: 
     <ul className="grid gap-2" aria-label={t(view === "tickets" ? "door.screen.listTickets" : "door.screen.listGuests")}>
       {rows}
       {!rows.length && <li className="text-sm text-muted-foreground">{t("door.noOne")}</li>}
+      {(view === "tickets" ? "cut" in tickets && tickets.cut : guests.length >= 500) && <li className="text-sm text-muted-foreground">{t("door.screen.listCut")}</li>}
       {view === "guests" && (
         <li>
           <Link href={`/events/${eventId}/guestlists`} className="link text-sm">
@@ -488,6 +486,9 @@ async function ListView({ eventId, view, canMembers }: { eventId: string; view: 
   )
 }
 
+// Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
+// "Einlassen", then "Mitgliedschaft setzen" (every type the person at the door may assign, paid here when it costs
+// something); below, a short version of the contact and what happened with them, so the box office can decide.
 // Checked in within the last minute (server render time).
 const justNow = (at: string | null | undefined) => !!at && Date.now() - new Date(at).getTime() < 60_000
 

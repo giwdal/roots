@@ -2949,8 +2949,8 @@
       "listTickets": "Tickets",
       "listGuests": "Gästelisten",
       "manageLists": "Gästelisten verwalten",
-      "lists": "Tickets und Gästelisten",
-      "guestReady": "Auf der Gästeliste"
+      "guestReady": "Auf der Gästeliste",
+      "listCut": "Nicht alle Einträge sind hier sichtbar. Bitte nach dem Namen suchen."
     },
     "assign": {
       "title": "Mitgliedschaft setzen",

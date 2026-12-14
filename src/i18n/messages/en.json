@@ -2949,8 +2949,8 @@
       "listTickets": "Tickets",
       "listGuests": "Guest lists",
       "manageLists": "Manage guest lists",
-      "lists": "Tickets and guest lists",
-      "guestReady": "On the guest list"
+      "guestReady": "On the guest list",
+      "listCut": "Not every entry is shown here. Search by name."
     },
     "assign": {
       "title": "Set a membership",

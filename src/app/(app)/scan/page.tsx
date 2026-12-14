@@ -21,12 +21,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel, PanelPerson } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, TicketIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, TicketIcon, UndoIcon, UserIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorAssignTypes, doorHistory } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
+import { Segments } from "@/components/segments"
+import { withoutGuestTickets, withoutTicketHolders } from "./dedupe"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
 
 // Door: pick the event (today's first), then scan QR codes, check guest lists, or look up tickets by name.
@@ -103,18 +105,34 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
     const who = canMembers && /^[0-9a-f-]{36}$/.test(param(sp, "who") ?? "") ? param(sp, "who") : undefined
     const ticket = canScan && /^[0-9a-f-]{36}$/.test(param(sp, "ticket") ?? "") ? param(sp, "ticket") : undefined
     const saleHref = sells ? `/scan?${new URLSearchParams({ event: eventId, sale: "1" })}` : null
+    // Tabs above the camera: Scannen (camera, search, recent) | Tickets | Gästelisten (the lists, one view at a time).
+    const view = ([canScan && "tickets", canGuests && "guests"] as const).find((v) => v && v === param(sp, "view")) || undefined
+    const tabs = (canScan || canGuests) && (
+      <Segments
+        label={t("door.tabs")}
+        className="justify-self-start md:justify-self-start"
+        items={[
+          { href: withParams(sp, { view: undefined }), label: t("door.tab.scan"), current: !view },
+          ...(canScan ? [{ href: withParams(sp, { view: "tickets" }), label: t("door.screen.listTickets"), current: view === "tickets" }] : []),
+          ...(canGuests ? [{ href: withParams(sp, { view: "guests" }), label: t("door.screen.listGuests"), current: view === "guests" }] : []),
+        ]}
+      />
+    )
+    const guest = canGuests && /^[0-9a-f-]{36}$/.test(param(sp, "guest") ?? "") ? param(sp, "guest") : undefined
     const panel = sale ? (
       <SalePanel eventId={eventId} initial={sale} closeHref={withParams(sp, { sale: undefined })} settingsHref={settingsHref} />
     ) : who ? (
       <PersonPanel eventId={eventId} who={who} sp={sp} />
     ) : ticket ? (
       <TicketPanel eventId={eventId} id={ticket} sp={sp} />
+    ) : guest ? (
+      <GuestPanel eventId={eventId} id={guest} sp={sp} />
     ) : null
     const side = (
       <section className="grid gap-3">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ticket", "ok", "error", "sale"]} />
+            <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ticket", "guest", "ok", "error", "sale"]} />
           </div>
           {saleHref && (
             <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" aria-label={t("door.screen.sale")} className="h-12 shrink-0 px-4 text-base sm:px-5">
@@ -122,14 +140,23 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
             </Button>
           )}
         </div>
-        {q ? <Everyone eventId={eventId} q={q} canScan={canScan} canGuests={canGuests} canMembers={canMembers} /> : <Recent eventId={eventId} canScan={canScan} canGuests={canGuests} />}
+        {q ? (
+          <Everyone eventId={eventId} q={q} canScan={canScan} canGuests={canGuests} canMembers={canMembers} />
+        ) : view ? (
+          <ListView eventId={eventId} view={view} canMembers={canMembers} />
+        ) : (
+          <Recent eventId={eventId} canScan={canScan} canGuests={canGuests} canMembers={canMembers} />
+        )}
       </section>
     )
     if (!canScan)
       return (
-        <div className="grid gap-6 md:grid-cols-2 md:items-start">
-          {side}
-          {panel}
+        <div className="grid gap-4">
+          {tabs}
+          <div className="grid gap-6 md:grid-cols-2 md:items-start">
+            {side}
+            {panel}
+          </div>
         </div>
       )
     return (
@@ -138,10 +165,12 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
         eventId={eventId}
         members={canMembers}
         saleHref={saleHref}
-        panelKey={`${who ?? ""}|${ticket ?? ""}|${sale ?? ""}`}
+        panelKey={`${who ?? ""}|${ticket ?? ""}|${guest ?? ""}|${sale ?? ""}`}
         panel={panel}
         idle={<IdlePanel eventId={eventId} sells={sells} members={canMembers} />}
         side={side}
+        tabs={tabs}
+        listView={!!view}
       />
     )
   }
@@ -162,7 +191,7 @@ async function loadGuests(ctx: Ctx, eventId: string, q?: string, list?: string) 
   const ids = (list && lists?.some((l) => l.id === list) ? [list] : lists?.map((l) => l.id)) ?? []
   let entries = ctx.supabase
     .from("guest_entries")
-    .select("id, name, list_id, guest_checkins(event_id, checked_in_at)")
+    .select("id, name, list_id, ticket_id, guest_checkins(event_id, checked_in_at)")
     .in("list_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"])
     .order("name")
     .limit(500)
@@ -174,7 +203,7 @@ async function loadGuests(ctx: Ctx, eventId: string, q?: string, list?: string) 
 }
 type GuestRow = Awaited<ReturnType<typeof loadGuests>>["rows"][number]
 
-function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: string; list?: string }) {
+function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: string; list?: string; view?: string }) {
   const fields = (
     <>
       <input type="hidden" name="event" value={eventId} />
@@ -191,7 +220,7 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
       title={r.name}
       meta={[t("door.onList", { list: r.list.name }), r.list.door_price > 0 && t("guestlists.atDoor", { price: t.money(r.list.door_price) })].filter(Boolean).join(" · ")}
       done={!!r.at}
-      form={r.at ? undefined : `gin-${r.id}`}
+      href={`/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", guest: r.id, ...(back.view ? { view: back.view } : {}) })}`}
     >
       {r.at ? (
         // Checked in: same as a ticket row – the time, Auschecken in ⋯.
@@ -268,7 +297,7 @@ async function DoorCash({ eventId }: { eventId: string }) {
 async function loadTickets(ctx: Ctx, eventId: string, q?: string) {
   let query = ctx.supabase
     .from("tickets")
-    .select("id, code, holder_name, status, checked_in_at, ticket_types(name), pay_orders(customer_name, paid_at)")
+    .select("id, code, holder_name, status, checked_in_at, contact_id, ticket_types(name, for_members), pay_orders(customer_name, paid_at)")
     .eq("event_id", eventId)
     .in("status", ["valid", "used", "void"])
     .order("holder_name")
@@ -283,7 +312,12 @@ type TicketRow = Awaited<ReturnType<typeof loadTickets>>[number]
 const ticketName = (k: TicketRow) => k.holder_name ?? k.pay_orders?.customer_name ?? "–"
 
 // Valid: Einchecken (+ Stornieren for whoever may cancel); checked in: the time + Auschecken (let in by mistake).
-function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?: string; canCancel?: boolean }) {
+function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?: string; canCancel?: boolean; person?: string; view?: string }) {
+  const person = back.person && (
+    <MenuLink href={back.person} icon={<UserIcon />}>
+      {t("door.member.open")}
+    </MenuLink>
+  )
   const hidden = (
     <>
       <input type="hidden" name="event" value={eventId} />
@@ -297,7 +331,7 @@ function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?:
       title={ticketName(k)}
       meta={[k.ticket_types?.name, k.code].filter(Boolean).join(" · ")}
       done={k.status !== "valid"}
-      href={`/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", ticket: k.id })}`}
+      href={k.ticket_types?.for_members && back.person ? back.person : `/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", ticket: k.id, ...(back.view ? { view: back.view } : {}) })}`}
     >
       {k.status === "void" ? (
         <Badge variant="destructive">{t("tickets.statuses.void")}</Badge>
@@ -310,6 +344,7 @@ function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?:
             <input type="hidden" name="id" value={k.id} />
           </form>
           <ActionsMenu>
+            {person}
             <MenuSubmit form={`undo-${k.id}`} icon={<UndoIcon />}>
               {t("door.checkOut")}
             </MenuSubmit>
@@ -323,11 +358,12 @@ function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?:
             <input type="hidden" name="code" value={k.code} />
             <SubmitButton size="lg" className="h-11 px-5">{t("door.checkIn")}</SubmitButton>
           </form>
-          {back.canCancel && (
+          {(back.canCancel || person) && (
             <ActionsMenu>
-              <MenuLink href={`/scan?${new URLSearchParams({ event: eventId, tab: back.tab, q: back.q ?? "", edit: k.id })}`} icon={<XCircleIcon />} destructive>
+              {person}
+              {back.canCancel && <MenuLink href={`/scan?${new URLSearchParams({ event: eventId, tab: back.tab, q: back.q ?? "", edit: k.id })}`} icon={<XCircleIcon />} destructive>
                 {t("door.cancel")}
-              </MenuLink>
+              </MenuLink>}
             </ActionsMenu>
           )}
         </div>
@@ -393,15 +429,18 @@ async function CancelTicket({ eventId, id, tab, q }: { eventId: string; id: stri
 async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventId: string; q?: string; canScan: boolean; canGuests: boolean; canMembers: boolean }) {
   const ctx = await getContext()
   const t = await getT()
-  const [tickets, guests, { data: members }] = await Promise.all([
+  const [allTickets, guests, { data: allMembers }] = await Promise.all([
     canScan ? loadTickets(ctx, eventId, q) : [],
     canGuests ? loadGuests(ctx, eventId, q).then((g) => g.rows) : [],
     canMembers && q ? ctx.supabase.rpc("member_door_search", { p_event: eventId, p_q: q }) : Promise.resolve({ data: [] }),
   ])
+  // One row per person: a guest's own ticket and a contact who already has a ticket row are left out (dedupe.ts).
+  const tickets = withoutGuestTickets(allTickets, guests)
+  const members = withoutTicketHolders(allMembers ?? [], tickets)
   const rows = [
-    ...tickets.map((k) => ({ name: ticketName(k), node: ticketRow(t, eventId, k, { tab: "all", q, canCancel: ctx.can("tickets.manage") || ctx.can("payments.refund") }) })),
+    ...tickets.map((k) => ({ name: ticketName(k), node: ticketRow(t, eventId, k, { tab: "all", q, canCancel: ctx.can("tickets.manage") || ctx.can("payments.refund"), person: canMembers && k.contact_id ? `/scan?${new URLSearchParams({ event: eventId, q: q ?? "", who: k.contact_id })}` : undefined }) })),
     ...guests.map((g) => ({ name: g.name, node: guestRow(t, eventId, g, { tab: "all", q }) })),
-    ...(members ?? []).map((m) => ({
+    ...members.map((m) => ({
       name: m.name ?? "",
       node: (
         <DoorRow
@@ -426,6 +465,29 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
 // Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
 // "Einlassen", then "Mitgliedschaft setzen" (every type the person at the door may assign, paid here when it costs
 // something); below, a short version of the contact and what happened with them, so the box office can decide.
+// The Tickets / Gästelisten tab (?view=): every row of the event, same rows as the search, one row per person (dedupe.ts).
+async function ListView({ eventId, view, canMembers }: { eventId: string; view: "tickets" | "guests"; canMembers: boolean }) {
+  const ctx = await getContext()
+  const t = await getT()
+  const canGuests = ctx.can("guestlists.checkin")
+  const [tickets, guests] = await Promise.all([view === "tickets" ? loadTickets(ctx, eventId) : [], canGuests ? loadGuests(ctx, eventId).then((g) => g.rows) : []])
+  const canCancel = ctx.can("tickets.manage") || ctx.can("payments.refund")
+  const rows = view === "tickets" ? withoutGuestTickets(tickets, guests).map((k) => ticketRow(t, eventId, k, { tab: "all", view, canCancel, person: canMembers && k.contact_id ? `/scan?${new URLSearchParams({ event: eventId, who: k.contact_id })}` : undefined })) : guests.map((g) => guestRow(t, eventId, g, { tab: "all", view }))
+  return (
+    <ul className="grid gap-2" aria-label={t(view === "tickets" ? "door.screen.listTickets" : "door.screen.listGuests")}>
+      {rows}
+      {!rows.length && <li className="text-sm text-muted-foreground">{t("door.noOne")}</li>}
+      {view === "guests" && (
+        <li>
+          <Link href={`/events/${eventId}/guestlists`} className="link text-sm">
+            {t("door.screen.manageLists")}
+          </Link>
+        </li>
+      )}
+    </ul>
+  )
+}
+
 // Checked in within the last minute (server render time).
 const justNow = (at: string | null | undefined) => !!at && Date.now() - new Date(at).getTime() < 60_000
 
@@ -583,7 +645,105 @@ async function TicketPanel({ eventId, id, sp }: { eventId: string; id: string; s
       </DoorPanel>
     )
   return (
-    <DoorPanel tone="bad" icon={<XIcon />} title={k.status === "used" ? t("door.screen.denied") : t("tickets.statuses.void")} subtitle={k.status === "used" ? t("door.screen.usedAt", { time }) : undefined} close={close}>
+    <DoorPanel
+      tone="bad"
+      icon={<XIcon />}
+      title={k.status === "used" ? t("door.screen.denied") : t("tickets.statuses.void")}
+      subtitle={k.status === "used" ? t("door.screen.usedAt", { time }) : undefined}
+      close={close}
+      actions={
+        k.status === "used" && (
+          <form action={ticketDoorUndo} className="flex flex-1">
+            <input type="hidden" name="event" value={eventId} />
+            <input type="hidden" name="id" value={k.id} />
+            <SubmitButton size="lg" variant="outline" className={cn(big, "flex-1")}>{t("door.checkOut")}</SubmitButton>
+          </form>
+        )
+      }
+    >
+      {person}
+    </DoorPanel>
+  )
+}
+
+// A guest-list entry (?guest=): who, which list, whether they are in; Einchecken, or Auschecken when let in by mistake.
+async function GuestPanel({ eventId, id, sp }: { eventId: string; id: string; sp: Record<string, string | string[] | undefined> }) {
+  const ctx = await getContext()
+  const t = await getT()
+  const { data: g } = await ctx.supabase
+    .from("guest_entries")
+    .select("id, name, guest_lists(name, door_price), guest_checkins(event_id, checked_in_at)")
+    .eq("id", id)
+    .eq("org_id", ctx.org.id)
+    .maybeSingle()
+  if (!g) return null
+  const at = g.guest_checkins.find((c) => c.event_id === eventId)?.checked_in_at
+  const time = at ? t.date(at, { timeStyle: "short" }) : ""
+  const price = g.guest_lists?.door_price
+  const person = (
+    <PanelPerson name={g.name} meta={[t("door.onList", { list: g.guest_lists?.name ?? "" }), price ? t("guestlists.atDoor", { price: t.money(price) }) : null].filter(Boolean).join(" · ")} />
+  )
+  const close = (
+    <Link href={withParams(sp, { guest: undefined, ok: undefined, error: undefined })} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center self-start rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+      <XIcon className="size-5" />
+    </Link>
+  )
+  const big = "h-14 text-base"
+  const fields = (
+    <>
+      <input type="hidden" name="event" value={eventId} />
+      <input type="hidden" name="entry" value={g.id} />
+      <input type="hidden" name="name" value={g.name} />
+      <input type="hidden" name="tab" value="all" />
+    </>
+  )
+  if (!at)
+    return (
+      <DoorPanel
+        icon={<TicketIcon />}
+        title={t("door.screen.guestReady")}
+        close={close}
+        actions={
+          <form action={guestCheckIn} className="flex flex-1">
+            {fields}
+            <SubmitButton size="lg" className={cn(big, "flex-1")}>{t("door.checkIn")}</SubmitButton>
+          </form>
+        }
+      >
+        {person}
+      </DoorPanel>
+    )
+  if (justNow(at))
+    return (
+      <DoorPanel
+        tone="ok"
+        icon={<CheckIcon />}
+        title={t("door.screen.in")}
+        subtitle={t("door.screen.inAt", { time })}
+        actions={
+          <Button render={<Link href={withParams(sp, { guest: undefined, q: undefined, ok: undefined, error: undefined })} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
+            {t("door.member.next")}
+          </Button>
+        }
+      >
+        {person}
+      </DoorPanel>
+    )
+  return (
+    <DoorPanel
+      tone="bad"
+      icon={<XIcon />}
+      title={t("door.screen.denied")}
+      subtitle={t("door.screen.usedAt", { time })}
+      close={close}
+      actions={
+        <form action={guestCheckIn} className="flex flex-1">
+          {fields}
+          <input type="hidden" name="undo" value="1" />
+          <SubmitButton size="lg" variant="outline" className={cn(big, "flex-1")}>{t("door.checkOut")}</SubmitButton>
+        </form>
+      }
+    >
       {person}
     </DoorPanel>
   )
@@ -638,30 +798,34 @@ async function SalePanel({ eventId, initial, closeHref, settingsHref }: { eventI
 
 // Zuletzt eingelassen: the last let-ins of tonight (tickets incl. door sales and member check-ins, guest lists), each with
 // Rückgängig (checked in by mistake).
-async function Recent({ eventId, canScan, canGuests }: { eventId: string; canScan: boolean; canGuests: boolean }) {
+async function Recent({ eventId, canScan, canGuests, canMembers }: { eventId: string; canScan: boolean; canGuests: boolean; canMembers: boolean }) {
   const ctx = await getContext()
   const t = await getT()
   const [{ data: tickets }, { data: guests }] = await Promise.all([
     canScan
       ? ctx.supabase
           .from("tickets")
-          .select("id, holder_name, checked_in_at, ticket_types(name, for_members), pay_orders(customer_name, metadata)")
+          .select("id, holder_name, checked_in_at, contact_id, ticket_types(name, for_members), pay_orders(customer_name, metadata)")
           .eq("org_id", ctx.org.id)
           .eq("event_id", eventId)
           .eq("status", "used")
           .not("checked_in_at", "is", null)
           .order("checked_in_at", { ascending: false })
-          .limit(8)
+          .limit(16) // a guest's own ticket is dropped below, so read more than the 8 shown
       : Promise.resolve({ data: [] }),
     canGuests
-      ? ctx.supabase.from("guest_checkins").select("entry_id, checked_in_at, guest_entries(name, guest_lists(name))").eq("org_id", ctx.org.id).eq("event_id", eventId).order("checked_in_at", { ascending: false }).limit(8)
+      ? ctx.supabase.from("guest_checkins").select("entry_id, checked_in_at, guest_entries(name, ticket_id, guest_lists(name))").eq("org_id", ctx.org.id).eq("event_id", eventId).order("checked_in_at", { ascending: false }).limit(8)
       : Promise.resolve({ data: [] }),
   ])
+  // A guest check-in also uses up the guest's own ticket: show the guest once (dedupe.ts).
+  const own = (guests ?? []).map((g) => ({ ticket_id: g.guest_entries?.ticket_id ?? null }))
   const rows = [
-    ...(tickets ?? []).map((k) => {
+    ...withoutGuestTickets(tickets ?? [], own).map((k) => {
       const door = (k.pay_orders?.metadata as Record<string, unknown> | null)?.door === true
       return {
         key: `t${k.id}`,
+        // A member's check-in opens the member card, any other ticket its ticket panel.
+        href: `/scan?${new URLSearchParams(k.ticket_types?.for_members && canMembers && k.contact_id ? { event: eventId, who: k.contact_id } : { event: eventId, ticket: k.id })}`,
         at: k.checked_in_at!,
         title: k.holder_name ?? k.pay_orders?.customer_name ?? (door ? t("door.screen.door") : "–"),
         meta: [k.ticket_types?.for_members ? t("door.kind.member") : door ? t("door.screen.door") : t("door.screen.tickets"), k.ticket_types?.name].filter(Boolean).join(" · "),
@@ -676,6 +840,7 @@ async function Recent({ eventId, canScan, canGuests }: { eventId: string; canSca
     }),
     ...(guests ?? []).map((g) => ({
       key: `g${g.entry_id}`,
+      href: `/scan?${new URLSearchParams({ event: eventId, guest: g.entry_id })}`,
       at: g.checked_in_at,
       title: g.guest_entries?.name ?? "–",
       meta: t("door.onList", { list: g.guest_entries?.guest_lists?.name ?? "" }),
@@ -697,14 +862,15 @@ async function Recent({ eventId, canScan, canGuests }: { eventId: string; canSca
       {rows.length ? (
         <ul className="grid gap-2">
           {rows.map((r) => (
-            <li key={r.key} className="flex items-center gap-3 rounded-xl bg-muted/50 py-2 pr-2 pl-4">
-              <span className="size-2.5 shrink-0 rounded-full bg-[var(--success)]" aria-hidden />
-              <div className="min-w-0 flex-1">
+            <li key={r.key} className="relative flex items-center gap-3 rounded-xl bg-muted/50 py-2 pr-2 pl-4">
+              <Link href={r.href} scroll={false} aria-label={r.title} className="absolute inset-0 touch-manipulation rounded-xl hover:bg-muted active:bg-muted" />
+              <span className="pointer-events-none relative size-2.5 shrink-0 rounded-full bg-[var(--success)]" aria-hidden />
+              <div className="pointer-events-none relative min-w-0 flex-1">
                 <p className="truncate font-medium">{r.title}</p>
                 <p className="truncate text-sm text-muted-foreground">{r.meta}</p>
               </div>
-              <span className="text-sm text-muted-foreground tabular-nums">{t.date(r.at, { timeStyle: "short" })}</span>
-              {r.undo}
+              <span className="pointer-events-none relative text-sm text-muted-foreground tabular-nums">{t.date(r.at, { timeStyle: "short" })}</span>
+              <div className="relative">{r.undo}</div>
             </li>
           ))}
         </ul>

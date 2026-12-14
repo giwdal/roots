@@ -41,7 +41,7 @@ const NEXT_AFTER = 4 // seconds the green panel stays before the next person
 // The door screen's frame: camera, `side` (search + list) on the left; on the right the panel: a scan result, else
 // `panel` (the opened person / the Abendkasse, from the URL), else `idle` (ready + quick sale). A new `panelKey`
 // (another person opened, Abendkasse) clears the scan result.
-export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, side }: { eventId: string; members: boolean; saleHref: string | null; panelKey: string; panel: React.ReactNode; idle: React.ReactNode; side: React.ReactNode }) {
+export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, side, tabs, listView }: { eventId: string; members: boolean; saleHref: string | null; panelKey: string; panel: React.ReactNode; idle: React.ReactNode; side: React.ReactNode; tabs?: React.ReactNode; listView?: boolean }) {
   const router = useRouter()
   const [left, setLeft] = useState(NEXT_AFTER)
   const [shownKey, setShownKey] = useState(panelKey)
@@ -409,9 +409,13 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
   })()
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:items-start md:gap-6">
+    // Two columns only when the content area (not the window: the sidebar takes space) is wide enough for a row's name + button.
+    <div className="@container">
+    <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] @4xl:items-start @4xl:gap-6">
       <div ref={root} className="grid min-w-0 gap-4">
-        <div className="relative overflow-hidden rounded-2xl border bg-black text-white">
+        {tabs}
+        {/* In a list tab the camera is only hidden, so it keeps running (switching back needs no restart). */}
+        <div className={cn("relative overflow-hidden rounded-2xl border bg-black text-white", listView && "hidden")}>
           {camera ? (
             <>
               <video ref={video} muted playsInline className="aspect-[4/3] w-full object-cover" />
@@ -429,14 +433,14 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
               <p className="absolute inset-x-0 bottom-3 text-center text-sm text-white/80">{members ? t("door.screen.hold") : t("door.screen.holdTicket")}</p>
             </>
           ) : (
-            <div className="grid aspect-[16/9] place-items-center p-6 md:aspect-[4/3]">
+            <div className="grid aspect-[16/9] place-items-center p-6 @4xl:aspect-[4/3]">
               <Button type="button" size="lg" variant="secondary" onClick={() => toggleCamera(true)} className="h-14 px-6 text-base">
                 <CameraIcon /> {t("tickets.cameraOn")}
               </Button>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className={cn("flex flex-wrap items-center gap-2 text-xs text-muted-foreground", listView && "hidden")}>
           {!online && (
             <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 px-2 py-0.5 text-destructive">
               <CloudOffIcon className="size-3.5" /> {t("tickets.offline")}
@@ -454,7 +458,8 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
         {side}
       </div>
       {/* Phones: the panel sits above the camera while it says something (a scan, a person, the Abendkasse). */}
-      <div className={cn("min-w-0 max-md:order-first md:sticky md:top-4", !result && !panel && "max-md:hidden")}>{result ?? panel ?? idle}</div>
+      <div className={cn("min-w-0 @max-4xl:order-first @4xl:sticky @4xl:top-4", !result && !panel && "@max-4xl:hidden")}>{result ?? panel ?? idle}</div>
+    </div>
     </div>
   )
 }

@@ -43,9 +43,12 @@ const MembershipType = z.object({
   prorate: z.boolean(),
   prorate_by: z.enum(["months", "thirds", "days"]).describe("With prorate: how the joining month counts (whole month, thirds: day 1–10 all / 11–20 two thirds / 21+ one third, or per day; thirds and days round down to whole euros)"),
   active: z.boolean(),
-  gig_months: z.number().int().nullable().describe("The org's gig type (one per org): a gig at the door (POST /pos/members/{contact_id}/gig) gives this type for that many months; null = not the gig type"),
+  assign_roles: z.array(uuid).nullable().describe("Roles (ids from the org's roles) that may give this type to a person; null = everyone who may manage memberships. Owners always may"),
+  self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area); false = only the team gives it"),
+  term_months: z.number().int().nullable().describe("Fixed term in months: a new membership of this type gets an end date that many months after its start; null = open-ended"),
+  additional: z.boolean().describe("Runs in addition to another membership: it may overlap one, and while it runs the person's paying memberships pause"),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, gig_months"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, assign_roles, self_service, term_months, additional"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -59,7 +62,10 @@ const TypeInput = z
     prorate: z.boolean().describe("Bill partial periods pro rata when joining/leaving mid-period"),
     prorate_by: z.enum(["months", "thirds", "days"]).describe("How the joining month counts (default months)"),
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
-    gig_months: z.number().int().min(1).max(36).nullable().describe("Make this the gig type (e.g. DJ): months a gig at the door gives; null = off. Only one type per org"),
+    assign_roles: z.array(uuid).max(50).nullable().describe("Roles that may give this type to a person (ids of this organisation's roles); null or [] = everyone who may manage memberships. Owners always may"),
+    self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area)"),
+    term_months: z.number().int().min(1).max(120).nullable().describe("Fixed term in months for new memberships of this type (end date = start + term); null = open-ended. Existing memberships keep their end date"),
+    additional: z.boolean().describe("Runs in addition to another membership: may overlap one and pauses the person's paying memberships while it runs"),
   })
   .partial()
   .strict()
@@ -83,7 +89,10 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.prorate_by !== undefined && { prorate_by: b.prorate_by }),
   ...(b.fee_is_minimum !== undefined && { fee_is_minimum: b.fee_is_minimum }),
   ...(b.active !== undefined && { active: b.active }),
-  ...(b.gig_months !== undefined && { gig_months: b.gig_months }),
+  ...(b.assign_roles !== undefined && { assign_roles: b.assign_roles?.length ? b.assign_roles : null }),
+  ...(b.self_service !== undefined && { self_service: b.self_service }),
+  ...(b.term_months !== undefined && { term_months: b.term_months }),
+  ...(b.additional !== undefined && { additional: b.additional }),
 })
 
 const maskIban = (iban: string | null) => (iban ? `${iban.slice(0, 4)}…${iban.slice(-4)}` : null)
@@ -108,12 +117,13 @@ const Membership = z.object({
   ends_on: day.nullable(),
   paused_from: day.nullable().describe("Pause start; no fees for periods fully inside the pause"),
   paused_until: day.nullable().describe("Pause end (null with paused_from = until resumed)"),
+  paused_by: uuid.nullable().describe("The membership whose additional type pauses this one; null = no pause or a pause set by hand"),
   pause_reason: z.string().nullable(),
   paused: z.boolean().describe("Paused today"),
   fee_cents: z.number().int().nullable().describe("Own fee per interval in cents (null = the type's fee)"),
   fee_interval: Interval.nullable().describe("Own interval (null = the type's)"),
   payment_method: z.enum(["sepa", "transfer", "cash", "paypal", "other"]).nullable().describe("null = SEPA when a mandate is on file, else transfer. Only SEPA members go into SEPA runs"),
-  fee_free_until: day.nullable().describe("No fees for periods ending on or before this date (e.g. a DJ voucher)"),
+  fee_free_until: day.nullable().describe("No fees for periods ending on or before this date (e.g. a voucher)"),
   custom: Custom.describe("Custom fields of the org for memberships"),
   active: z.boolean().describe("Started and not ended (today)"),
   has_mandate: z.boolean().describe("SEPA direct debit mandate on file (bank details are not exposed)"),
@@ -122,7 +132,7 @@ const Membership = z.object({
   created_at: ts,
   updated_at: ts,
 })
-const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, has_mandate, mandate_ref, note, created_at, updated_at"
+const MEMBERSHIP_COLS = "id, member_no, contact_id, type_id, starts_on, ends_on, paused_from, paused_until, paused_by, pause_reason, fee_cents, fee_interval, payment_method, fee_free_until, custom, has_mandate, mandate_ref, note, created_at, updated_at"
 type MembershipRow = { has_mandate: boolean | null; starts_on: string; ends_on: string | null; paused_from: string | null; paused_until: string | null } & Record<string, unknown>
 const membershipOut = ({ has_mandate, ...m }: MembershipRow) => {
   const now = berlinToday()
@@ -226,13 +236,20 @@ export const endpoints: Endpoint[] = [
     permission: "members.manage",
     tag: "Members",
     summary: "Change a membership type",
-    description: "Only the given fields change. Existing dues keep their amounts.",
+    description: "Only the given fields change. Paid and collected dues keep their amounts; a new fee or interval reprices the open dues of people whose membership of this type is paused by an additional one. `additional` can't change while the type has running memberships (409 type_in_use_additional).",
     body: TypeInput,
     response: MembershipType,
     async handler({ db, orgId, params, body }) {
-      const { data, error } = await db.from("membership_types").update({ ...typeRow(body), ...(await ruleRow(db, orgId, body)) }).eq("id", params.id).eq("org_id", orgId).select(TYPE_COLS).maybeSingle()
+      const row = typeRow(body)
+      const change = await members.typeChange(db, orgId, params.id, row)
+      if ("error" in change) {
+        if (change.error === "errors.type_in_use_additional") throw new ApiError(409, "type_in_use_additional", en(change.error))
+        fail(change)
+      }
+      const { data, error } = await db.from("membership_types").update({ ...row, ...(await ruleRow(db, orgId, body)) }).eq("id", params.id).eq("org_id", orgId).select(TYPE_COLS).maybeSingle()
       if (error) throw dbError(error)
       if (!data) throw notFound()
+      if (change.resync) await members.resyncType(db, orgId, params.id)
       return data
     },
   }),
@@ -583,8 +600,13 @@ export const endpoints: Endpoint[] = [
     summary: "Delete a membership (to the trash)",
     description: "Soft delete, restorable for 30 days. Its dues stay. To end a membership use POST /members/{id}/end.",
     response: Ok,
-    async handler({ db, params }) {
+    async handler({ db, orgId, params }) {
+      const { data: m } = await db.from("memberships").select("contact_id").eq("id", params.id).eq("org_id", orgId).maybeSingle()
       await trashRow(db, "public.memberships", params.id)
+      if (m) {
+        const r = await members.applyPauseToDues(db, orgId, m.contact_id)
+        if ("error" in r) fail(r)
+      }
       return { ok: true as const }
     },
   }),
@@ -597,7 +619,11 @@ export const endpoints: Endpoint[] = [
     response: Membership,
     async handler({ db, orgId, params }) {
       await trashRow(db, "public.memberships", params.id, true)
-      return getMembership(db, orgId, params.id)
+      const out = await getMembership(db, orgId, params.id)
+      const { data: m } = await db.from("memberships").select("contact_id").eq("id", params.id).eq("org_id", orgId).maybeSingle()
+      const r = m ? await members.applyPauseToDues(db, orgId, m.contact_id) : null
+      if (r && "error" in r) fail(r)
+      return out
     },
   }),
 
@@ -639,7 +665,7 @@ export const endpoints: Endpoint[] = [
     async handler({ db, orgId, params, body }) {
       const { data, error } = await db
         .from("member_dues")
-        .update(body.status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString() } : { status: body.status, paid_on: body.status === "paid" ? (body.paid_on ?? berlinToday()) : null })
+        .update(body.status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString(), cancel_reason: null } : { status: body.status, paid_on: body.status === "paid" ? (body.paid_on ?? berlinToday()) : null, cancel_reason: null })
         .eq("id", params.id)
         .eq("org_id", orgId)
         .select(DUE_COLS)

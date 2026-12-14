@@ -833,6 +833,9 @@
     }
   },
   "errors": {
+    "type_in_use_additional": "Diese Mitgliedsart hat noch laufende Mitgliedschaften. „Zusätzlich“ lässt sich erst ändern, wenn sie beendet sind.",
+    "type_not_assignable": "Diese Mitgliedsart darfst du nicht vergeben.",
+    "role_other_org": "Diese Rolle gehört zu einer anderen Organisation.",
     "generic": "Etwas ist schiefgelaufen. Bitte versuch es noch einmal.",
     "not_allowed": "Dafür hast du keine Berechtigung.",
     "not_signed_in": "Bitte melde dich zuerst an.",
@@ -2713,14 +2716,11 @@
     "activate": {
       "action": "Aktivieren: {type} · {price}",
       "free": "kostenlos",
-      "notAllowed": "Diese Person hat schon eine laufende Mitgliedschaft.",
-      "pick": "Mitgliedsart",
-      "pickFirst": "Mitgliedsart wählen, dann kassieren.",
+      "notAllowed": "Diese Mitgliedsart ist für diese Person hier nicht möglich (laufende Mitgliedschaft oder nicht erlaubt).",
       "pay": "Kassieren",
       "done": "Aktiviert und eingelassen: {name}",
       "noMethods": "Für dieses Event ist keine Zahlart an der Tür eingerichtet (Tickets → Abendkasse).",
       "failedUsed": "Bezahlt, aber keine Mitgliedschaft angelegt (schon eine laufende Mitgliedschaft). Bitte Geld zurückgeben.",
-      "until": "bis {date}",
       "entry": "{price} Aufnahmegebühr",
       "firstFee": "{price} bis {date}, danach {regular} pro {interval}"
     },
@@ -2947,17 +2947,20 @@
       "printCard": "Karte drucken",
       "details": "Details · Kontakt & Verlauf"
     },
-    "gig": {
-      "button": "{type}-Gig",
-      "confirm": "Gig eintragen? Das ändert die Mitgliedschaft der Person.",
-      "new": "Gig: {type} bis {date}",
-      "switch": "Gig: laufende Mitgliedschaft endet am {end}, {type} vom {start} bis {date}",
-      "extend": "Gig: {type} verlängert bis {date}",
-      "pause": "Gig: beitragsfrei bis {date}",
-      "done": "Der Gig für dieses Event ist eingetragen.",
-      "blocked": "Eine spätere Mitgliedschaft ist schon angelegt. Ändere sie unter Mitglieder.",
-      "noType": "Keine Mitgliedsart ist für Gigs eingestellt (Mitglieder → Einstellungen).",
-      "booked": "Gig eingetragen."
+    "assign": {
+      "title": "Mitgliedschaft setzen",
+      "set": "Setzen",
+      "confirm": "Mitgliedschaft setzen? Das ändert die Mitgliedschaften der Person. Offene Beiträge einer pausierten Mitgliedschaft werden storniert.",
+      "new": "{type} bis {date}",
+      "newOpen": "{type} ab heute, unbefristet",
+      "extend": "{type} verlängert bis {date}",
+      "pause": "laufende Mitgliedschaft pausiert bis {date}",
+      "pauseOpen": "laufende Mitgliedschaft pausiert",
+      "done": "Bei diesem Event schon gesetzt.",
+      "blocked": "Nicht möglich: Eine andere Mitgliedschaft läuft oder ist schon angelegt.",
+      "notAllowed": "Deine Rolle darf diese Mitgliedsart nicht vergeben.",
+      "changed": "Diese Mitgliedsart kostet jetzt etwas. Bitte die Karte neu öffnen und kassieren.",
+      "saved": "Mitgliedschaft gesetzt."
     }
   },
   "shifts": {
@@ -3471,6 +3474,11 @@
     "pauseReason": "Grund (optional)",
     "pausedRange": "Pausiert vom {from} bis {until}",
     "pausedOpen": "Pausiert seit {from}, bis zum Fortsetzen",
+    "pauseBecause": "Pausiert bis {date} – wegen {type}",
+    "pauseBecauseOpen": "Pausiert – wegen {type}",
+    "pausesOther": "Pausiert {type} {number} bis {date}",
+    "pausesOtherOpen": "Pausiert {type} {number}",
+    "paidInPause": "Bezahlt bis {date} – Erstattung über die Bank",
     "resume": "Pause beenden",
     "paused": "Mitgliedschaft pausiert.",
     "resumed": "Pause beendet.",
@@ -3611,9 +3619,19 @@
       "one": "Mitgliedschaft im Papierkorb.",
       "other": "{count} Mitgliedschaften im Papierkorb."
     },
-    "gigMonths": "Für Gigs an der Tür (Monate)",
-    "gigMonthsHint": "Leer = aus. Ein Gig gibt diese Art für so viele Monate oder verlängert sie. Zahlende Mitglieder zahlen so lange keinen Beitrag. Nur eine Art pro Organisation.",
-    "gigShort": "Gig: {n} Monate"
+    "assign": {
+      "section": "Vergabe und Laufzeit",
+      "roles": "Wer darf diese Art vergeben?",
+      "rolesPlaceholder": "Alle, die Mitgliedschaften verwalten",
+      "rolesHint": "Leer = alle, die Mitgliedschaften verwalten dürfen. Inhaber:innen dürfen immer.",
+      "selfService": "Kunden dürfen wählen",
+      "term": "Laufzeit (Monate)",
+      "termHint": "Leer = unbefristet. Neue Mitgliedschaften enden so viele Monate nach dem Start. Bestehende bleiben unverändert.",
+      "additional": "Läuft zusätzlich",
+      "additionalHint": "Darf neben einer anderen Mitgliedschaft laufen. Solange sie läuft, pausieren die zahlenden Mitgliedschaften der Person.",
+      "termShort": "{n} Monate Laufzeit",
+      "additionalShort": "zusätzlich"
+    }
   },
   "forms": {
     "offered": "Angeboten in diesem Formular",

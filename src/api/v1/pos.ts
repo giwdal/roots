@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { cancelDoorSale, doorOffer, doorSaleStatus, doorSummary, payAtDoor, sellAtDoor } from "@/tickets/door"
 import { DOOR_METHODS, readLines } from "@/tickets/door-fields"
-import { activationResult, bookGig, gigPreview, startActivation } from "@/members/door-activate"
+import { activationResult, assignAtDoor, doorAssignTypes, startActivation } from "@/members/door-activate"
 import { ApiError, endpoint, notFound, uuid, type Endpoint } from "../core"
 import { eventOf } from "./events"
 import type { Db } from "./shared"
@@ -21,18 +21,14 @@ const Pay = z.object({
   status: z.enum(["paid", "pending"]).describe("pending = waiting for the card/QR payment: poll GET /pos/sales/{id}"),
   pay_url: z.string().nullable().describe("QR: the checkout page for the buyer's phone"),
 })
-const GigResult = z.object({
-  type_id: uuid.describe("The org's gig type"),
-  type_name: z.string(),
-  months: z.number().int(),
-  kind: z.enum(["new", "switch", "extend", "pause", "done", "blocked"]),
-  starts_on: z.string().optional().describe("new / switch: start of the gig-type membership"),
-  ends_on: z.string().optional().describe("new / switch / extend: its last day"),
-  end_on: z.string().optional().describe("switch: last day of the free membership it replaces"),
-  fee_free_until: z.string().optional().describe("pause: no fees for periods ending on or before this day"),
-  id: uuid.optional().describe("extend / pause: the membership changed"),
-  end_id: uuid.optional().describe("switch: the membership that ends"),
+const Plan = z.object({
+  kind: z.enum(["new", "extend", "done", "blocked"]).describe("new = a membership of this type from today; extend = the running one of this type gets a later end; done = already set at this event; blocked = another membership runs or is planned"),
+  starts_on: z.string().optional().describe("new: first day"),
+  ends_on: z.string().nullable().optional().describe("new / extend: last day (null = no end)"),
+  id: uuid.optional().describe("extend: the membership extended"),
+  pauses: z.array(z.object({ id: uuid, until: z.string().nullable() })).optional().describe("new: paying memberships this one pauses (and until when)"),
 })
+const creatorOf = async (db: Db, keyId: string) => (await db.from("api_keys").select("created_by").eq("id", keyId).maybeSingle()).data?.created_by ?? null
 const membersOn = async (db: Db, orgId: string) => {
   const { data: on } = await db.from("org_modules").select("module_key").eq("org_id", orgId).eq("module_key", "members").maybeSingle()
   if (!on) throw new ApiError(403, "module_disabled", "The members module is off for this organisation.")
@@ -105,20 +101,20 @@ export const endpoints: Endpoint[] = [
     tag: "POS",
     summary: "Activate a tagged contact into a membership type at the door",
     description:
-      "For any contact with no running or future membership, into any active type: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid; an automation on new memberships can e.g. remove a sign-up tag). Earlier memberships don't block (look at GET /contacts/{id} to decide). A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
+      "Older way to POST /pos/members/{contact_id}/assign for a type that costs something. For a contact the type doesn't overlap with (only with exactly one additional type), into any active type the key's creator may assign: creates a door order (entry fee + first fee of the type) and collects it like POST /pos/sales. Only once the order is paid does the membership exist (from today, its dues paid; an automation on new memberships can e.g. remove a sign-up tag). Earlier memberships don't block (look at GET /contacts/{id} to decide). A new call cancels this person's earlier unpaid activation orders. State, collecting again and cancelling via /pos/sales/{id}…; let the person in afterwards with the member check-in (if it says not_member, the payment created no membership: refund it). Money: moves real payments.",
     body: z.object({ event_id: uuid, type_id: uuid, method: Method }).strict(),
     response: Pay,
     status: 201,
-    async handler({ db, orgId, params, body }) {
+    async handler({ db, orgId, keyId, params, body }) {
       await eventOf(db, orgId, body.event_id)
       const { data: on } = await db.from("org_modules").select("module_key").eq("org_id", orgId).eq("module_key", "members").maybeSingle()
       if (!on) throw new ApiError(403, "module_disabled", "The members module is off for this organisation.")
       let orderId: string
       try {
-        orderId = await startActivation({ orgId, eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id, soldBy: null })
+        orderId = await startActivation({ orgId, eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id, soldBy: await creatorOf(db, keyId) })
       } catch (e) {
         const key = (e as Error).message
-        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't get this type here (inactive type, or a running or future membership).")
+        if (key === "door.activate.notAllowed") throw new ApiError(422, key, "This contact can't get this type here (inactive type, not allowed for the key's creator, or another membership of the same kind overlaps: only one normal and one additional membership may run at once).")
         throw fail(e)
       }
       try {
@@ -133,41 +129,41 @@ export const endpoints: Endpoint[] = [
   }),
   endpoint({
     method: "GET",
-    path: "/pos/members/{contact_id}/gig",
+    path: "/pos/members/{contact_id}/types",
     permission: "tickets.scan",
     tag: "POS",
-    summary: "What a gig (e.g. a DJ set) would do for a contact",
-    description: "Preview of POST /pos/members/{contact_id}/gig, changes nothing. 404 when no membership type has `gig_months` (Members → Settings).",
+    summary: "Membership types the door can set for a contact",
+    description:
+      "Preview for POST /pos/members/{contact_id}/assign, changes nothing. Every active type the key's creator may assign (`assign_roles` of the type), with `total` = what setting it costs today in cents (entry fee + first fee; 0 = set at once) and the plan: new, extend (a type with a term the person already has), done (already set at this event) or blocked.",
     query: z.object({ event_id: uuid }),
-    response: GigResult,
-    async handler({ db, orgId, params, query }) {
+    response: z.object({ data: z.array(z.object({ id: uuid, name: z.string(), total: z.number().int(), plan: Plan })) }),
+    async handler({ db, orgId, keyId, params, query }) {
       await eventOf(db, orgId, query.event_id)
       await membersOn(db, orgId)
-      const p = await gigPreview(orgId, query.event_id, params.contact_id)
-      if (!p) throw notFound()
-      return { type_id: p.type.id, type_name: p.type.name, months: p.type.months, ...p.plan }
+      const types = await doorAssignTypes(orgId, await creatorOf(db, keyId), query.event_id, params.contact_id)
+      return { data: types.map((x) => ({ id: x.id, name: x.name, total: x.total, plan: x.plan })) }
     },
   }),
   endpoint({
     method: "POST",
-    path: "/pos/members/{contact_id}/gig",
+    path: "/pos/members/{contact_id}/assign",
     permission: "tickets.scan",
     tag: "POS",
-    summary: "Book a gig (e.g. a DJ set) for a contact at an event",
+    summary: "Set a membership type for a contact at the door",
     description:
-      "Uses the org's gig type (the one membership type with `gig_months`). No running membership: that type from today for `gig_months` months (kind new). A free one (e.g. Trial): it ends, the gig type follows (switch). The gig type runs: it is extended by `gig_months` (extend). A paying membership: it stays, and `fee_free_until` moves the same months as whole billing periods past the current period (pause; dues already created stay). Once per event and person: a second call returns kind done. 422 blocked when a later membership exists. Let the person in afterwards with the member check-in.",
-    body: z.object({ event_id: uuid }).strict(),
-    response: GigResult,
-    async handler({ db, orgId, params, body }) {
+      "Sets `type_id` for the contact (see GET /pos/members/{contact_id}/types first). Costs something today: returns `order_id` of a door order; collect it with POST /pos/sales/{id}/pay, the membership exists once it is paid. Free: the membership is created from today (with the type's term) or the running one of this type is extended by its term, at once; returns `membership_id`. A type that runs additionally (`additional`) pauses the person's paying memberships until its end, and their open dues for that time are cancelled (re-billed day-exact). Once per event: a second call changes nothing. 422 blocked when another membership runs or is planned; 403 when the key's creator may not assign this type. Let the person in afterwards with the member check-in.",
+    body: z.object({ event_id: uuid, type_id: uuid }).strict(),
+    response: z.object({ order_id: uuid.optional(), membership_id: uuid.optional() }),
+    async handler({ db, orgId, keyId, params, body }) {
       await eventOf(db, orgId, body.event_id)
       await membersOn(db, orgId)
       try {
-        const p = await bookGig(orgId, body.event_id, params.contact_id)
-        return { type_id: p.type.id, type_name: p.type.name, months: p.type.months, ...p.plan }
+        const r = await assignAtDoor({ orgId, userId: await creatorOf(db, keyId), eventId: body.event_id, contactId: params.contact_id, typeId: body.type_id })
+        return "orderId" in r ? { order_id: r.orderId } : { membership_id: r.membershipId }
       } catch (e) {
         const key = (e as Error).message
-        if (key === "door.gig.noType") throw notFound()
-        if (key === "door.gig.blocked") throw new ApiError(422, "blocked", "A later membership exists for this contact; change it under /memberships first.")
+        if (key === "door.assign.blocked" || key === "door.activate.notAllowed") throw new ApiError(422, "blocked", "Another membership runs or is planned for this contact; change it under /memberships first.")
+        if (key === "door.assign.notAllowed") throw new ApiError(403, "not_allowed", "The key's creator may not assign this membership type (assign_roles), or it isn't active.")
         throw e
       }
     },

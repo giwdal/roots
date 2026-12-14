@@ -1221,14 +1221,14 @@ isOneToOne: false
                   ]
                 },"member_dues": {
                   Row: {
-                    "amount_cents": number,"created_at": string,"created_by": string | null,"description": string,"due_on": string,"failed_at": string | null,"id": string,"kind": string,"membership_id": string,"org_id": string,"paid_on": string | null,"period_start": string | null,"reminded_at": string | null,"reminders": number,"run_id": string | null,"status": string,"updated_at": string,"updated_by": string | null
+                    "amount_cents": number,"cancel_reason": string | null,"created_at": string,"created_by": string | null,"description": string,"due_on": string,"failed_at": string | null,"id": string,"kind": string,"membership_id": string,"org_id": string,"paid_on": string | null,"period_start": string | null,"reminded_at": string | null,"reminders": number,"run_id": string | null,"status": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"created_at"?: string,"created_by"?: string | null,"description": string,"due_on": string,"failed_at"?: string | null,"id"?: string,"kind": string,"membership_id": string,"org_id": string,"paid_on"?: string | null,"period_start"?: string | null,"reminded_at"?: string | null,"reminders"?: number,"run_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "amount_cents": number,"cancel_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"description": string,"due_on": string,"failed_at"?: string | null,"id"?: string,"kind": string,"membership_id": string,"org_id": string,"paid_on"?: string | null,"period_start"?: string | null,"reminded_at"?: string | null,"reminders"?: number,"run_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"created_at"?: string,"created_by"?: string | null,"description"?: string,"due_on"?: string,"failed_at"?: string | null,"id"?: string,"kind"?: string,"membership_id"?: string,"org_id"?: string,"paid_on"?: string | null,"period_start"?: string | null,"reminded_at"?: string | null,"reminders"?: number,"run_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "amount_cents"?: number,"cancel_reason"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string,"due_on"?: string,"failed_at"?: string | null,"id"?: string,"kind"?: string,"membership_id"?: string,"org_id"?: string,"paid_on"?: string | null,"period_start"?: string | null,"reminded_at"?: string | null,"reminders"?: number,"run_id"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1273,14 +1273,14 @@ isOneToOne: true
                   ]
                 },"membership_types": {
                   Row: {
-                    "active": boolean,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"gig_months": number | null,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
+                    "active": boolean,"additional": boolean,"assign_roles": (string)[] | null,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"gig_months": number | null,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"self_service": boolean,"term_months": number | null,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"gig_months"?: number | null,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"gig_months"?: number | null,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"gig_months"?: number | null,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"gig_months"?: number | null,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Relationships: [
                     {
@@ -1293,14 +1293,14 @@ isOneToOne: false
                   ]
                 },"memberships": {
                   Row: {
-                    "account_holder": string | null,"bic": string | null,"contact_id": string,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"ends_on": string | null,"fee_cents": number | null,"fee_free_until": string | null,"fee_interval": string | null,"has_mandate": boolean | null,"iban": string | null,"id": string,"mandate_ref": string | null,"mandate_signed_on": string | null,"member_no": string | null,"meta": NonNullable<Json>,"note": string | null,"number": number | null,"org_id": string,"pause_reason": string | null,"paused_from": string | null,"paused_until": string | null,"payment_method": string | null,"starts_on": string,"type_id": string,"updated_at": string,"updated_by": string | null
+                    "account_holder": string | null,"bic": string | null,"contact_id": string,"created_at": string,"created_by": string | null,"custom": NonNullable<Json>,"deleted_at": string | null,"deleted_by": string | null,"ends_on": string | null,"fee_cents": number | null,"fee_free_until": string | null,"fee_interval": string | null,"has_mandate": boolean | null,"iban": string | null,"id": string,"mandate_ref": string | null,"mandate_signed_on": string | null,"member_no": string | null,"meta": NonNullable<Json>,"note": string | null,"number": number | null,"org_id": string,"pause_reason": string | null,"paused_by": string | null,"paused_from": string | null,"paused_until": string | null,"payment_method": string | null,"starts_on": string,"type_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_holder"?: string | null,"bic"?: string | null,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id": string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "account_holder"?: string | null,"bic"?: string | null,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id": string,"pause_reason"?: string | null,"paused_by"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "account_holder"?: string | null,"bic"?: string | null,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id"?: string,"pause_reason"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "account_holder"?: string | null,"bic"?: string | null,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"custom"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by"?: string | null,"ends_on"?: string | null,"fee_cents"?: number | null,"fee_free_until"?: string | null,"fee_interval"?: string | null,"has_mandate"?: never,"iban"?: string | null,"id"?: string,"mandate_ref"?: string | null,"mandate_signed_on"?: string | null,"member_no"?: string | null,"meta"?: NonNullable<Json>,"note"?: string | null,"number"?: number | null,"org_id"?: string,"pause_reason"?: string | null,"paused_by"?: string | null,"paused_from"?: string | null,"paused_until"?: string | null,"payment_method"?: string | null,"starts_on"?: string,"type_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1314,6 +1314,12 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "memberships_paused_by_fkey"
+      columns: ["paused_by"]
+isOneToOne: false
+      referencedRelation: "memberships"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "memberships_type_id_fkey"
@@ -2771,6 +2777,9 @@ isOneToOne: false
               "fees_collected_cents": number,"fees_open_cents": number,"members": number,"modules": (string)[],"orders": number,"org_id": string,"sales_cents": number,"users": number
             }[]
                            },
+"can_assign_type":
+{ Args: { "p_org": string,"p_type": string }; Returns: boolean
+                           },
 "can_see_deleted":
 { Args: { "p_org": string,"p_table": unknown }; Returns: boolean
                            },
@@ -3232,6 +3241,9 @@ isOneToOne: false
                            },
 "soft_delete":
 { Args: { "p_id": string,"p_table": unknown }; Returns: boolean
+                           },
+"sync_membership_pauses":
+{ Args: { "p_contact": string }; Returns: undefined
                            },
 "system_call":
 { Args: Record<PropertyKey, never>; Returns: boolean

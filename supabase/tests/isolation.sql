@@ -669,6 +669,201 @@ begin
   select count(*) into n from public.member_dues where org_id = org_a;       assert n = 0, 'B sees dues of A';
   reset role;
 
+  -- Membership type rules: who may assign, term, roles of the same org, self-service in public_form()
+  declare v_role uuid; v_role2 uuid; v_role_b uuid; v_t uuid; v_t6 uuid; v_c uuid; v_m uuid; v_m6 uuid; v_end date;
+  begin
+    select id into v_role from public.roles where org_id = org_a and name ->> 'en' = 'Member';
+    select id into v_role_b from public.roles where org_id = org_b and name ->> 'en' = 'Member';
+    select id into v_c from public.contacts where org_id = org_a and email = 'erika@x.de';
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Nur Vorstand', array[(select id from public.roles where org_id = org_a and is_owner)]) returning id into v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    begin
+      insert into public.memberships (org_id, contact_id, type_id) values (org_a, v_c, v_t);
+      assert false, 'a member without the role must not assign the type';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    assert public.can_assign_type(org_a, v_t), 'owner may assign';
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    assert not public.can_assign_type(org_a, v_t), 'plain member may not assign';
+    -- the list itself: a role outside it can't change it, the owner can
+    begin
+      update public.membership_types set assign_roles = array[v_role] where id = v_t;
+      assert false, 'a role outside assign_roles must not change the list';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'list change: error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    update public.membership_types set assign_roles = array[v_role] where id = v_t;
+    assert (select assign_roles = array[v_role] from public.membership_types where id = v_t), 'the owner changes the list';
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    assert public.can_assign_type(org_a, v_t), 'the listed role may assign';
+    insert into public.memberships (org_id, contact_id, type_id) values (org_a, v_c, v_t) returning id into v_m;
+    delete from public.memberships where id = v_m;
+    -- term: 6 months from 31 Jan -> 30 Jul
+    insert into public.membership_types (org_id, name, term_months) values (org_a, 'Halbjahr', 6) returning id into v_t6;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_t6, '2026-01-31') returning id, ends_on into v_m6, v_end;
+    assert v_end = '2026-07-30', 'term_months sets ends_on';
+    -- roles of another org are rejected
+    begin
+      update public.membership_types set assign_roles = array[v_role_b] where id = v_t;
+      assert false, 'assign_roles with a role of another org must fail';
+    exception when raise_exception then
+      assert sqlerrm = 'role_other_org', 'error code role_other_org';
+    end;
+    -- changing to a restricted type needs the right; re-sending the same type does not
+    update public.membership_types set assign_roles = array[(select id from public.roles where org_id = org_a and is_owner)] where id = v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    begin
+      update public.memberships set type_id = v_t where id = v_m6;
+      assert false, 'a member without the role must not switch a membership to the type';
+    exception when raise_exception then
+      assert sqlerrm = 'type_not_assignable', 'update: error code type_not_assignable';
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    update public.memberships set type_id = v_t where id = v_m6;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    update public.memberships set type_id = v_t where id = v_m6;  -- same value: allowed
+    assert public.can_assign_type(org_a, v_t6), 'null assign_roles: everyone may assign';
+    assert not has_function_privilege('anon', 'public.can_assign_type(uuid, uuid)', 'execute'), 'anon must not run can_assign_type';
+    assert has_function_privilege('authenticated', 'public.can_assign_type(uuid, uuid)', 'execute'), 'authenticated runs can_assign_type';
+    perform set_config('request.jwt.claims', json_build_object('sub', d, 'role', 'authenticated')::text, true);
+    assert public.can_assign_type(org_a, v_t), 'platform admin may assign';
+    perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+    perform set_config('request.headers', '{}', true);
+    assert public.can_assign_type(org_a, v_t), 'service role without person or key: the server checks';
+    update public.membership_types set assign_roles = array[v_role] where id = v_t;
+    perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    -- deleting a role removes it from assign_roles (empty = null)
+    insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Gast"}', '{}') returning id into v_role2;
+    update public.membership_types set assign_roles = array[v_role, v_role2] where id = v_t;
+    delete from public.roles where id = v_role2;
+    assert (select assign_roles = array[v_role] from public.membership_types where id = v_t), 'deleted role leaves assign_roles';
+    insert into public.roles (org_id, name, permissions) values (org_a, '{"de": "Gast2"}', '{}') returning id into v_role2;
+    update public.membership_types set assign_roles = array[v_role2] where id = v_t;
+    delete from public.roles where id = v_role2;
+    assert (select assign_roles is null from public.membership_types where id = v_t), 'an emptied list becomes null';
+    -- self_service = false hides the type from the public form
+    insert into public.membership_types (org_id, name, self_service) values (org_a, 'Intern', false);
+    insert into public.org_modules (org_id, module_key) values (org_a, 'forms') on conflict do nothing;
+    insert into public.forms (org_id, title, slug, status, purpose) values (org_a, 'Beitritt', 'beitritt', 'published', 'membership');
+    perform set_config('request.jwt.claims', '{}', true);
+    assert not exists (select 1 from jsonb_array_elements(public.public_form(org_a, 'beitritt')->'types') e where e->>'name' = 'Intern'), 'public_form hides non-self-service types';
+    assert exists (select 1 from jsonb_array_elements(public.public_form(org_a, 'beitritt')->'types') e where e->>'name' = 'Halbjahr'), 'public_form shows self-service types';
+    delete from public.forms where slug = 'beitritt' and org_id = org_a;
+    delete from public.org_modules where org_id = org_a and module_key = 'forms';
+  end;
+
+  -- Additional memberships: may overlap a normal one and pause it (when paying); the sync leaves hand pauses alone
+  declare v_full uuid; v_dj uuid; v_trial uuid; v_cf uuid; v_cd uuid; v_m1 uuid; v_m2 uuid; v_dj1 uuid; v_dj2 uuid; v_m record; v_due uuid;
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    insert into public.membership_types (org_id, name, fee_cents, interval) values (org_a, 'Voll', 6000, 'quarter') returning id into v_full;
+    insert into public.membership_types (org_id, name, fee_cents, interval) values (org_a, 'Probe', 0, 'none') returning id into v_trial;
+    insert into public.membership_types (org_id, name, additional, fee_cents, interval) values (org_a, 'DJ', true, 0, 'none') returning id into v_dj;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Pause', 'pause@x.de') returning id into v_cf;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cf, v_full, '2026-01-01') returning id into v_m1;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-03-01', '2026-03-31') returning id into v_dj1;
+    select * into v_m from public.memberships where id = v_m1;
+    assert v_m.paused_from = '2026-03-01' and v_m.paused_until = '2026-03-31' and v_m.paused_by = v_dj1, 'full is paused by the DJ membership';
+    -- two additional at once, two normal at once: overlap
+    begin
+      insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-03-15', '2026-04-15');
+      assert false, 'two additional memberships must not overlap';
+    exception when raise_exception then assert sqlerrm = 'membership_overlap', 'two additional: ' || sqlerrm; end;
+    begin
+      insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cf, v_full, '2026-03-15');
+      assert false, 'two normal memberships must not overlap';
+    exception when raise_exception then assert sqlerrm = 'membership_overlap', 'two normal: ' || sqlerrm; end;
+    -- extending the DJ membership moves the pause end
+    update public.memberships set ends_on = '2026-04-30' where id = v_dj1;
+    assert (select paused_until from public.memberships where id = v_m1) = '2026-04-30', 'paused_until follows ends_on';
+    -- the latest ending additional one wins
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-06-01', '2026-06-30') returning id into v_dj2;
+    assert (select paused_by from public.memberships where id = v_m1) = v_dj2, 'the latest ending additional membership pauses';
+    assert (select paused_from from public.memberships where id = v_m1) = '2026-06-01', 'its start';
+    -- soft delete: the pause is empty again
+    update public.memberships set deleted_at = now() where id in (v_dj1, v_dj2);
+    select * into v_m from public.memberships where id = v_m1;
+    assert v_m.paused_from is null and v_m.paused_until is null and v_m.paused_by is null, 'pause is gone with the DJ membership';
+    -- trial (no fee): never paused
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Probe', 'probe-pause@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_trial, '2026-01-01') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
+    assert (select paused_from is null and paused_by is null from public.memberships where id = v_m2), 'a free membership is not paused';
+    -- a hand pause overlapping the DJ window stays untouched; a finished one gives way
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Hand', 'hand@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
+      values (org_a, v_cd, v_full, '2026-01-01', '2026-03-10', '2026-03-20', 'Reise') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
+    select * into v_m from public.memberships where id = v_m2;
+    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-20' and v_m.paused_by is null and v_m.pause_reason = 'Reise', 'overlapping hand pause unchanged';
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'HandFertig', 'handfertig@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
+      values (org_a, v_cd, v_full, '2026-01-01', '2026-02-01', '2026-02-15', 'Reise') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31') returning id into v_dj1;
+    select * into v_m from public.memberships where id = v_m2;
+    assert v_m.paused_from = '2026-03-01' and v_m.paused_by = v_dj1 and v_m.pause_reason is null, 'a finished hand pause gives way';
+    -- the running additional membership pauses, not a later booked one
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Laeuft', 'laeuft@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_full, '2026-01-01') returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5) returning id into v_dj1;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date + 30, current_date + 40);
+    assert (select paused_by from public.memberships where id = v_m2) = v_dj1, 'the running additional membership pauses';
+    -- a free membership becoming paying while the DJ one runs gets paused
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Gratis', 'gratis@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, fee_cents) values (org_a, v_cd, v_full, '2026-01-01', 0) returning id into v_m2;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5);
+    assert (select paused_by is null from public.memberships where id = v_m2), 'free: not paused';
+    update public.memberships set fee_cents = 6000 where id = v_m2;
+    assert (select paused_by is not null from public.memberships where id = v_m2), 'paying now: paused';
+    -- paused_by is readable for authenticated
+    set local role authenticated;
+    perform paused_by from public.memberships limit 1;
+    reset role;
+    -- a full membership created while the DJ one runs starts paused
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'Spaeter', 'spaeter@x.de') returning id into v_cd;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_full, '2026-03-10') returning id into v_m2;
+    select * into v_m from public.memberships where id = v_m2;
+    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-31', 'a later full membership starts paused';
+    -- a cancelled fee no longer blocks a new fee for the same period
+    insert into public.member_dues (org_id, membership_id, kind, description, amount_cents, period_start, due_on) values (org_a, v_m1, 'fee', 'Q1', 6000, '2026-01-01', '2026-01-15') returning id into v_due;
+    update public.member_dues set status = 'cancelled' where id = v_due;
+    insert into public.member_dues (org_id, membership_id, kind, description, amount_cents, period_start, due_on) values (org_a, v_m1, 'fee', 'Q1 neu', 6000, '2026-01-01', '2026-01-15');
+    assert (select count(*) from public.member_dues where membership_id = v_m1 and period_start = '2026-01-01') = 2, 'fee again after cancelling';
+    begin
+      insert into public.member_dues (org_id, membership_id, kind, description, amount_cents, period_start, due_on) values (org_a, v_m1, 'fee', 'Q1 doppelt', 6000, '2026-01-01', '2026-01-15');
+      assert false, 'a second live fee for the period must fail';
+    exception when unique_violation then null; end;
+  end;
+
+  -- Door: a running additional membership counts first (its type, no trial limit); its days use no trial visits
+  declare v_tr uuid; v_dj uuid; v_c uuid; v_ea uuid; v_eb uuid; v_djm uuid; v_r jsonb;
+  begin
+    insert into public.membership_types (org_id, name, visit_limit, fee_cents, interval) values (org_a, 'Trial4', 4, 0, 'none') returning id into v_tr;
+    insert into public.membership_types (org_id, name, additional, fee_cents, interval) values (org_a, 'DJ4', true, 0, 'none') returning id into v_dj;
+    insert into public.contacts (org_id, first_name, email) values (org_a, 'DjTrial', 'djtrial@x.de') returning id into v_c;
+    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_c, v_tr, current_date - 60);
+    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_c, v_dj, current_date - 10, current_date + 10) returning id into v_djm;
+    insert into public.events (org_id, title, slug, starts_at) values (org_a, 'DA', 'dj-a', now()), (org_a, 'DB', 'dj-b', now());
+    select id into v_ea from public.events where org_id = org_a and slug = 'dj-a'; select id into v_eb from public.events where org_id = org_a and slug = 'dj-b';
+    select r into v_r from public.member_door_rows(org_a, v_ea, v_c) r;
+    assert v_r->>'type' = 'DJ4' and v_r->'visit_limit' = 'null'::jsonb, 'a running additional membership counts first: ' || v_r::text;
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.member_door(v_ea, '', v_c, true);
+    perform public.member_door(v_eb, '', v_c, true);
+    reset role;
+    update public.tickets set checked_in_at = now() - interval '7 days' where event_id = v_ea and contact_id = v_c; -- a DJ day
+    update public.tickets set checked_in_at = now() - interval '20 days' where event_id = v_eb and contact_id = v_c; -- before the DJ membership
+    update public.memberships set ends_on = current_date - 5 where id = v_djm;
+    select r into v_r from public.member_door_rows(org_a, v_ea, v_c) r;
+    assert v_r->>'type' = 'Trial4' and (v_r->>'visit_limit')::int = 4, 'after the DJ ended the trial counts again';
+    assert (v_r->>'visits')::int = 1, 'the DJ day uses no trial visit: ' || v_r::text;
+  end;
+
   -- Forms: anon gets only published forms via public_form(); B sees nothing of A
   insert into public.org_modules (org_id, module_key) values (org_a, 'forms');
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
@@ -1445,6 +1640,17 @@ begin
   assert not public.has_perm(org_b, 'events.manage'), 'key with another org header passes nothing';
   perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('d', 64))::text, true);
   assert not public.has_perm(org_a, 'events.manage'), 'key cannot exceed its creator (C is a plain member)';
+  -- can_assign_type with a key: the creator's role decides (b: owner A, d: member C)
+  declare v_ro uuid; v_rm uuid;
+  begin
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Key-Inhaber', array[(select id from public.roles where org_id = org_a and is_owner)]) returning id into v_ro;
+    insert into public.membership_types (org_id, name, assign_roles) values (org_a, 'Key-Mitglied', array[(select id from public.roles where org_id = org_a and name ->> 'en' = 'Member')]) returning id into v_rm;
+    perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('b', 64))::text, true);
+    assert public.can_assign_type(org_a, v_ro), 'key of an owner may assign owner-only types';
+    perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('d', 64))::text, true);
+    assert public.can_assign_type(org_a, v_rm), 'key whose creator role is listed may assign';
+    assert not public.can_assign_type(org_a, v_ro), 'key whose creator role is not listed may not assign';
+  end;
   update public.api_keys set expires_at = now() - interval '1 second' where key_hash = repeat('b', 64);
   perform set_config('request.headers', json_build_object('x-org-id', org_a, 'x-api-key-hash', repeat('b', 64))::text, true);
   assert not public.has_perm(org_a, 'events.manage'), 'expired key passes nothing';

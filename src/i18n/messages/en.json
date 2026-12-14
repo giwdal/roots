@@ -833,6 +833,9 @@
     }
   },
   "errors": {
+    "type_in_use_additional": "This membership type still has running memberships. \"Additional\" can only change once they have ended.",
+    "type_not_assignable": "You may not assign this membership type.",
+    "role_other_org": "This role belongs to another organisation.",
     "generic": "Something went wrong. Please try again.",
     "not_allowed": "You don't have permission to do that.",
     "not_signed_in": "Please sign in first.",
@@ -2713,14 +2716,11 @@
     "activate": {
       "action": "Activate: {type} · {price}",
       "free": "free",
-      "notAllowed": "This person already has a running membership.",
-      "pick": "Membership type",
-      "pickFirst": "Pick a membership type, then take the payment.",
+      "notAllowed": "This membership type isn't possible for this person here (a running membership, or not allowed).",
       "pay": "Collect",
       "done": "Activated and let in: {name}",
       "noMethods": "No payment method is set up at the door for this event (Tickets → Door sales).",
       "failedUsed": "Paid, but no membership was created (already a running membership). Please give the money back.",
-      "until": "until {date}",
       "entry": "{price} entry fee",
       "firstFee": "{price} until {date}, then {regular} per {interval}"
     },
@@ -2947,17 +2947,20 @@
       "printCard": "Print card",
       "details": "Details · contact & history"
     },
-    "gig": {
-      "button": "{type} gig",
-      "confirm": "Book the gig? This changes the person's membership.",
-      "new": "Gig: {type} until {date}",
-      "switch": "Gig: current membership ends on {end}, {type} from {start} until {date}",
-      "extend": "Gig: {type} extended until {date}",
-      "pause": "Gig: no fees until {date}",
-      "done": "The gig for this event is booked.",
-      "blocked": "A later membership already exists. Change it under Members.",
-      "noType": "No membership type is set up for gigs (Members → Settings).",
-      "booked": "Gig booked."
+    "assign": {
+      "title": "Set a membership",
+      "set": "Set",
+      "confirm": "Set this membership? This changes the person's memberships. Open dues of a paused membership are cancelled.",
+      "new": "{type} until {date}",
+      "newOpen": "{type} from today, no end",
+      "extend": "{type} extended until {date}",
+      "pause": "running membership paused until {date}",
+      "pauseOpen": "running membership paused",
+      "done": "Already set at this event.",
+      "blocked": "Not possible: another membership runs or is already planned.",
+      "notAllowed": "Your role may not assign this membership type.",
+      "changed": "This membership type costs something now. Open the card again and collect.",
+      "saved": "Membership set."
     }
   },
   "shifts": {
@@ -3471,6 +3474,11 @@
     "pauseReason": "Reason (optional)",
     "pausedRange": "Paused from {from} to {until}",
     "pausedOpen": "Paused since {from}, until resumed",
+    "pauseBecause": "Paused until {date} – because of {type}",
+    "pauseBecauseOpen": "Paused – because of {type}",
+    "pausesOther": "Pauses {type} {number} until {date}",
+    "pausesOtherOpen": "Pauses {type} {number}",
+    "paidInPause": "Paid until {date} – refund via the bank",
     "resume": "End pause",
     "paused": "Membership paused.",
     "resumed": "Pause ended.",
@@ -3611,9 +3619,19 @@
       "one": "Membership moved to the trash.",
       "other": "{count} memberships moved to the trash."
     },
-    "gigMonths": "For gigs at the door (months)",
-    "gigMonthsHint": "Empty = off. A gig gives this type for that many months or extends it. Paying members pay no fees for that long. Only one type per organisation.",
-    "gigShort": "Gig: {n} months"
+    "assign": {
+      "section": "Assignment and term",
+      "roles": "Who may give this type?",
+      "rolesPlaceholder": "Everyone who manages memberships",
+      "rolesHint": "Empty = everyone who may manage memberships. Owners always may.",
+      "selfService": "Customers may choose it",
+      "term": "Term (months)",
+      "termHint": "Empty = open-ended. New memberships end this many months after they start. Existing ones stay unchanged.",
+      "additional": "Runs in addition",
+      "additionalHint": "May run next to another membership. While it runs, the person's paying memberships pause.",
+      "termShort": "{n} months term",
+      "additionalShort": "additional"
+    }
   },
   "forms": {
     "offered": "Offered in this form",

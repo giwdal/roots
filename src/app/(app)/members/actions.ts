@@ -205,8 +205,10 @@ export async function resetMemberCode(fd: FormData) {
 export async function trashMembership(fd: FormData) {
   const { ctx, t } = await manager()
   const id = str(fd, "id", 36) ?? ""
+  const { data: m } = await ctx.supabase.from("memberships").select("contact_id").eq("id", id).eq("org_id", ctx.org.id).maybeSingle()
   const { error } = await ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })
   if (error) back(`${PATH}/${id}`, { error: dbError(t, error) })
+  if (m) await members.applyPauseToDues(ctx.supabase, ctx.org.id, m.contact_id)
   back(PATH, { ok: t("membership.trashed") })
 }
 
@@ -214,8 +216,10 @@ export async function trashMembership(fd: FormData) {
 export async function bulkTrashMemberships(fd: FormData) {
   const { ctx, t } = await manager()
   const ids = pickedIds(fd)
+  const { data: ms } = await ctx.supabase.from("memberships").select("contact_id").in("id", ids).eq("org_id", ctx.org.id)
   const results = await Promise.all(ids.map((id) => ctx.supabase.rpc("soft_delete", { p_table: "public.memberships", p_id: id })))
   const error = results.find((r) => r.error)?.error
+  await Promise.all([...new Set(ms?.map((m) => m.contact_id))].map((c) => members.applyPauseToDues(ctx.supabase, ctx.org.id, c)))
   back(PATH, error ? { error: dbError(t, error) } : { ok: t("membership.trashedMany", { count: ids.length }) })
 }
 
@@ -223,6 +227,10 @@ export async function restoreMembership(fd: FormData) {
   const { ctx, t } = await manager()
   const id = str(fd, "id", 36) ?? ""
   const { error } = await ctx.supabase.rpc("restore_deleted", { p_table: "public.memberships", p_id: id })
+  if (!error) {
+    const { data: m } = await ctx.supabase.from("memberships").select("contact_id").eq("id", id).eq("org_id", ctx.org.id).maybeSingle()
+    if (m) await members.applyPauseToDues(ctx.supabase, ctx.org.id, m.contact_id)
+  }
   back(`${PATH}/${id}`, error ? { error: dbError(t, error) } : { ok: t("membership.restored") })
 }
 
@@ -252,15 +260,24 @@ export async function saveType(fd: FormData) {
       const n = Math.floor(Number(fd.get("visit_limit")))
       return n >= 1 ? Math.min(1000, n) : null // empty or < 1 = no limit
     })(),
-    gig_months: (() => {
-      const n = Math.floor(Number(fd.get("gig_months")))
-      return n >= 1 ? Math.min(36, n) : null // empty = not the gig type
+    assign_roles: (() => {
+      const ids = fd.getAll("assign_roles").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v))
+      return ids.length ? ids : null // empty = everyone who manages memberships; the DB checks the roles belong to the org
     })(),
+    self_service: fd.get("self_service") === "on",
+    term_months: (() => {
+      const n = Math.floor(Number(fd.get("term_months")))
+      return n >= 1 ? Math.min(120, n) : null // empty = open-ended
+    })(),
+    additional: fd.get("additional") === "on",
   }
+  const change = id ? await members.typeChange(ctx.supabase, ctx.org.id, id, row) : { resync: false }
+  if ("error" in change) back(TYPES, { error: message(t, change) })
   const { error } = id
     ? await ctx.supabase.from("membership_types").update(row).eq("id", id).eq("org_id", ctx.org.id)
     : await ctx.supabase.from("membership_types").insert({ ...row, org_id: ctx.org.id })
   if (error) back(TYPES, { error: dbError(t, error) })
+  if (id && change.resync) await members.resyncType(ctx.supabase, ctx.org.id, id)
   back(TYPES, { ok: t("membership.typeSaved") })
 }
 
@@ -327,7 +344,7 @@ export async function setDueStatus(fd: FormData) {
   // failed = the payment came back (Rücklastschrift): open again, still owed, with the date it failed.
   let update = ctx.supabase
     .from("member_dues")
-    .update(status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString() } : { status, paid_on: status === "paid" ? today() : null })
+    .update(status === "failed" ? { status: "open", paid_on: null, failed_at: new Date().toISOString(), cancel_reason: null } : { status, paid_on: status === "paid" ? today() : null, cancel_reason: null })
     .eq("id", str(fd, "id", 36) ?? "")
     .eq("org_id", ctx.org.id)
   if (status === "open") update = update.is("run_id", null) // collected by a SEPA run: stays paid (cancel the run instead)

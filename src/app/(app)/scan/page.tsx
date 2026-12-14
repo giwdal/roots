@@ -12,7 +12,7 @@ import { getT } from "@/i18n/server"
 import { getContext } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
 import { memberDoor, type MemberAtDoor } from "@/members/door"
-import { doorGig, guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo } from "./actions"
+import { guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo } from "./actions"
 import { Choice } from "@/components/choice"
 import { DetailList } from "@/components/detail-list"
 import { UrlSheet } from "@/components/url-sheet"
@@ -21,10 +21,10 @@ import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
 import { DoorPanel } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, ChevronDownIcon, DiscIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
-import { doorActivationTypes, doorHistory, gigPreview } from "@/members/door-activate"
+import { doorAssignTypes, doorHistory } from "@/members/door-activate"
 import { doorOffer, doorSells, doorStats, doorSummary } from "@/tickets/door"
 import { DoorStats } from "./door-stats"
 import { ActionsMenu, MenuLink, MenuSubmit } from "@/components/actions-menu"
@@ -411,8 +411,8 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
 }
 
 // Kontakte (forgot the card, or not a member yet): search every contact, pick one → the door card: their membership with
-// "Einlassen", or without a running one "Mitgliedschaft hinzufügen" (any active type, paid here); below, a short version
-// of the contact and what happened with them, so the box office can decide (e.g. "had a trial already").
+// "Einlassen", then "Mitgliedschaft setzen" (every type the person at the door may assign, paid here when it costs
+// something); below, a short version of the contact and what happened with them, so the box office can decide.
 // Checked in within the last minute (server render time).
 const justNow = (at: string | null | undefined) => !!at && Date.now() - new Date(at).getTime() < 60_000
 
@@ -425,25 +425,12 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
   // the last minute counts as this let-in, so it shows the green "Einlass" with an OK that clears the search.
   const person = member.result === "already" && justNow(member.checked_in_at) ? { ...member, result: "ok" as const } : member
   const running = person.state === "active" || person.state === "upcoming"
-  const [history, types, offer, gig] = await Promise.all([
+  const members = ctx.modules.has("members")
+  const [history, types, offer] = await Promise.all([
     doorHistory(ctx.org.id, who),
-    running ? [] : doorActivationTypes(ctx.org.id),
-    running ? null : doorOffer(ctx.org.id, eventId),
-    ctx.modules.has("members") ? gigPreview(ctx.org.id, eventId, who) : null,
+    members ? doorAssignTypes(ctx.org.id, ctx.userId, eventId, who) : [],
+    members ? doorOffer(ctx.org.id, eventId) : null,
   ])
-  // "DJ-Gig": what it would do, in one line, then the button (gone once this event's gig is booked).
-  const day = (d: string) => t.date(d, { dateStyle: "medium" })
-  const gp = gig?.plan
-  const gigLine =
-    gig && gp
-      ? gp.kind === "new" || gp.kind === "extend"
-        ? t.dynamic(`door.gig.${gp.kind}`, { type: gig.type.name, date: day(gp.ends_on) })
-        : gp.kind === "switch"
-          ? t("door.gig.switch", { type: gig.type.name, end: day(gp.end_on), start: day(gp.starts_on), date: day(gp.ends_on) })
-          : gp.kind === "pause"
-            ? t("door.gig.pause", { date: day(gp.fee_free_until) })
-            : t.dynamic(`door.gig.${gp.kind}`)
-      : null
   const clear = withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })
   const big = "h-14 text-base"
   // New or lost card: print it right here (the org's label printer), before or after letting them in.
@@ -485,25 +472,7 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
         ) : undefined
       }
     >
-      {gig && gp && (
-        <form action={doorGig} className="grid gap-3 rounded-xl border p-4 sm:flex sm:items-center">
-          <input type="hidden" name="event" value={eventId} />
-          <input type="hidden" name="contact" value={who} />
-          <p className="min-w-0 flex-1 text-sm">{gigLine}</p>
-          {gp.kind !== "done" && gp.kind !== "blocked" && (
-            <SubmitButton size="lg" variant="outline" className={big} data-confirm="door.gig.confirm">
-              <DiscIcon /> {t("door.gig.button", { type: gig.type.name })}
-            </SubmitButton>
-          )}
-        </form>
-      )}
-      {!running &&
-        types.length > 0 &&
-        (offer?.methods.length ? (
-          <DoorActivate key={who} eventId={eventId} contactId={who} name={person.name ?? "–"} options={types} methods={offer.methods} provider={offer.provider} />
-        ) : (
-          <p className="rounded-xl border p-4 text-sm text-muted-foreground">{t("door.activate.noMethods")}</p>
-        ))}
+      {types.length > 0 && <DoorActivate key={who} eventId={eventId} contactId={who} name={person.name ?? "–"} options={types} methods={offer?.methods ?? []} provider={offer?.provider ?? null} />}
       {history && (
         // Contact + history: open for people without a membership (the box office decides), folded for members.
         <details open={!running} className="group grid gap-2 rounded-xl bg-background/60 p-4 text-sm">

@@ -11,7 +11,7 @@ import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
 import { param, type SearchParams } from "@/lib/url"
 import { saveMembership } from "../actions"
-import { Field, MembershipFields, TYPE_COLS } from "../membership-parts"
+import { assignableTypes, Field, MembershipFields, TYPE_COLS } from "../membership-parts"
 
 // New member: an existing contact (?contact= preselects one) or a new person, then the membership.
 export default async function NewMemberPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -51,7 +51,7 @@ export default async function NewMemberPage({ searchParams }: { searchParams: Pr
             </div>
           </details>
         </FormCard>
-        <MembershipFields t={t} types={types ?? []} defs={defs} optional />
+        <MembershipFields t={t} types={await assignableTypes(ctx.supabase, ctx.org.id, types ?? [])} defs={defs} optional />
         <SaveBar label={t("membership.create")} always />
       </form>
     </NewPage>

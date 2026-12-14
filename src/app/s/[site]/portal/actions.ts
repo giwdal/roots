@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation"
 import { deliverSoon } from "@/events/worker"
+import { pickCurrent } from "@/members/assign"
 import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { back } from "@/lib/back"
@@ -60,15 +61,17 @@ async function member(fd: FormData) {
   const me = await getPortalContact(s.org.id)
   if (!me) back(s.here, { error: t("portal.signInFirst") })
   const db = createAdminClient()
-  const { data: m } = await db
+  const { data: all } = await db
     .from("memberships")
-    .select("id, member_no, ends_on, starts_on, types:membership_types(interval, notice_months)")
+    .select("id, member_no, ends_on, starts_on, paused_from, paused_until, types:membership_types(interval, notice_months, additional)")
     .eq("org_id", s.org.id)
     .eq("contact_id", me.contact.id)
     .is("deleted_at", null)
     .order("starts_on", { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+  const rows = (all ?? []).map((r) => ({ ...r, additional: !!r.types?.additional }))
+  // Cancel / bank details act on the paying membership; an additional one only when it is the only kind there is.
+  const m = pickCurrent(rows.filter((r) => !r.additional), day) ?? pickCurrent(rows, day)
   return { ...s, t, db, me, m }
 }
 const notify = (db: ReturnType<typeof createAdminClient>, orgId: string, m: { id: string; member_no: string | null }, name: string, what: string) =>

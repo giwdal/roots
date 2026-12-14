@@ -28,7 +28,7 @@ async function assigner(orgId: string, userId: string | null) {
 
 /** The contact's memberships for assignPlan(). */
 async function contactMemberships(orgId: string, contactId: string) {
-  const { data } = await db().from("memberships").select("id, type_id, starts_on, ends_on, fee_cents, fee_interval, meta, types:membership_types(additional, fee_cents, interval)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null)
+  const { data } = await db().from("memberships").select("id, type_id, starts_on, ends_on, meta, types:membership_types(additional)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null)
   const day = today()
   const ms: AssignMembership[] = (data ?? []).map((m) => ({
     id: m.id,
@@ -36,7 +36,6 @@ async function contactMemberships(orgId: string, contactId: string) {
     starts_on: m.starts_on,
     ends_on: m.ends_on,
     additional: !!m.types?.additional,
-    paying: (m.fee_cents ?? m.types?.fee_cents ?? 0) > 0 && (m.fee_interval ?? m.types?.interval ?? "none") !== "none",
     door_event: (m.meta as { door_event?: string } | null)?.door_event ?? null,
   }))
   return { day, ms, meta: (id: string) => ((data ?? []).find((m) => m.id === id)?.meta ?? {}) as Record<string, unknown> }

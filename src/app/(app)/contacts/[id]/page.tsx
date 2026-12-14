@@ -52,7 +52,6 @@ import { param } from "@/lib/url"
 import { StateBadge } from "@/app/(app)/rentals/badges"
 import { DocBadge } from "@/app/(app)/invoices/badges"
 import { pickCurrent } from "@/members/assign"
-import { pauseNote } from "@/members/pause-note"
 import { MemberStateBadge, memberState } from "@/app/(app)/members/badges"
 import { PayStatusBadge } from "@/app/(app)/payments/badges"
 import { OrderBadge } from "@/app/(app)/shop/badges"
@@ -87,7 +86,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
       ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }),
       loadFields(ctx.supabase, ctx.org.id, "contacts"),
       on("members", "members.view")
-        ? by(ctx.supabase.from("memberships").select("id, member_no, starts_on, ends_on, paused_from, paused_until, paused_by, membership_types(name, additional)")).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10)
+        ? by(ctx.supabase.from("memberships").select("id, member_no, starts_on, ends_on, paused_from, paused_until, membership_types(name, additional)")).is("deleted_at", null).order("starts_on", { ascending: false }).limit(10)
         : none,
       on("members", "members.view")
         ? ctx.supabase.from("member_dues").select("amount_cents, due_on, membership_id, memberships!inner(contact_id)").eq("org_id", ctx.org.id).eq("status", "open").eq("memberships.contact_id", id).limit(500)
@@ -148,16 +147,6 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const tags = ((tagRows ?? []) as unknown as string[]).sort((a, b) => a.localeCompare(b, t.locale))
   const day = (v: string) => t.date(v, { dateStyle: "medium" })
   const current = pickCurrent((memberships ?? []).filter((m) => memberState(m, now) !== "ended").map((m) => ({ ...m, additional: m.membership_types?.additional })), now)
-  // Automatic pauses: "paused until … – because of <type>" on the paused one, "pauses <type> <no> until …" on the additional one.
-  const pauseRows = (memberships ?? []).map((m) => ({ id: m.id, member_no: m.member_no, type: m.membership_types?.name ?? null, paused_from: m.paused_from, paused_until: m.paused_until, paused_by: m.paused_by }))
-  const pauseTexts = (m: { id: string }) => {
-    const row = pauseRows.find((r) => r.id === m.id)!
-    const { by, pauses } = pauseNote(row, pauseRows, now)
-    return [
-      by && t(row.paused_until ? "membership.pauseBecause" : "membership.pauseBecauseOpen", { date: row.paused_until ? day(row.paused_until) : "", type: by.type ?? "–" }),
-      ...pauses.map((o) => t(o.paused_until ? "membership.pausesOther" : "membership.pausesOtherOpen", { type: o.type ?? "–", number: o.member_no ?? "", date: o.paused_until ? day(o.paused_until) : "" })),
-    ]
-  }
   const owed = (openDues ?? []).reduce((s, d) => s + d.amount_cents, 0)
   const overdue = (openDues ?? []).filter((d) => d.due_on < now)
   // At a glance: what this person still owes (open dues + unpaid shop orders + open own invoices; a shop order's
@@ -450,7 +439,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                       icon: IdCardIcon,
                       href: `/members/${m.id}`,
                       title: [m.membership_types?.name ?? "–", m.member_no && t("membership.numberShort", { number: m.member_no })].filter(Boolean).join(" · "),
-                      detail: [t("contacts.memberSince", { date: day(m.starts_on) }), m.ends_on && t("membership.state.ending", { date: day(m.ends_on) }), ...pauseTexts(m)].filter(Boolean).join(" · "),
+                      detail: [t("contacts.memberSince", { date: day(m.starts_on) }), m.ends_on && t("membership.state.ending", { date: day(m.ends_on) })].filter(Boolean).join(" · "),
                       badge: <MemberStateBadge t={t} m={m} now={now} />,
                     })),
                   ]}

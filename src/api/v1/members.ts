@@ -65,7 +65,7 @@ const TypeInput = z
     assign_roles: z.array(uuid).max(50).nullable().describe("Roles that may give this type to a person (ids of this organisation's roles); null or [] = everyone who may manage memberships. Owners always may"),
     self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area)"),
     term_months: z.number().int().min(1).max(120).nullable().describe("Fixed term in months for new memberships of this type (end date = start + term); null = open-ended. Existing memberships keep their end date"),
-    additional: z.boolean().describe("Runs in addition to another membership: may overlap one and pauses the person's paying memberships while it runs"),
+    additional: z.boolean().describe("Runs in addition to another membership: may overlap one and ranks first at the door"),
   })
   .partial()
   .strict()
@@ -598,7 +598,7 @@ export const endpoints: Endpoint[] = [
     summary: "Delete a membership (to the trash)",
     description: "Soft delete, restorable for 30 days. Its dues stay. To end a membership use POST /members/{id}/end.",
     response: Ok,
-    async handler({ db, orgId, params }) {
+    async handler({ db, params }) {
       await trashRow(db, "public.memberships", params.id)
       return { ok: true as const }
     },

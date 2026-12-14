@@ -19,9 +19,9 @@ import { UrlSheet } from "@/components/url-sheet"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { MemberCard, memberClear } from "./member-card"
-import { DoorPanel } from "./door-panel"
+import { DoorPanel, PanelPerson } from "./door-panel"
 import { Scanner } from "./scanner"
-import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, PlusIcon, PrinterIcon, TicketIcon, UndoIcon, XCircleIcon, XIcon } from "lucide-react"
 import { DoorSale } from "./door-sale"
 import { DoorActivate } from "./door-activate"
 import { doorAssignTypes, doorHistory } from "@/members/door-activate"
@@ -101,17 +101,20 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
   function screen(eventId: string) {
     const sale = sells ? param(sp, "sale") : undefined
     const who = canMembers && /^[0-9a-f-]{36}$/.test(param(sp, "who") ?? "") ? param(sp, "who") : undefined
+    const ticket = canScan && /^[0-9a-f-]{36}$/.test(param(sp, "ticket") ?? "") ? param(sp, "ticket") : undefined
     const saleHref = sells ? `/scan?${new URLSearchParams({ event: eventId, sale: "1" })}` : null
     const panel = sale ? (
       <SalePanel eventId={eventId} initial={sale} closeHref={withParams(sp, { sale: undefined })} settingsHref={settingsHref} />
     ) : who ? (
       <PersonPanel eventId={eventId} who={who} sp={sp} />
+    ) : ticket ? (
+      <TicketPanel eventId={eventId} id={ticket} sp={sp} />
     ) : null
     const side = (
       <section className="grid gap-3">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ok", "error", "sale"]} />
+            <SearchBox size="lg" q={q} label={canMembers ? t("door.searchAllMembers") : t("door.searchTickets")} keep={{ event: eventId }} drop={["who", "ticket", "ok", "error", "sale"]} />
           </div>
           {saleHref && (
             <Button render={<Link href={saleHref} />} nativeButton={false} size="lg" aria-label={t("door.screen.sale")} className="h-12 shrink-0 px-4 text-base sm:px-5">
@@ -135,7 +138,7 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
         eventId={eventId}
         members={canMembers}
         saleHref={saleHref}
-        panelKey={`${who ?? ""}|${sale ?? ""}`}
+        panelKey={`${who ?? ""}|${ticket ?? ""}|${sale ?? ""}`}
         panel={panel}
         idle={<IdlePanel eventId={eventId} sells={sells} members={canMembers} />}
         side={side}
@@ -188,6 +191,7 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
       title={r.name}
       meta={[t("door.onList", { list: r.list.name }), r.list.door_price > 0 && t("guestlists.atDoor", { price: t.money(r.list.door_price) })].filter(Boolean).join(" · ")}
       done={!!r.at}
+      form={r.at ? undefined : `gin-${r.id}`}
     >
       {r.at ? (
         // Checked in: same as a ticket row – the time, Auschecken in ⋯.
@@ -204,7 +208,7 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
           </ActionsMenu>
         </div>
       ) : (
-        <form action={guestCheckIn}>
+        <form id={`gin-${r.id}`} action={guestCheckIn}>
           {fields}
           <SubmitButton size="lg" className="h-11 px-5">{t("door.checkIn")}</SubmitButton>
         </form>
@@ -288,7 +292,13 @@ function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?:
     </>
   )
   return (
-    <DoorRow key={`t${k.id}`} title={ticketName(k)} meta={[k.ticket_types?.name, k.code].filter(Boolean).join(" · ")} done={k.status !== "valid"}>
+    <DoorRow
+      key={`t${k.id}`}
+      title={ticketName(k)}
+      meta={[k.ticket_types?.name, k.code].filter(Boolean).join(" · ")}
+      done={k.status !== "valid"}
+      href={`/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", ticket: k.id })}`}
+    >
       {k.status === "void" ? (
         <Badge variant="destructive">{t("tickets.statuses.void")}</Badge>
       ) : k.status === "used" ? (
@@ -394,10 +404,13 @@ async function Everyone({ eventId, q, canScan, canGuests, canMembers }: { eventI
     ...(members ?? []).map((m) => ({
       name: m.name ?? "",
       node: (
-        <DoorRow key={`m${m.contact_id}`} title={m.name ?? "–"} meta={[m.active_type ?? t("door.kind.contact"), m.member_no && t("membership.numberShort", { number: m.member_no }), ...(m.tags ?? [])].filter(Boolean).join(" · ")}>
-          <Button render={<Link href={`/scan?${new URLSearchParams({ event: eventId, q: q ?? "", who: m.contact_id })}`} />} nativeButton={false} size="lg" variant="outline" className="h-11 px-6">
-            {t("door.member.open")}
-          </Button>
+        <DoorRow
+          key={`m${m.contact_id}`}
+          title={m.name ?? "–"}
+          meta={[m.active_type ?? t("door.kind.contact"), m.member_no && t("membership.numberShort", { number: m.member_no }), ...(m.tags ?? [])].filter(Boolean).join(" · ")}
+          href={`/scan?${new URLSearchParams({ event: eventId, q: q ?? "", who: m.contact_id })}`}
+        >
+          <span className="inline-flex h-11 items-center rounded-lg border px-6 text-sm font-medium">{t("door.member.open")}</span>
         </DoorRow>
       ),
     })),
@@ -511,6 +524,68 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
         </details>
       )}
     </MemberCard>
+  )
+}
+
+// A tapped ticket row (?ticket=<id>): the ticket in the right panel, where a scan or a person shows. Valid → Einchecken;
+// checked in within the last minute → the green Einlass (this let-in); checked in earlier or cancelled → no entry.
+async function TicketPanel({ eventId, id, sp }: { eventId: string; id: string; sp: Record<string, string | string[] | undefined> }) {
+  const ctx = await getContext()
+  const t = await getT()
+  const { data: k } = await ctx.supabase
+    .from("tickets")
+    .select("id, code, holder_name, status, checked_in_at, ticket_types(name), pay_orders(customer_name)")
+    .eq("id", id)
+    .eq("event_id", eventId)
+    .eq("org_id", ctx.org.id)
+    .maybeSingle()
+  if (!k) return null
+  const big = "h-14 text-base"
+  const time = k.checked_in_at ? t.date(k.checked_in_at, { timeStyle: "short" }) : ""
+  const person = <PanelPerson name={k.holder_name ?? k.pay_orders?.customer_name ?? t("door.screen.noName")} meta={[k.ticket_types?.name, k.code].filter(Boolean).join(" · ")} />
+  const closeHref = withParams(sp, { ticket: undefined, ok: undefined, error: undefined })
+  const close = (
+    <Link href={closeHref} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center self-start rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+      <XIcon className="size-5" />
+    </Link>
+  )
+  if (k.status === "valid")
+    return (
+      <DoorPanel
+        icon={<TicketIcon />}
+        title={t("tickets.scanResult.valid")}
+        close={close}
+        actions={
+          <form action={ticketDoorCheckIn} className="flex flex-1">
+            <input type="hidden" name="event" value={eventId} />
+            <input type="hidden" name="code" value={k.code} />
+            <SubmitButton size="lg" className={cn(big, "flex-1")}>{t("door.checkIn")}</SubmitButton>
+          </form>
+        }
+      >
+        {person}
+      </DoorPanel>
+    )
+  if (k.status === "used" && justNow(k.checked_in_at))
+    return (
+      <DoorPanel
+        tone="ok"
+        icon={<CheckIcon />}
+        title={t("door.screen.in")}
+        subtitle={t("door.screen.inAt", { time })}
+        actions={
+          <Button render={<Link href={withParams(sp, { ticket: undefined, q: undefined, ok: undefined, error: undefined })} />} nativeButton={false} size="lg" className={cn(big, "flex-1 bg-[var(--success)] text-white hover:bg-[var(--success)]/90")}>
+            {t("door.member.next")}
+          </Button>
+        }
+      >
+        {person}
+      </DoorPanel>
+    )
+  return (
+    <DoorPanel tone="bad" icon={<XIcon />} title={k.status === "used" ? t("door.screen.denied") : t("tickets.statuses.void")} subtitle={k.status === "used" ? t("door.screen.usedAt", { time }) : undefined} close={close}>
+      {person}
+    </DoorPanel>
   )
 }
 
@@ -643,14 +718,19 @@ async function Recent({ eventId, canScan, canGuests }: { eventId: string; canSca
 export const instant = false
 
 // One person at the door: big name, one muted line, the action on the right (wraps below on narrow phones).
-function DoorRow({ title, meta, done, children }: { title: string; meta?: string; done?: boolean; children: React.ReactNode }) {
+// The whole row is a target (touch): `href` opens the person or ticket in the panel, `form` submits the row's check-in.
+// The row's own buttons and ⋯ lie above it and keep working; text (check-in time, "Öffnen") lets taps through.
+function DoorRow({ title, meta, done, href, form, children }: { title: string; meta?: string; done?: boolean; href?: string; form?: string; children: React.ReactNode }) {
+  const cover = "absolute inset-0 touch-manipulation rounded-xl hover:bg-muted/40 active:bg-muted"
   return (
-    <li className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${done ? "bg-muted/50" : ""}`}>
-      <div className="min-w-0 flex-1">
+    <li className={`relative flex flex-wrap items-center gap-3 rounded-xl border p-3 ${done ? "bg-muted/50" : ""}`}>
+      {href && <Link href={href} scroll={false} aria-label={title} className={cover} />}
+      {form && <button type="submit" form={form} aria-label={title} className={cover} />}
+      <div className="pointer-events-none relative min-w-0 flex-1">
         <p className="truncate text-base font-medium">{title}</p>
         {meta && <p className="truncate text-sm text-muted-foreground">{meta}</p>}
       </div>
-      {children}
+      <div className="pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto">{children}</div>
     </li>
   )
 }

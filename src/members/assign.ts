@@ -3,12 +3,12 @@
 // overlap only when exactly one of them is of an additional type.
 
 export type AssignPlan =
-  | { kind: "new"; starts_on: string; ends_on: string | null; pauses: { id: string; until: string | null }[] } // pauses: preview only, the DB sets them
+  | { kind: "new"; starts_on: string; ends_on: string | null }
   | { kind: "extend"; id: string; ends_on: string }
   | { kind: "done" } // already set or extended at this event
   | { kind: "blocked" }
 
-export type AssignMembership = { id: string; type_id: string; starts_on: string; ends_on: string | null; additional: boolean; paying: boolean; door_event: string | null }
+export type AssignMembership = { id: string; type_id: string; starts_on: string; ends_on: string | null; additional: boolean; door_event: string | null }
 
 const parts = (s: string) => s.split("-").map(Number) as [number, number, number]
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10)
@@ -34,8 +34,7 @@ export function assignPlan(a: { today: string; eventId: string; type: { id: stri
   }
   if (live.some((m) => m.additional === type.additional)) return { kind: "blocked" }
   const ends_on = type.term_months ? addDays(addMonths(today, type.term_months), -1) : null
-  const pauses = type.additional ? live.filter((m) => m.paying && (!ends_on || m.starts_on <= ends_on)).map((m) => ({ id: m.id, until: ends_on })) : []
-  return { kind: "new", starts_on: today, ends_on, pauses }
+  return { kind: "new", starts_on: today, ends_on }
 }
 
 /** The membership that counts as "the current one" (spec §6, same order as member_door_rows): running today, additional type (only while running), not paused today, newest start. */

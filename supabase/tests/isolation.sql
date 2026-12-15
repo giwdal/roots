@@ -755,18 +755,17 @@ begin
     delete from public.org_modules where org_id = org_a and module_key = 'forms';
   end;
 
-  -- Additional memberships: may overlap a normal one and pause it (when paying); the sync leaves hand pauses alone
-  declare v_full uuid; v_dj uuid; v_trial uuid; v_cf uuid; v_cd uuid; v_m1 uuid; v_m2 uuid; v_dj1 uuid; v_dj2 uuid; v_m record; v_due uuid;
+  -- Additional memberships: may overlap a normal one and pause nothing (fee relief is an automation: fee_free_until)
+  declare v_full uuid; v_dj uuid; v_cf uuid; v_cd uuid; v_m1 uuid; v_m2 uuid; v_dj1 uuid; v_m record; v_due uuid;
   begin
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     insert into public.membership_types (org_id, name, fee_cents, interval) values (org_a, 'Voll', 6000, 'quarter') returning id into v_full;
-    insert into public.membership_types (org_id, name, fee_cents, interval) values (org_a, 'Probe', 0, 'none') returning id into v_trial;
     insert into public.membership_types (org_id, name, additional, fee_cents, interval) values (org_a, 'DJ', true, 0, 'none') returning id into v_dj;
     insert into public.contacts (org_id, first_name, email) values (org_a, 'Pause', 'pause@x.de') returning id into v_cf;
     insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cf, v_full, '2026-01-01') returning id into v_m1;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-03-01', '2026-03-31') returning id into v_dj1;
     select * into v_m from public.memberships where id = v_m1;
-    assert v_m.paused_from = '2026-03-01' and v_m.paused_until = '2026-03-31' and v_m.paused_by = v_dj1, 'full is paused by the DJ membership';
+    assert v_m.paused_from is null and v_m.paused_until is null, 'an additional membership pauses nothing';
     -- two additional at once, two normal at once: overlap
     begin
       insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-03-15', '2026-04-15');
@@ -776,58 +775,17 @@ begin
       insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cf, v_full, '2026-03-15');
       assert false, 'two normal memberships must not overlap';
     exception when raise_exception then assert sqlerrm = 'membership_overlap', 'two normal: ' || sqlerrm; end;
-    -- extending the DJ membership moves the pause end
-    update public.memberships set ends_on = '2026-04-30' where id = v_dj1;
-    assert (select paused_until from public.memberships where id = v_m1) = '2026-04-30', 'paused_until follows ends_on';
-    -- the latest ending additional one wins
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cf, v_dj, '2026-06-01', '2026-06-30') returning id into v_dj2;
-    assert (select paused_by from public.memberships where id = v_m1) = v_dj2, 'the latest ending additional membership pauses';
-    assert (select paused_from from public.memberships where id = v_m1) = '2026-06-01', 'its start';
-    -- soft delete: the pause is empty again
-    update public.memberships set deleted_at = now() where id in (v_dj1, v_dj2);
-    select * into v_m from public.memberships where id = v_m1;
-    assert v_m.paused_from is null and v_m.paused_until is null and v_m.paused_by is null, 'pause is gone with the DJ membership';
-    -- trial (no fee): never paused
-    insert into public.contacts (org_id, first_name, email) values (org_a, 'Probe', 'probe-pause@x.de') returning id into v_cd;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_trial, '2026-01-01') returning id into v_m2;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
-    assert (select paused_from is null and paused_by is null from public.memberships where id = v_m2), 'a free membership is not paused';
-    -- a hand pause overlapping the DJ window stays untouched; a finished one gives way
+    -- a hand pause stays as it is when an additional membership starts
     insert into public.contacts (org_id, first_name, email) values (org_a, 'Hand', 'hand@x.de') returning id into v_cd;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
       values (org_a, v_cd, v_full, '2026-01-01', '2026-03-10', '2026-03-20', 'Reise') returning id into v_m2;
     insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
     select * into v_m from public.memberships where id = v_m2;
-    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-20' and v_m.paused_by is null and v_m.pause_reason = 'Reise', 'overlapping hand pause unchanged';
-    insert into public.contacts (org_id, first_name, email) values (org_a, 'HandFertig', 'handfertig@x.de') returning id into v_cd;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, paused_from, paused_until, pause_reason)
-      values (org_a, v_cd, v_full, '2026-01-01', '2026-02-01', '2026-02-15', 'Reise') returning id into v_m2;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31') returning id into v_dj1;
-    select * into v_m from public.memberships where id = v_m2;
-    assert v_m.paused_from = '2026-03-01' and v_m.paused_by = v_dj1 and v_m.pause_reason is null, 'a finished hand pause gives way';
-    -- the running additional membership pauses, not a later booked one
-    insert into public.contacts (org_id, first_name, email) values (org_a, 'Laeuft', 'laeuft@x.de') returning id into v_cd;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_full, '2026-01-01') returning id into v_m2;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5) returning id into v_dj1;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date + 30, current_date + 40);
-    assert (select paused_by from public.memberships where id = v_m2) = v_dj1, 'the running additional membership pauses';
-    -- a free membership becoming paying while the DJ one runs gets paused
-    insert into public.contacts (org_id, first_name, email) values (org_a, 'Gratis', 'gratis@x.de') returning id into v_cd;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, fee_cents) values (org_a, v_cd, v_full, '2026-01-01', 0) returning id into v_m2;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, current_date - 5, current_date + 5);
-    assert (select paused_by is null from public.memberships where id = v_m2), 'free: not paused';
-    update public.memberships set fee_cents = 6000 where id = v_m2;
-    assert (select paused_by is not null from public.memberships where id = v_m2), 'paying now: paused';
-    -- paused_by is readable for authenticated
-    set local role authenticated;
-    perform paused_by from public.memberships limit 1;
-    reset role;
-    -- a full membership created while the DJ one runs starts paused
-    insert into public.contacts (org_id, first_name, email) values (org_a, 'Spaeter', 'spaeter@x.de') returning id into v_cd;
-    insert into public.memberships (org_id, contact_id, type_id, starts_on, ends_on) values (org_a, v_cd, v_dj, '2026-03-01', '2026-03-31');
-    insert into public.memberships (org_id, contact_id, type_id, starts_on) values (org_a, v_cd, v_full, '2026-03-10') returning id into v_m2;
-    select * into v_m from public.memberships where id = v_m2;
-    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-31', 'a later full membership starts paused';
+    assert v_m.paused_from = '2026-03-10' and v_m.paused_until = '2026-03-20' and v_m.pause_reason = 'Reise', 'a hand pause is unchanged';
+    -- the automatic pause is gone for good
+    assert not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'memberships' and column_name = 'paused_by'), 'memberships.paused_by is gone';
+    assert not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'member_dues' and column_name = 'cancel_reason'), 'member_dues.cancel_reason is gone';
+    assert not exists (select 1 from pg_proc where proname in ('sync_membership_pauses', 'memberships_sync_pauses', 'membership_types_sync_pauses')), 'the pause functions are gone';
     -- a cancelled fee no longer blocks a new fee for the same period
     insert into public.member_dues (org_id, membership_id, kind, description, amount_cents, period_start, due_on) values (org_a, v_m1, 'fee', 'Q1', 6000, '2026-01-01', '2026-01-15') returning id into v_due;
     update public.member_dues set status = 'cancelled' where id = v_due;

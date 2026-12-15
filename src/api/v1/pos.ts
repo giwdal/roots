@@ -26,7 +26,6 @@ const Plan = z.object({
   starts_on: z.string().optional().describe("new: first day"),
   ends_on: z.string().nullable().optional().describe("new / extend: last day (null = no end)"),
   id: uuid.optional().describe("extend: the membership extended"),
-  pauses: z.array(z.object({ id: uuid, until: z.string().nullable() })).optional().describe("new: paying memberships this one pauses (and until when)"),
 })
 const creatorOf = async (db: Db, keyId: string) => (await db.from("api_keys").select("created_by").eq("id", keyId).maybeSingle()).data?.created_by ?? null
 const membersOn = async (db: Db, orgId: string) => {
@@ -151,7 +150,7 @@ export const endpoints: Endpoint[] = [
     tag: "POS",
     summary: "Set a membership type for a contact at the door",
     description:
-      "Sets `type_id` for the contact (see GET /pos/members/{contact_id}/types first). Costs something today: returns `order_id` of a door order; collect it with POST /pos/sales/{id}/pay, the membership exists once it is paid. Free: the membership is created from today (with the type's term) or the running one of this type is extended by its term, at once; returns `membership_id`. A type that runs additionally (`additional`) pauses the person's paying memberships until its end, and their open dues for that time are cancelled (re-billed day-exact). Once per event: a second call changes nothing. 422 blocked when another membership runs or is planned; 403 when the key's creator may not assign this type. Let the person in afterwards with the member check-in.",
+      "Sets `type_id` for the contact (see GET /pos/members/{contact_id}/types first). Costs something today: returns `order_id` of a door order; collect it with POST /pos/sales/{id}/pay, the membership exists once it is paid. Free: the membership is created from today (with the type's term) or the running one of this type is extended by its term, at once; returns `membership_id`. Once per event: a second call changes nothing. 422 blocked when another membership runs or is planned; 403 when the key's creator may not assign this type. Let the person in afterwards with the member check-in.",
     body: z.object({ event_id: uuid, type_id: uuid }).strict(),
     response: z.object({ order_id: uuid.optional(), membership_id: uuid.optional() }),
     async handler({ db, orgId, keyId, params, body }) {

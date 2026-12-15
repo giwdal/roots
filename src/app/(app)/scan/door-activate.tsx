@@ -42,7 +42,6 @@ export function DoorActivate({ eventId, contactId, name, options, methods, provi
     if (p.kind !== "new") return t.dynamic(`door.assign.${p.kind}`)
     return [
       p.ends_on ? t("door.assign.new", { type: o.name, date: day(p.ends_on) }) : t("door.assign.newOpen", { type: o.name }),
-      p.pauses.length > 0 && (p.pauses[0].until ? t("door.assign.pause", { date: day(p.pauses[0].until) }) : t("door.assign.pauseOpen")),
       o.total > 0 && money(o.total),
     ].filter(Boolean).join(" · ")
   }

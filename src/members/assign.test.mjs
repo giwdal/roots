@@ -9,8 +9,8 @@ const m = (x) => ({ id: "m1", type_id: "full", starts_on: "2026-01-01", ends_on:
 const plan = (type, memberships) => assignPlan({ today, eventId: "e1", type, memberships })
 
 test("no membership: new, term from today", () => {
-  assert.deepEqual(plan({ ...extra, additional: false }, []), { kind: "new", starts_on: today, ends_on: "2027-06-12", pauses: [] })
-  assert.deepEqual(plan(full, []), { kind: "new", starts_on: today, ends_on: null, pauses: [] })
+  assert.deepEqual(plan({ ...extra, additional: false }, []), { kind: "new", starts_on: today, ends_on: "2027-06-12" })
+  assert.deepEqual(plan(full, []), { kind: "new", starts_on: today, ends_on: null })
 })
 
 test("same type running: extended by the term from its end", () => {
@@ -35,17 +35,17 @@ test("normal type while a normal one runs: blocked", () => {
   assert.deepEqual(plan({ id: "trial", term_months: null, additional: false }, [m({ starts_on: "2027-01-01" })]), { kind: "blocked" })
 })
 
-test("additional type while a paying one runs: new, the paying one pauses", () => {
-  assert.deepEqual(plan(extra, [m({ id: "f1" })]), { kind: "new", starts_on: today, ends_on: "2027-06-12", pauses: [{ id: "f1", until: "2027-06-12" }] })
+test("additional type while a paying one runs: new, nothing else changes", () => {
+  assert.deepEqual(plan(extra, [m({ id: "f1" })]), { kind: "new", starts_on: today, ends_on: "2027-06-12" })
 })
 
-test("additional type while a free one (Trial) runs: new, nothing pauses", () => {
-  assert.deepEqual(plan(extra, [m({ id: "t1", type_id: "trial", paying: false })]), { kind: "new", starts_on: today, ends_on: "2027-06-12", pauses: [] })
+test("additional type while a free one (Trial) runs: new", () => {
+  assert.deepEqual(plan(extra, [m({ id: "t1", type_id: "trial", paying: false })]), { kind: "new", starts_on: today, ends_on: "2027-06-12" })
 })
 
 test("two additional ones: blocked; ended ones don't count", () => {
   assert.deepEqual(plan(extra, [m({ id: "h1", type_id: "honour", additional: true, paying: false })]), { kind: "blocked" })
-  assert.deepEqual(plan(full, [m({ ends_on: "2026-12-12" })]), { kind: "new", starts_on: today, ends_on: null, pauses: [] })
+  assert.deepEqual(plan(full, [m({ ends_on: "2026-12-12" })]), { kind: "new", starts_on: today, ends_on: null })
 })
 
 test("addMonths clamps to the month's end", () => {
@@ -70,21 +70,4 @@ test("pickCurrent: running beats later and ended; only ended = newest", () => {
 test("pickCurrent: an ended additional doesn't beat a newer upcoming normal one", () => {
   const ended = p({ id: "dj", additional: true, starts_on: "2026-06-01", ends_on: "2026-09-30" })
   assert.equal(pickCurrent([ended, p({ id: "n", starts_on: "2027-01-01" })], today).id, "n")
-})
-
-import { pauseNote } from "./pause-note.ts"
-test("pauseNote: finds who paused and who is paused", () => {
-  const r = (x) => ({ id: "a", member_no: "1", type: "T", paused_from: null, paused_until: null, paused_by: null, ...x })
-  const full = r({ id: "f", paused_from: "2026-12-01", paused_until: "2027-06-01", paused_by: "dj" })
-  const dj = r({ id: "dj" })
-  assert.equal(pauseNote(full, [dj], today).by.id, "dj")
-  assert.deepEqual(pauseNote(dj, [full], today).pauses.map((x) => x.id), ["f"])
-  assert.equal(pauseNote({ ...full, paused_until: "2026-12-01" }, [dj], today).by, null)
-})
-
-test("pauseNote: a pause that starts later shows nothing yet", () => {
-  const r = (x) => ({ id: "a", member_no: "1", type: "T", paused_from: null, paused_until: null, paused_by: null, ...x })
-  const full = r({ id: "f", paused_from: "2027-01-01", paused_until: "2027-06-01", paused_by: "dj" })
-  assert.equal(pauseNote(full, [r({ id: "dj" })], today).by, null)
-  assert.deepEqual(pauseNote(r({ id: "dj" }), [full], today).pauses, [])
 })

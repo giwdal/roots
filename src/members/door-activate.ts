@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { activationFailed } from "@/members/door"
 import { activationDues, firstPayment, type Interval } from "@/members/dues"
 import { assignPlan, type AssignMembership, type AssignPlan } from "@/members/assign"
-import { applyPauseToDues, periodLabel, today } from "@/members/server"
+import { periodLabel, today } from "@/members/server"
 import { cancelCollect } from "@/payments/pos"
 import { createOrder } from "@/payments/server"
 
@@ -26,9 +26,9 @@ async function assigner(orgId: string, userId: string | null) {
   return (t: { assign_roles: string[] | null }) => !t.assign_roles || !!admin || !!me?.roles?.is_owner || (!!me?.role_id && t.assign_roles.includes(me.role_id))
 }
 
-/** The contact's memberships for assignPlan(), plus the running additional one (it pauses a paying type set now). */
+/** The contact's memberships for assignPlan(). */
 async function contactMemberships(orgId: string, contactId: string) {
-  const { data } = await db().from("memberships").select("id, type_id, starts_on, ends_on, fee_cents, fee_interval, meta, types:membership_types(additional, fee_cents, interval)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null)
+  const { data } = await db().from("memberships").select("id, type_id, starts_on, ends_on, meta, types:membership_types(additional)").eq("org_id", orgId).eq("contact_id", contactId).is("deleted_at", null)
   const day = today()
   const ms: AssignMembership[] = (data ?? []).map((m) => ({
     id: m.id,
@@ -36,23 +36,20 @@ async function contactMemberships(orgId: string, contactId: string) {
     starts_on: m.starts_on,
     ends_on: m.ends_on,
     additional: !!m.types?.additional,
-    paying: (m.fee_cents ?? m.types?.fee_cents ?? 0) > 0 && (m.fee_interval ?? m.types?.interval ?? "none") !== "none",
     door_event: (m.meta as { door_event?: string } | null)?.door_event ?? null,
   }))
-  const add = ms.find((m) => m.additional && m.starts_on <= day && (!m.ends_on || m.ends_on >= day))
-  return { day, ms, meta: (id: string) => ((data ?? []).find((m) => m.id === id)?.meta ?? {}) as Record<string, unknown>, add }
+  return { day, ms, meta: (id: string) => ((data ?? []).find((m) => m.id === id)?.meta ?? {}) as Record<string, unknown> }
 }
 
 /** Costs something (fee with an interval, or an entry fee): paid at the door, never extended there. */
 const paid = (t: Type) => (t.fee_cents > 0 && t.interval !== "none") || t.entry_fee_cents > 0
 
-/** What setting `type` costs today (entry + first fee; a paying type set while an additional one runs starts paused). */
-const duesOf = (type: Type, day: string, add?: AssignMembership) =>
-  activationDues(type, day, add && !type.additional ? { paused_from: add.starts_on, paused_until: add.ends_on, paused_by: add.id } : undefined)
+/** What setting `type` costs today (entry fee + the first period's fee). */
+const duesOf = (type: Type, day: string) => activationDues(type, day)
 
 /** Creates the door order for an activation; throws message keys (door.activate.notAllowed). */
 export async function startActivation(a: { orgId: string; eventId: string; contactId: string; typeId: string; soldBy: string | null }): Promise<string> {
-  const [{ data: contact }, { data: type }, { day, ms, add }, may] = await Promise.all([
+  const [{ data: contact }, { data: type }, { day, ms }, may] = await Promise.all([
     db().from("contacts").select("id, first_name, last_name, email").eq("id", a.contactId).eq("org_id", a.orgId).is("deleted_at", null).maybeSingle(),
     db().from("membership_types").select(TYPE_COLS).eq("id", a.typeId).eq("org_id", a.orgId).maybeSingle(),
     contactMemberships(a.orgId, a.contactId),
@@ -77,7 +74,7 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ")
 
   const t = await orgT(a.orgId)
-  const dues = duesOf(type, day, add).map((d) => ({
+  const dues = duesOf(type, day).map((d) => ({
     ...d,
     description: (d.kind === "entry" ? t("membership.entryFeeText", { type: type.name }) : `${type.name} ${periodLabel(type.interval as Interval, d.period_start!)}`).slice(0, 140),
   }))
@@ -96,14 +93,14 @@ export async function startActivation(a: { orgId: string; eventId: string; conta
 
 /** The active types `userId` may assign, each with what setting it does today and what it costs (entry + first fee). */
 export async function doorAssignTypes(orgId: string, userId: string | null, eventId: string, contactId: string) {
-  const [{ data }, { day, ms, add }, may] = await Promise.all([
+  const [{ data }, { day, ms }, may] = await Promise.all([
     db().from("membership_types").select(TYPE_COLS).eq("org_id", orgId).eq("active", true).order("name"),
     contactMemberships(orgId, contactId),
     assigner(orgId, userId),
   ])
   return (data ?? []).filter(may).map((x) => {
     const plan: AssignPlan = assignPlan({ today: day, eventId, type: { ...x, paid: paid(x) }, memberships: ms })
-    const dues = plan.kind === "new" ? duesOf(x, day, add) : []
+    const dues = plan.kind === "new" ? duesOf(x, day) : []
     const p = firstPayment(x, day)
     const fee = dues.find((d) => d.kind === "fee")?.amount_cents ?? 0
     // For the line above the pay buttons: entry fee, first (pro-rata) fee up to the period's end, then the regular fee.
@@ -117,7 +114,7 @@ export async function doorAssignTypes(orgId: string, userId: string | null, even
  * event (`meta.door_event`: a second tap the same evening changes nothing), and open dues follow a pause it starts.
  */
 export async function assignAtDoor(a: { orgId: string; userId: string | null; eventId: string; contactId: string; typeId: string }): Promise<{ orderId: string } | { membershipId: string }> {
-  const [{ data: type }, { day, ms, meta, add }, may] = await Promise.all([
+  const [{ data: type }, { day, ms, meta }, may] = await Promise.all([
     db().from("membership_types").select(TYPE_COLS).eq("id", a.typeId).eq("org_id", a.orgId).eq("active", true).maybeSingle(),
     contactMemberships(a.orgId, a.contactId),
     assigner(a.orgId, a.userId),
@@ -126,7 +123,7 @@ export async function assignAtDoor(a: { orgId: string; userId: string | null; ev
   const plan = assignPlan({ today: day, eventId: a.eventId, type: { ...type, paid: paid(type) }, memberships: ms })
   if (plan.kind === "blocked") throw new Error("door.assign.blocked")
   if (plan.kind === "done") return { membershipId: ms.find((m) => m.type_id === type.id && m.door_event === a.eventId)!.id }
-  if (plan.kind === "new" && duesOf(type, day, add).length) return { orderId: await startActivation({ orgId: a.orgId, eventId: a.eventId, contactId: a.contactId, typeId: type.id, soldBy: a.userId }) }
+  if (plan.kind === "new" && duesOf(type, day).length) return { orderId: await startActivation({ orgId: a.orgId, eventId: a.eventId, contactId: a.contactId, typeId: type.id, soldBy: a.userId }) }
   const check = ({ data, error }: { data: { id: string } | null; error: { message: string } | null }) => {
     if (error || !data) throw new Error(error?.message.includes("membership_overlap") ? "door.assign.blocked" : error?.message.includes("type_not_assignable") ? "door.assign.notAllowed" : (error?.message ?? "errors.generic"))
     return data
@@ -136,8 +133,6 @@ export async function assignAtDoor(a: { orgId: string; userId: string | null; ev
     plan.kind === "extend"
       ? check(await m().update({ ends_on: plan.ends_on, meta: { ...meta(plan.id), door_event: a.eventId } }).eq("id", plan.id).eq("org_id", a.orgId).select("id").single()).id
       : check(await m().insert({ org_id: a.orgId, contact_id: a.contactId, type_id: type.id, starts_on: plan.starts_on, ends_on: plan.ends_on, meta: { door_event: a.eventId } }).select("id").single()).id
-  const r = await applyPauseToDues(db(), a.orgId, a.contactId)
-  if ("error" in r) console.error("assignAtDoor: applyPauseToDues failed", { orgId: a.orgId, contactId: a.contactId, error: r })
   return { membershipId: id }
 }
 

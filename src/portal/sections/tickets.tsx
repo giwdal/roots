@@ -106,7 +106,7 @@ export async function TicketsSection({ orgId, site, contact, tab }: SectionProps
                   {ty.name} · {ty.final_price === 0 ? t("shop.free") : t.money(ty.final_price, ty.currency)}
                 </span>
                 <Input name="quantity" type="number" inputMode="numeric" min={1} max={Math.min(e.max_tickets_per_order, ty.remaining ?? e.max_tickets_per_order)} defaultValue={1} aria-label={t("portal.tickets.quantity")} className="w-20" />
-                <SubmitButton size="sm">{ty.final_price === 0 ? t("portal.tickets.get") : t("portal.tickets.buy")}</SubmitButton>
+                <SubmitButton>{ty.final_price === 0 ? t("portal.tickets.get") : t("portal.tickets.buy")}</SubmitButton>
               </form>
             ))}
           </li>

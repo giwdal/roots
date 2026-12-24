@@ -2242,7 +2242,7 @@
     "serviceFee": "Service fee",
     "subtotal": "Tickets",
     "successTitle": "Your payment was successful!", "successFree": "You're in!",
-    "successText": "You'll find your tickets here and in your email inbox – including directions to the location."
+    "successText": "You'll find your tickets here and in your email inbox."
   },
   "api": {
     "intro": "API keys let your own tools, scripts or apps access your organisation's data. Each key can only do what you tick and can be revoked any time.",

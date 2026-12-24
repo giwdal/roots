@@ -2242,7 +2242,7 @@
     "serviceFee": "Servicegebühr",
     "subtotal": "Tickets",
     "successTitle": "Zahlung erfolgreich!", "successFree": "Du bist dabei!",
-    "successText": "Deine Tickets findest du hier und in deinem E-Mail-Postfach – zusammen mit allen Infos zur Anfahrt."
+    "successText": "Deine Tickets findest du hier und in deinem E-Mail-Postfach."
   },
   "api": {
     "intro": "Mit API-Schlüsseln greifen eigene Tools, Skripte oder Apps auf die Daten deiner Organisation zu. Jeder Schlüssel darf nur, was du ankreuzt, und lässt sich jederzeit widerrufen.",

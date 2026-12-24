@@ -58,6 +58,7 @@ import { OrderBadge } from "@/app/(app)/shop/badges"
 import { addNote, deleteNote, linkContactUser, patchContact, restoreContact, saveContactAddress, trashContact, updateContact } from "../actions"
 import { ContactForm } from "../contact-form"
 import { COUNTRIES, contactName } from "../fields"
+import { languageLabel, languageOptions } from "@/lib/languages"
 
 type Ctx = Awaited<ReturnType<typeof requirePerm>>
 const LIMIT = 10
@@ -383,6 +384,10 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                     label: t("contacts.birthday"),
                     value: <InlineField action={patchContact} id={c.id} field="birthday" kind="date" value={c.birthday} label={t("contacts.birthday")} display={c.birthday ? t.date(`${c.birthday}T12:00:00`, { dateStyle: "long" }) : undefined} />,
                   },
+                  {
+                    label: t("contacts.language"),
+                    value: <InlineField action={patchContact} id={c.id} field="language" kind="choice" value={c.language} options={languageOptions(t.locale)} label={t("contacts.language")} />,
+                  },
                   { label: t("contacts.firstName"), value: <InlineField action={patchContact} id={c.id} field="first_name" value={c.first_name} label={t("contacts.firstName")} /> },
                   { label: t("contacts.lastName"), value: <InlineField action={patchContact} id={c.id} field="last_name" value={c.last_name} label={t("contacts.lastName")} /> },
                   ...customInlineItems(t, defs, c.custom, patchContact, c.id),
@@ -410,6 +415,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                 },
                 { label: t("contacts.address"), value: address.length ? <span className="whitespace-pre-line">{address.join("\n")}</span> : null },
                 c.birthday && { label: t("contacts.birthday"), value: t.date(`${c.birthday}T12:00:00`, { dateStyle: "long" }) },
+                c.language && { label: t("contacts.language"), value: languageLabel(c.language, t.locale) },
                 ...customDetails(t, defs, c.custom),
                 c.unsubscribed_at && { label: t("contacts.unsubscribed"), value: day(c.unsubscribed_at) },
               ]}
@@ -633,6 +639,7 @@ const FIELD_LABELS: Record<string, string> = {
   city: "contacts.city",
   country: "contacts.country",
   birthday: "contacts.birthday",
+  language: "contacts.language",
   tags: "contacts.tags",
   unsubscribed_at: "contacts.unsubscribed",
 }

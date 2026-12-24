@@ -9,6 +9,7 @@ import { TypedInput } from "@/components/typed-input"
 import type { T } from "@/i18n/translate"
 import type { CustomValues, FieldDef } from "@/lib/custom-fields"
 import type { Tables } from "@/lib/supabase/types"
+import { languageOptions } from "@/lib/languages"
 import { COUNTRIES } from "./fields"
 
 type Contact = Tables<"contacts">
@@ -38,6 +39,10 @@ export function ContactForm({ t, action, c, disabled, defs, tags }: { t: T; acti
           <div className="grid gap-2">
             <Label htmlFor="c-birthday">{t("contacts.birthday")}</Label>
             <TypedInput kind="date" id="c-birthday" name="birthday" defaultValue={c?.birthday ?? ""} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="c-language">{t("contacts.language")}</Label>
+            <Choice id="c-language" name="language" label={t("contacts.language")} defaultValue={c?.language} options={languageOptions(t.locale)} />
           </div>
         </FormCard>
 

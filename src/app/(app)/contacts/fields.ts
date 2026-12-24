@@ -2,6 +2,7 @@
 // Relative .ts import so node --test can load this file.
 import { parseValue, readCustom, type CustomValues, type FieldDef } from "../../../lib/custom-fields.ts"
 import type { ImportField } from "../../../lib/csv.ts"
+import { languageCode } from "../../../lib/languages.ts"
 
 export const MAX_IMPORT_ROWS = 5000
 export const COUNTRIES = ["DE", "AT", "CH", "LI", "LU", "NL", "BE", "FR", "IT", "ES", "PL", "CZ", "DK", "SE", "NO", "GB", "IE", "US"]
@@ -18,6 +19,7 @@ export const CONTACT_FIELDS: (ImportField & { label: string })[] = [
   { key: "city", label: "contacts.city", aliases: ["ort", "stadt", "city", "wohnort"] },
   { key: "country", label: "contacts.country", aliases: ["land", "country"] },
   { key: "birthday", label: "contacts.birthday", aliases: ["geburtstag", "geburtsdatum", "birthday", "date of birth", "dob"] },
+  { key: "language", label: "contacts.language", aliases: ["sprache", "language", "lang", "locale"] },
   { key: "tags", label: "contacts.tags", aliases: ["tags", "gruppen", "kategorie", "labels"] },
 ]
 
@@ -50,6 +52,7 @@ export type ContactRow = {
   city: string | null
   country: string | null
   birthday: string | null
+  language: string | null
   tags: string[]
   custom: CustomValues
 }
@@ -65,6 +68,8 @@ export function readContact(get: (key: string) => string, defs: FieldDef[]): { e
   const countryRaw = text("country", 60)
   const country = countryRaw ? (countryNames.get(countryRaw.toLowerCase()) ?? null) : null
   if (countryRaw && !country) return { error: "errors.invalid_country" }
+  const language = languageCode(get("language"))
+  if (language === undefined) return { error: "errors.invalid_language" }
   const c = readCustom(defs, (k) => get(`custom.${k}`))
   if ("error" in c) return c
   const row = {
@@ -78,6 +83,7 @@ export function readContact(get: (key: string) => string, defs: FieldDef[]): { e
     city: text("city", 100),
     country,
     birthday: (bday.value as string | undefined) ?? null,
+    language,
     tags: parseTags(get("tags")),
     custom: c.custom,
   }

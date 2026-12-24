@@ -23,12 +23,13 @@ const Contact = z.object({
   city: z.string().nullable(),
   country: z.string().nullable().describe("ISO 3166-1 alpha-2, e.g. DE"),
   birthday: z.string().nullable().describe("YYYY-MM-DD"),
+  language: z.string().nullable().describe("ISO 639-1, e.g. de, en"),
   tags: z.array(z.string()),
   custom: Custom,
   created_at: ts,
   updated_at: ts,
 })
-const CONTACT_COLS = "id, first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, tags, custom, created_at, updated_at"
+const CONTACT_COLS = "id, first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, language, tags, custom, created_at, updated_at"
 const ContactInput = z
   .object({
     first_name: z.string().max(100),
@@ -41,6 +42,7 @@ const ContactInput = z
     city: z.string().max(100),
     country: z.string().max(60).describe("ISO code or country name"),
     birthday: z.string().max(10).describe("YYYY-MM-DD or DD.MM.YYYY"),
+    language: z.string().max(40).describe("ISO 639-1 code (de, en, fr, es, it, pt, nl, pl, tr, ru, uk, ar) or the language name"),
     tags: z.array(z.string().max(40)).max(50),
     custom: Custom,
   })
@@ -54,7 +56,7 @@ const ImportRows = z
       .array(z.record(z.string().max(100), z.string().max(5000)))
       .min(1)
       .max(5000)
-      .describe('One object per contact: built-in field → text (first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, tags as "a, b") and "custom.<key>" → text'),
+      .describe('One object per contact: built-in field → text (first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, language, tags as "a, b") and "custom.<key>" → text'),
     mode: z.enum(["skip", "update"]).default("skip").describe("skip: rows whose email exists are skipped; update: those contacts get the given values (tags added, custom merged)"),
   })
   .strict()

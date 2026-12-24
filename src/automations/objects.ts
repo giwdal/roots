@@ -5,6 +5,7 @@
 // New table with business data = one entry here (objects.test.mjs fails for audited tables that are missing).
 // Pure: the editor, the worker and the tests share it.
 import type { OPS } from "./graph"
+import { LANGUAGES } from "../lib/languages.ts"
 
 export type Kind = "text" | "number" | "date" | "bool" | "tags" | "ref" | "enum" | "link" // link = relation to another object (value: its id, e.g. "{contact.id}")
 export type RefList = "events" | "event_types" | "membership_types" | "forms" | "courses" | "guest_lists" | "tags"
@@ -45,10 +46,11 @@ export const OBJECTS = {
       text("city", true),
       text("country", true),
       date("birthday", true),
+      pick("language", [...LANGUAGES], true),
       { key: "tags", kind: "tags", ref: "tags" },
       date("unsubscribed_at"),
     ],
-    create: { fields: ["first_name", "last_name", "company", "email", "phone", "city", "country", "birthday"] },
+    create: { fields: ["first_name", "last_name", "company", "email", "phone", "city", "country", "birthday", "language"] },
   },
   note: { table: "contact_notes", remove: "hard", module: "crm", record: true, fields: [text("body")], relations: { contact_id: "contact" }, create: { fields: ["body"], parents: { contact_id: "contact" } } },
   membership: {

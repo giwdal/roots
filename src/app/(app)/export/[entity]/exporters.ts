@@ -305,7 +305,7 @@ export const EXPORTERS: Record<string, Exporter> = {
       const rows = await all((from, to) =>
         ctx.supabase
           .from("course_participants")
-          .select("status, note, created_at, contacts(first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, tags)")
+          .select("status, note, created_at, contacts(first_name, last_name, company, email, phone, street, postal_code, city, country, birthday, language, tags)")
           .eq("org_id", ctx.org.id)
           .eq("course_id", course)
           .order("created_at")

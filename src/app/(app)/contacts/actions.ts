@@ -55,7 +55,7 @@ export async function updateContact(fd: FormData) {
 
 // One value edited in place (InlineField) or a small group (the address dialog): the stored contact in form format,
 // the new values on top, checked by readContact like the full form, then only those columns are written.
-const PATCHABLE = new Set(["first_name", "last_name", "company", "email", "phone", "birthday", "street", "postal_code", "city", "country"])
+const PATCHABLE = new Set(["first_name", "last_name", "company", "email", "phone", "birthday", "language", "street", "postal_code", "city", "country"])
 async function patch(fd: FormData, fields: string[]): Promise<{ error?: string }> {
   const ctx = await requirePerm("crm.manage")
   const t = await getT()

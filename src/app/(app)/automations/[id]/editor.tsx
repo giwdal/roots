@@ -1,5 +1,6 @@
 "use client"
 
+import { languageOptions } from "@/lib/languages"
 import "@xyflow/react/dist/style.css"
 import "./flow.css"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react"
@@ -1687,6 +1688,7 @@ function ValueInput({ f, value, options, dates = [], links = [], disabled, onCha
   if (f.kind === "link") return pick(links)
   if (f.kind === "ref" && f.ref) return pick(options.refs[f.ref] ?? [])
   if (f.kind === "date") return <DateValue value={value} dates={dates} time={f.time} disabled={disabled} onChange={onChange} />
+  if (f.kind === "enum" && f.key === "language") return pick(languageOptions(t.locale))
   if (f.kind === "enum")
     return pick((f.options ?? []).map((o) => ({ value: o, label: t.has(`automations.values.${o}` as never) ? t.dynamic(`automations.values.${o}`) : o })))
   return (

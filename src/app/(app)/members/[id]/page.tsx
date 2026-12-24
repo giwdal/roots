@@ -256,13 +256,23 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
       </Stats>
 
       <RecordLayout
-        top={
-          <Section id="details" title={t("common.properties")}>
-            <DetailList items={properties} phoneLimit={5} />
-          </Section>
-        }
         aside={
           <>
+            <Section id="dues" title={t("membership.tabs.dues")}>
+              {dues?.length ? (
+                <ul className="grid divide-y rounded-lg border">
+                  {dues.map((d) => (
+                    <DueRow key={d.id} t={t} d={d} now={now} here={here} canManage={active} />
+                  ))}
+                </ul>
+              ) : (
+                <div className="grid gap-2">
+                  <p className="text-sm text-muted-foreground">{t(active && fee > 0 ? "membership.noDuesYet" : "membership.noDues")}</p>
+                  {/* Dues come from a run over all members (Beiträge); without one the page would be a dead end. */}
+                  {active && fee > 0 && <AddLink href="/members/dues?new=generate">{t("membership.generate")}</AddLink>}
+                </div>
+              )}
+            </Section>
             {m.contacts && (
               <Section id="person" title={t("membership.person")}>
                 <LinkRows rows={[{ key: "contact", icon: UserRoundIcon, href: `/contacts/${m.contacts.id}`, title: name, detail: t("membership.openContact") }]} />
@@ -295,20 +305,8 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
           </>
         }
       >
-        <Section id="dues" title={t("membership.tabs.dues")}>
-          {dues?.length ? (
-            <ul className="grid divide-y rounded-lg border">
-              {dues.map((d) => (
-                <DueRow key={d.id} t={t} d={d} now={now} here={here} canManage={active} />
-              ))}
-            </ul>
-          ) : (
-            <div className="grid gap-2">
-              <p className="text-sm text-muted-foreground">{t(active && fee > 0 ? "membership.noDuesYet" : "membership.noDues")}</p>
-              {/* Dues come from a run over all members (Beiträge); without one the page would be a dead end. */}
-              {active && fee > 0 && <AddLink href="/members/dues?new=generate">{t("membership.generate")}</AddLink>}
-            </div>
-          )}
+        <Section id="details" title={t("common.properties")}>
+          <DetailList items={properties} phoneLimit={5} />
         </Section>
 
       </RecordLayout>

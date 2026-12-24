@@ -1,4 +1,5 @@
 import { paidUntil, type Interval } from "@/members/dues"
+import { PAYMENT_METHODS } from "@/members/server"
 import { CONTACT_SEARCH } from "@/contacts/search"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -37,6 +38,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   const trash = canManage && param(sp, "trash") === "1"
   const status = trash ? "trash" : ((["active", "ended", "all"] as const).find((s) => s === param(sp, "status")) ?? "active")
   const typeFilter = param(sp, "type")
+  const payFilter = PAYMENT_METHODS.find((x) => x === param(sp, "pay"))
   const page = pageParam(sp)
   // Old drawer links (?edit=<id>) → the membership's page.
   const editId = param(sp, "edit")
@@ -54,6 +56,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   if (status === "active") query = query.or(`ends_on.is.null,ends_on.gte.${now}`)
   if (status === "ended") query = query.lt("ends_on", now)
   if (typeFilter) query = query.eq("type_id", typeFilter)
+  if (payFilter) query = query.eq("payment_method", payFilter)
   if (q) query = matchWords(query, q, CONTACT_SEARCH, { referencedTable: "contacts" })
   const [{ data }, { data: types }, { count: activeCount }, { count: anyCount }] = await Promise.all([
     query,
@@ -110,7 +113,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
       />
       <Notice error={param(sp, "error")} ok={param(sp, "ok")} />
       {(!!anyCount || trash) && (
-        <ListToolbar search={<SearchBox q={q} label={t("common.search")} keep={{ ...(status !== "active" && !trash && { status }), ...(trash && { trash: "1" }), ...(typeFilter && { type: typeFilter }) }} />}>
+        <ListToolbar search={<SearchBox q={q} label={t("common.search")} keep={{ ...(status !== "active" && !trash && { status }), ...(trash && { trash: "1" }), ...(typeFilter && { type: typeFilter }), ...(payFilter && { pay: payFilter }) }} />}>
           {!trash && (
             <Segments
               label={t("membership.filter")}
@@ -118,6 +121,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
             />
           )}
           {(types?.length ?? 0) > 1 && <FilterMenu param="type" label={t("membership.type")} options={(types ?? []).map((x) => ({ value: x.id, label: x.name }))} />}
+          <FilterMenu param="pay" label={t("membership.paymentMethod")} options={PAYMENT_METHODS.map((p) => ({ value: p, label: t.dynamic(`membership.paymentMethods.${p}`) }))} />
         </ListToolbar>
       )}
 

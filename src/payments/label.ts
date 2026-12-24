@@ -37,17 +37,9 @@ export async function paymentLabel(order: Order) {
     const vat = lines.reduce((sum, l) => sum + Math.round((l.gross * l.rate) / (100 + l.rate)), 0)
     const fee = Number((order.metadata as { service_fee?: number } | null)?.service_fee ?? 0)
     const m = pickCurrent((contact?.memberships ?? []).filter((r) => !r.deleted_at && r.member_no != null).map((r) => ({ ...r, additional: r.membership_types?.additional })), today)
-    return [
-      "Ticket",
-      data?.title ?? "–",
-      lines.map((l) => (l.quantity > 1 ? `${l.quantity}× ${l.name}` : l.name)).join(", "),
-      m?.member_no != null && t("tickets.paymentLabelMember", { number: m.member_no }),
-      who.name,
-      who.email,
-      fee > 0 && t("tickets.paymentLabelFee", { amount: t.money(fee) }),
-      vat > 0 && t("tickets.paymentLabelVat", { rates: [...new Set(lines.map((l) => l.rate))].join("/"), amount: t.money(vat) }),
-    ]
-      .filter(Boolean)
+    // Short on purpose (SumUp cuts at 250 characters): after the buyer just member number, service fee, VAT contained.
+    return ["Ticket", data?.title ?? "–", who.name, who.email, m?.member_no, fee > 0 && t.money(fee), vat > 0 && t.money(vat)]
+      .filter((x) => x != null && x !== false)
       .join(" // ")
   }
   return null

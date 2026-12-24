@@ -38,6 +38,7 @@ export function InlineField({
   disabled,
   emptyLabel,
   creatable,
+  required,
 }: {
   action: PatchAction
   id: string
@@ -49,6 +50,7 @@ export function InlineField({
   display?: React.ReactNode // how the saved value looks when it isn't being edited (link, badge …)
   disabled?: boolean
   emptyLabel?: string // what no value means ("0,00 € (Mitgliedsart)", "Überweisung (automatisch)"), instead of "Leer"
+  required?: boolean // kind "choice": one of the options, no empty choice
   creatable?: boolean // kind "choice": a typed name that matches no option saves "new:<name>" (the action creates it)
 }) {
   const t = useT()
@@ -114,7 +116,7 @@ export function InlineField({
             <input autoFocus value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("common.search")} className="mb-1 h-(--control-sm) w-full rounded-md bg-muted/60 px-2 text-sm outline-none" />
           )}
           <div className="grid max-h-72 overflow-y-auto">
-            {[{ value: "", label: emptyLabel ?? "–" }, ...shown].map((o) => (
+            {[...(required ? [] : [{ value: "", label: emptyLabel ?? "–" }]), ...shown].map((o) => (
               <button
                 key={o.value || "-"}
                 type="button"

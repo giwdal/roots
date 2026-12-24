@@ -159,7 +159,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     <InlineField action={patchEvent} id={ev.id} field={field} value={value} label={label} disabled={!canManage} {...opts} />
   )
   const sameDay = ev.ends_at && new Date(ev.ends_at).getTime() - new Date(ev.starts_at).getTime() < 86_400_000
-  const yesNo = (f: "show_lineup" | "show_times") => prop(f, t(`eventsPage.display.${f}`), String(ev[f]), { kind: "choice", options: [{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }], display: ev[f] ? t("common.yes") : t("common.no") })
+  const yesNo = (f: "show_lineup" | "show_times") => prop(f, t(`eventsPage.display.${f}`), String(ev[f]), { kind: "choice", required: true, options: [{ value: "true", label: t("common.yes") }, { value: "false", label: t("common.no") }], display: ev[f] ? t("common.yes") : t("common.no") })
 
   // Wann & Wo: the time in one line (start – end, the end's day only when it's another one), place, capacity.
   const whenWhere = [
@@ -243,6 +243,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const publicItems = [
     prop("listed", t("eventsPage.visibility"), String(ev.listed), {
       kind: "choice",
+      required: true,
       options: [
         { value: "true", label: t("eventsPage.visibilityListed") },
         { value: "false", label: t("eventsPage.visibilityLink") },

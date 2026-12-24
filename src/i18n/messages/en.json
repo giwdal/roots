@@ -1759,7 +1759,7 @@
     "time": "Time",
     "visibility": "Visibility",
     "visibilityLink": "Link only · not in the event list",
-    "visibilityListed": "In the event list",
+    "visibilityListed": "Public · in the event list",
     "whenWhere": "When & where"
   },
   "contacts": {
@@ -1993,7 +1993,7 @@
     "mapFirst": "Map at least one column to see the preview here."
   },
   "tickets": {
-    "paymentLabelMember": "Member {number}", "paymentLabelFee": "Service fee {amount}", "paymentLabelVat": "VAT {rates}% {amount}",
+    "paymentLabel": "Ticket // {event} // {name} // {email}",
     "codeTypesInfo": "With a selection the code (and its link) shows only these types – good for own quotas, e.g. a friends link with a hidden ticket type. Hidden types are only available with a code that selects them here.",
     "quotaHint": "How many tickets of this type there are. Empty = unlimited (until the event's capacity is reached).",
     "priceHint": "€0 = free: visitors sign up instead of buying a ticket.",

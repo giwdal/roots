@@ -2783,6 +2783,9 @@ isOneToOne: false
 "cancel_invoice":
 { Args: { "p_id": string }; Returns: string
                            },
+"candidate_orgs":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "cash_balances":
 { Args: { "p_org": string,"p_until"?: string }; Returns: {
               "account_id": string,"balance_cents": number
@@ -3046,6 +3049,9 @@ isOneToOne: false
               "active_type": string,"contact_id": string,"member_no": string,"name": string,"tags": (string)[]
             }[]
                            },
+"member_orgs":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "members_with_perm":
 { Args: { "p_org": string,"p_perm": string }; Returns: string[]
                            },
@@ -3065,6 +3071,9 @@ isOneToOne: false
                            },
 "module_enabled":
 { Args: { "p_key": string,"p_org": string }; Returns: boolean
+                           },
+"module_orgs":
+{ Args: { "p_key": string }; Returns: string[]
                            },
 "my_invites":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3087,6 +3096,9 @@ isOneToOne: false
                            },
 "org_alive":
 { Args: { "p_org": string }; Returns: boolean
+                           },
+"perm_orgs":
+{ Args: { "p_perm": string }; Returns: string[]
                            },
 "project_changes":
 { Args: { "p_id": string }; Returns: {

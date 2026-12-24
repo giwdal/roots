@@ -231,14 +231,15 @@ export function PageTitle({ groups, fallback }: { groups: { items: SidebarLink[]
   )
 }
 
-// The round open/close button floating on the sidebar's edge (from md; always visible, tablets have no hover).
+// The round open/close button on the sidebar's edge (from md): shows when the pointer is near the edge or the rail has
+// keyboard focus; always visible on touch devices, which have no hover.
 function EdgeToggle() {
   const t = useT()
   const { open } = useSidebar()
   const label = t("shortcuts.sidebar")
   return (
-    <SidebarRail tabIndex={0} aria-label={label} aria-expanded={open} title={label}>
-      <span className="pointer-events-none absolute top-1/2 left-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors group-hover/rail:text-foreground">
+    <SidebarRail tabIndex={0} aria-label={label} aria-expanded={open} title={label} className="group/rail w-6">
+      <span className="pointer-events-none absolute top-1/2 left-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover/rail:text-foreground group-hover/rail:opacity-100 group-focus-visible/rail:opacity-100 [@media(hover:none)]:opacity-100">
         {open ? <ChevronLeftIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
       </span>
     </SidebarRail>

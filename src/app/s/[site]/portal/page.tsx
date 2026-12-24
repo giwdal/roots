@@ -106,8 +106,8 @@ async function PortalBody({
         <Section key={module} orgId={org.id} orgName={org.name} site={site} contact={me.contact} tab={tab} />
       ))}
       {!tabs.length && (
-        // Signed in, but no tab for this person (e.g. came for members' tickets without a running membership).
-        <p className="text-muted-foreground">{param(sp, "tab") === "tickets" ? t("portal.tickets.membersOnly") : t("portal.nothing")}</p>
+        // Signed in, but nothing here concerns this person (no membership, tickets, courses …).
+        <p className="text-muted-foreground">{t("portal.nothing")}</p>
       )}
       {tabs.length > 1 && (
         // App-like tab bar at the bottom: the card opens alone (to show at the door), the rest is one tap away.

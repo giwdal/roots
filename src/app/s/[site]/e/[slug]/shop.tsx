@@ -1,7 +1,10 @@
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import { sitePath } from "@/lib/url"
+import { getPortalContact } from "@/portal/session"
 import { waitlistClaim } from "@/tickets/waitlist"
 import { getSite } from "../../data"
 import { SubmitButton } from "@/components/submit-button"
@@ -138,6 +141,24 @@ export async function TicketShop({ site, slug, eventId, max, code, waitlist, cod
           </SubmitButton>
         </form>
       )}
+    </section>
+  )
+}
+
+// Members-only ticket types are sold in the member area (each person sees their membership's price): the public page
+// only points there. Signed-in members go straight to the tickets, others sign in first and land on them.
+export async function MemberTickets({ site, eventId, orgId }: { site: string; eventId: string; orgId: string }) {
+  const s = (await getSite(site))!
+  const { data: has } = await s.db.rpc("event_members_tickets", { p_event: eventId })
+  if (!has) return null
+  const [t, me] = await Promise.all([getT(), getPortalContact(orgId)])
+  return (
+    <section className="site-tickets site-member-tickets grid gap-3 rounded-xl border p-4">
+      <h2 className="font-heading text-xl font-semibold">{t("shop.members.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
+      <Button className="justify-self-start" render={<Link href={sitePath(site, "/portal?tab=tickets")} />} nativeButton={false}>
+        {me ? t("shop.members.open") : t("shop.members.signIn")}
+      </Button>
     </section>
   )
 }

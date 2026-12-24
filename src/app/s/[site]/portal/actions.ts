@@ -36,8 +36,10 @@ export async function requestLink(fd: FormData) {
   const { slug, org, here } = await site(fd)
   const email = str(fd, "email", 320)?.toLowerCase()
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back(here, { error: t("errors.invalid_email") })
-  if (!(await sendLoginLink(org, slug, email, t))) back(here, { error: t("portal.mailFailed") })
-  redirect(`${here}?sent=1`)
+  // The link opens the tab the person wanted (e.g. tickets, coming from an event page).
+  const tab = here.split("?tab=")[1]
+  if (!(await sendLoginLink(org, slug, email, t, { tab }))) back(here, { error: t("portal.mailFailed") })
+  redirect(`${here}${tab ? "&" : "?"}sent=1`)
 }
 
 export async function confirmLogin(fd: FormData) {
@@ -140,6 +142,16 @@ export async function buyAsMember(fd: FormData) {
   const n = Math.floor(Number(fd.get("quantity")))
   if (!ev || !/^[0-9a-f-]{36}$/.test(typeId)) back(s.here, { error: t("tickets.notOnSale") })
   if (!(n >= 1 && n <= ev.max_tickets_per_order)) back(s.here, { error: t("shop.tooMany", { max: ev.max_tickets_per_order }) })
+  // Members' tickets are personal: the event's limit counts per person, over all their orders.
+  const { count: held } = await createAdminClient()
+    .from("tickets")
+    .select("id, pay_orders!inner(customer_email), ticket_types!inner(members_only)", { count: "exact", head: true })
+    .eq("org_id", s.org.id)
+    .eq("event_id", ev.id)
+    .in("status", ["valid", "used"])
+    .eq("pay_orders.customer_email", me.contact.email)
+    .eq("ticket_types.members_only", true)
+  if ((held ?? 0) + n > ev.max_tickets_per_order) back(s.here, { error: t("portal.tickets.limit", { max: ev.max_tickets_per_order }) })
   const name = [me.contact.first_name, me.contact.last_name].filter(Boolean).join(" ") || me.contact.email
   let url: string
   try {

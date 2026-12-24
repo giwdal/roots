@@ -45,10 +45,11 @@ const MembershipType = z.object({
   active: z.boolean(),
   assign_roles: z.array(uuid).nullable().describe("Roles (ids from the org's roles) that may give this type to a person; null = everyone who may manage memberships. Owners always may"),
   self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area); false = only the team gives it"),
+  once_per_person: z.boolean().describe("A person who ever had this type can't take it again through a form; the team still can give it"),
   term_months: z.number().int().nullable().describe("Fixed term in months: a new membership of this type gets an end date that many months after its start; null = open-ended"),
   additional: z.boolean().describe("Runs in addition to another membership: it may overlap one, and while it runs the person's paying memberships pause"),
 })
-const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, assign_roles, self_service, term_months, additional"
+const TYPE_COLS = "id, name, fee:fee_cents, interval, entry_fee:entry_fee_cents, fee_is_minimum, notice_months, visit_limit, visit_event_types, prorate, prorate_by, active, assign_roles, self_service, once_per_person, term_months, additional"
 const TypeInput = z
   .object({
     name: z.string().trim().min(1).max(100),
@@ -64,6 +65,7 @@ const TypeInput = z
     active: z.boolean().describe("Inactive types can't be chosen for new members"),
     assign_roles: z.array(uuid).max(50).nullable().describe("Roles that may give this type to a person (ids of this organisation's roles); null or [] = everyone who may manage memberships. Owners always may"),
     self_service: z.boolean().describe("Customers may choose this type themselves (public forms, member area)"),
+    once_per_person: z.boolean().describe("Only once per person through forms (e.g. a trial); the team can still give it again"),
     term_months: z.number().int().min(1).max(120).nullable().describe("Fixed term in months for new memberships of this type (end date = start + term); null = open-ended. Existing memberships keep their end date"),
     additional: z.boolean().describe("Runs in addition to another membership: may overlap one and ranks first at the door"),
   })
@@ -91,6 +93,7 @@ const typeRow = (b: z.infer<typeof TypeInput>) => ({
   ...(b.active !== undefined && { active: b.active }),
   ...(b.assign_roles !== undefined && { assign_roles: b.assign_roles?.length ? b.assign_roles : null }),
   ...(b.self_service !== undefined && { self_service: b.self_service }),
+  ...(b.once_per_person !== undefined && { once_per_person: b.once_per_person }),
   ...(b.term_months !== undefined && { term_months: b.term_months }),
   ...(b.additional !== undefined && { additional: b.additional }),
 })

@@ -2180,6 +2180,7 @@
     "memberTypesAll": "Alle Mitgliedsarten"
   },
   "shop": {
+    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es im Mitgliederbereich, zum Preis deiner Mitgliedschaft.", "signIn": "Anmelden und Tickets kaufen", "open": "Zu den Tickets"},
     "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",
@@ -3628,6 +3629,8 @@
       "rolesHint": "Leer = alle, die Mitgliedschaften verwalten dürfen. Inhaber:innen dürfen immer.",
       "selfService": "Selbst buchbar",
       "selfServiceHint": "Aus: Nur das Team vergibt diese Art. Sie erscheint nicht in öffentlichen Formularen und im Mitgliederbereich.",
+      "oncePerPerson": "Nur einmal pro Person",
+      "oncePerPersonHint": "Wer diese Art schon einmal hatte, kann sie nicht selbst noch einmal über ein Formular abschließen. Das Team kann sie weiter vergeben.",
       "term": "Laufzeit (Monate)",
       "termHint": "Leer = unbefristet. Neue Mitgliedschaften enden so viele Monate nach dem Start. Bestehende bleiben unverändert.",
       "additional": "Läuft zusätzlich",
@@ -3812,6 +3815,7 @@
     "linkSendFailed": "Die E-Mail konnte nicht gesendet werden. Kopiere den Link und schicke ihn selbst.",
     "linkDeleted": "Link gelöscht.",
     "linkOnly": "Dieses Formular ist nur über einen persönlichen Link erreichbar.",
+    "onlyOnce": "Diese Mitgliedschaft gibt es nur einmal pro Person, und du hattest sie schon. Bitte wähle eine andere oder melde dich bei uns.",
     "linkInvalid": "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte frag nach einem neuen.",
     "linkMail": {
       "subject": "{form} – {org}",
@@ -4264,10 +4268,11 @@
       "rental": "Meine Miete",
       "tickets": "Tickets",
       "courses": "Kurse",
-      "events": "Events"
+      "events": "Promoter"
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
+      "limit": "Für dieses Event gibt es höchstens {max} pro Mitglied, und so viele hast du schon.",
       "forMembers": "Für Mitglieder",
       "quantity": "Anzahl",
       "buy": "Kaufen",

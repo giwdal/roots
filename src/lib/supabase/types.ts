@@ -1273,14 +1273,14 @@ isOneToOne: true
                   ]
                 },"membership_types": {
                   Row: {
-                    "active": boolean,"additional": boolean,"assign_roles": (string)[] | null,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"org_id": string,"prorate": boolean,"prorate_by": string,"self_service": boolean,"term_months": number | null,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
+                    "active": boolean,"additional": boolean,"assign_roles": (string)[] | null,"created_at": string,"created_by": string | null,"entry_fee_cents": number,"fee_cents": number,"fee_is_minimum": boolean,"id": string,"interval": string,"name": string,"notice_months": number,"once_per_person": boolean,"org_id": string,"prorate": boolean,"prorate_by": string,"self_service": boolean,"term_months": number | null,"updated_at": string,"updated_by": string | null,"visit_event_types": (string)[] | null,"visit_limit": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name": string,"notice_months"?: number,"once_per_person"?: boolean,"org_id": string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
+                    "active"?: boolean,"additional"?: boolean,"assign_roles"?: (string)[] | null,"created_at"?: string,"created_by"?: string | null,"entry_fee_cents"?: number,"fee_cents"?: number,"fee_is_minimum"?: boolean,"id"?: string,"interval"?: string,"name"?: string,"notice_months"?: number,"once_per_person"?: boolean,"org_id"?: string,"prorate"?: boolean,"prorate_by"?: string,"self_service"?: boolean,"term_months"?: number | null,"updated_at"?: string,"updated_by"?: string | null,"visit_event_types"?: (string)[] | null,"visit_limit"?: number | null
                   }
                   Relationships: [
                     {
@@ -2937,6 +2937,9 @@ isOneToOne: false
                            },
 "event_left":
 { Args: { "p_event": string,"p_token"?: string }; Returns: number
+                           },
+"event_members_tickets":
+{ Args: { "p_event": string }; Returns: boolean
                            },
 "event_visible":
 { Args: { "p_event": string }; Returns: boolean

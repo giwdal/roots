@@ -39,6 +39,19 @@ export async function submitPublicForm(
   if ("error" in r) return { error: r.error, field: r.field }
 
   const db = createAdminClient()
+  // A type that goes only once per person: whoever had it (running or ended, known by the email) can't take it again.
+  if (r.data.membership && r.data.contact.email) {
+    const { data: had } = await db
+      .from("memberships")
+      .select("id, membership_types!inner(once_per_person), contacts!inner(email)")
+      .eq("org_id", org.id)
+      .eq("type_id", r.data.membership.type_id)
+      .eq("membership_types.once_per_person", true)
+      .eq("contacts.email", r.data.contact.email)
+      .is("deleted_at", null)
+      .limit(1)
+    if (had?.length) return { error: "forms.onlyOnce" }
+  }
   const { data: f } = await db.from("forms").select("settings").eq("id", form.id).single()
   const tags = ((f?.settings as { tags?: string[] })?.tags ?? []).slice(0, 20)
   // Double opt-in: only the submission waits (pending, with a one-time token) until the person confirms by mail; the

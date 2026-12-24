@@ -182,6 +182,13 @@ function TypeForm({ t, type, eventTypes, roles }: { t: T; type?: Tables<"members
           </label>
           <p id={`t-self-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.assign.selfServiceHint")}</p>
         </div>
+        <div className="grid gap-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" className="size-4 accent-primary" name="once_per_person" value="on" defaultChecked={type?.once_per_person ?? false} aria-describedby={`t-once-hint-${id}`} />
+            {t("membership.assign.oncePerPerson")}
+          </label>
+          <p id={`t-once-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.assign.oncePerPersonHint")}</p>
+        </div>
       </div>
       <Section title={t("membership.costsSection")}>
         <div className="group/fee grid gap-4">

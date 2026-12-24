@@ -257,6 +257,7 @@ export async function saveType(fd: FormData) {
       return ids.length ? ids : null // empty = everyone who manages memberships; the DB checks the roles belong to the org
     })(),
     self_service: fd.get("self_service") === "on",
+    once_per_person: fd.get("once_per_person") === "on",
     term_months: (() => {
       const n = Math.floor(Number(fd.get("term_months")))
       return n >= 1 ? Math.min(120, n) : null // empty = open-ended

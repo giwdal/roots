@@ -10,7 +10,7 @@ import { imageUrl, imageUrlOn } from "@/lib/images"
 import { cachedEvent, cachedSite } from "@/lib/public-cache"
 import { getSite } from "../../data"
 import { TemplatedEvent, Timetable } from "./event-view"
-import { TicketShop } from "./shop"
+import { MemberTickets, TicketShop } from "./shop"
 
 // Shared links show the event: title, date + place, its picture (else the org logo), the org as site name.
 export async function generateMetadata({ params }: PageProps<"/s/[site]/e/[slug]">): Promise<Metadata> {
@@ -38,7 +38,13 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
   if (!s) notFound()
   const [e, siteData] = await Promise.all([cachedEvent(s.org.id, slug), cachedSite(s.org.id)])
   if (!e) notFound()
-  const shop = () => (e.status === "published" ? <TicketShop site={site} slug={slug} eventId={e.id} max={e.max_tickets_per_order} code={code} waitlist={waitlist} codeField={e.show_code_field} waitlistOn={e.waitlist} /> : null)
+  const shop = () =>
+    e.status === "published" ? (
+      <>
+        <TicketShop site={site} slug={slug} eventId={e.id} max={e.max_tickets_per_order} code={code} waitlist={waitlist} codeField={e.show_code_field} waitlistOn={e.waitlist} />
+        <MemberTickets site={site} eventId={e.id} orgId={s.org.id} />
+      </>
+    ) : null
   const t = await getT()
   if (siteData?.event_html) return <TemplatedEvent site={site} org={s.org} e={e} template={siteData.event_html} shop={shop()} t={t} />
   const sameDay = e.ends_at && new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime() < 86_400_000

@@ -2180,6 +2180,7 @@
     "memberTypesAll": "All membership types"
   },
   "shop": {
+    "members": {"title": "Tickets for members", "text": "Tickets for this event are sold in the member area, at your membership's price.", "signIn": "Sign in to buy tickets", "open": "Go to tickets"},
     "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
@@ -3628,6 +3629,8 @@
       "rolesHint": "Empty = everyone who may manage memberships. Owners always may.",
       "selfService": "Bookable by customers",
       "selfServiceHint": "Off: only the team assigns this type. It does not appear in public forms or the member area.",
+      "oncePerPerson": "Only once per person",
+      "oncePerPersonHint": "Whoever had this type before can't take it again through a form. The team can still give it.",
       "term": "Term (months)",
       "termHint": "Empty = open-ended. New memberships end this many months after they start. Existing ones stay unchanged.",
       "additional": "Runs in addition",
@@ -3812,6 +3815,7 @@
     "linkSendFailed": "The email couldn't be sent. Copy the link and send it yourself.",
     "linkDeleted": "Link deleted.",
     "linkOnly": "This form is only available through a personal link.",
+    "onlyOnce": "This membership is available only once per person, and you have had it already. Please choose another one or get in touch with us.",
     "linkInvalid": "This link has expired or was already used. Please ask for a new one.",
     "linkMail": {
       "subject": "{form} – {org}",
@@ -4264,10 +4268,11 @@
       "rental": "My rental",
       "tickets": "Tickets",
       "courses": "Courses",
-      "events": "Events"
+      "events": "Promoter"
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
+      "limit": "This event allows at most {max} per member, and you already have that many.",
       "forMembers": "For members",
       "quantity": "Quantity",
       "buy": "Buy",

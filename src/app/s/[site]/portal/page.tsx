@@ -63,7 +63,7 @@ async function PortalBody({
         {param(sp, "sent") ? (
           <p className="rounded-lg border bg-muted px-4 py-3">{t("portal.linkSent")}</p>
         ) : (
-          <PortalLoginForm site={site} />
+          <PortalLoginForm site={site} tab={param(sp, "tab")} />
         )}
       </div>
     )

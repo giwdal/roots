@@ -235,7 +235,7 @@ export async function undoCheckIn(orgId: string, eventId: string, ticketId: stri
 /** The buyer's tickets, if the token matches the order. */
 export async function ticketsForBuyer(orderId: string, token: string) {
   if (!/^[0-9a-f-]{36}$/.test(orderId) || !/^[0-9a-f-]{36}$/.test(token)) return null
-  const { data: order } = await db().from("pay_orders").select("id, org_id, status, metadata, customer_email").eq("id", orderId).maybeSingle()
+  const { data: order } = await db().from("pay_orders").select("id, org_id, status, metadata, customer_email, amount_total").eq("id", orderId).maybeSingle()
   if (!order || (order.metadata as Record<string, unknown>)?.ticket_token !== token) return null
   const { data: tickets } = await db()
     .from("tickets")

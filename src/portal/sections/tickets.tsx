@@ -54,6 +54,19 @@ const orders = (orgId: string, email: string) =>
     .order("paid_at", { ascending: false })
     .limit(50)
 
+/** Members' tickets this person (by email) already holds for an event: the event's limit counts per person, over all their orders. */
+export async function heldMemberTickets(orgId: string, eventId: string, email: string) {
+  const { count } = await createAdminClient()
+    .from("tickets")
+    .select("id, pay_orders!inner(customer_email), ticket_types!inner(members_only)", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .eq("event_id", eventId)
+    .in("status", ["valid", "used"])
+    .eq("pay_orders.customer_email", email)
+    .eq("ticket_types.members_only", true)
+  return count ?? 0
+}
+
 /** Has this contact ever got tickets here, or may they buy members-only ones? Decides whether the "Tickets" tab shows. */
 export async function hasTickets(orgId: string, contactId: string) {
   if (await isActiveMember(orgId, contactId)) return true

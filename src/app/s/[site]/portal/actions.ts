@@ -12,7 +12,7 @@ import { sendLoginLink } from "@/portal/login"
 import { getPortalContact, signIn, signOut } from "@/portal/session"
 import { getSite } from "../data"
 import { ibanValid } from "@/lib/inputs"
-import { activeMemberTypes } from "@/portal/sections/tickets"
+import { activeMemberTypes, heldMemberTickets } from "@/portal/sections/tickets"
 import { buyTickets } from "@/tickets/server"
 import { accessOf, addGuests, addSlot, removeGuest, removeSlot, saveDetails, saveImage } from "@/events/access"
 import { refreshPublic } from "@/lib/public-cache"
@@ -145,16 +145,8 @@ export async function buyAsMember(fd: FormData) {
   const n = Math.floor(Number(fd.get("quantity")))
   if (!ev || !/^[0-9a-f-]{36}$/.test(typeId)) back(s.here, { error: t("tickets.notOnSale") })
   if (!(n >= 1 && n <= ev.max_tickets_per_order)) back(s.here, { error: t("shop.tooMany", { max: ev.max_tickets_per_order }) })
-  // Members' tickets are personal: the event's limit counts per person, over all their orders.
-  const { count: held } = await createAdminClient()
-    .from("tickets")
-    .select("id, pay_orders!inner(customer_email), ticket_types!inner(members_only)", { count: "exact", head: true })
-    .eq("org_id", s.org.id)
-    .eq("event_id", ev.id)
-    .in("status", ["valid", "used"])
-    .eq("pay_orders.customer_email", me.contact.email)
-    .eq("ticket_types.members_only", true)
-  if ((held ?? 0) + n > ev.max_tickets_per_order) back(s.here, { error: t("portal.tickets.limit", { max: ev.max_tickets_per_order }) })
+  const held = await heldMemberTickets(s.org.id, ev.id, me.contact.email)
+  if (held + n > ev.max_tickets_per_order) back(s.here, { error: t("portal.tickets.limit", { max: ev.max_tickets_per_order }) })
   const name = [me.contact.first_name, me.contact.last_name].filter(Boolean).join(" ") || me.contact.email
   let url: string
   try {

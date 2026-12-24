@@ -30,7 +30,7 @@ export default async function BuyerTickets({ params, searchParams }: PageProps<"
         // Coming straight from the payment: the "it worked" moment before the tickets.
         <div className="site-success grid justify-items-center gap-2 rounded-xl border bg-muted/50 px-4 py-6 text-center">
           <CircleCheckIcon className="size-12 text-primary" aria-hidden />
-          <p className="font-heading text-xl font-semibold">{t("shop.successTitle")}</p>
+          <p className="font-heading text-xl font-semibold">{t(data.order.amount_total ? "shop.successTitle" : "shop.successFree")}</p>
           <p className="text-sm text-muted-foreground">{t("shop.successText")}</p>
         </div>
       )}

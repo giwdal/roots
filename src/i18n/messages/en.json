@@ -2182,7 +2182,7 @@
     "memberTypesAll": "All membership types"
   },
   "shop": {
-    "members": {"title": "Tickets for members", "text": "This event is for members only. Sign in with your email address.", "textJoin": "This event is for members only. Sign in with your email address or become a member.", "none": "There is no ticket for your membership here right now.", "loginIntro": "Sign in with the email address you used when you signed up for your membership. We'll send you the sign-in link.", "signIn": "Sign in", "join": "Become a member", "open": "Go to tickets"},
+    "members": {"title": "Tickets for members", "text": "This event is for members only. Sign in with your email address.", "textJoin": "This event is for members only. Sign in with your email address or become a member.", "ticket": "Ticket", "have": {"one": "You already have your ticket for this event.", "other": "You already have your {count} tickets for this event."}, "haveLink": "My tickets", "none": "There is no ticket for your membership here right now.", "loginIntro": "Sign in with the email address you used when you signed up for your membership. We'll send you the sign-in link.", "signIn": "Sign in", "join": "Become a member", "open": "Go to tickets"},
     "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
@@ -2241,7 +2241,7 @@
     "unavailable": "Ticket sales aren't possible right now. Please try again later or contact the organiser.",
     "serviceFee": "Service fee",
     "subtotal": "Tickets",
-    "successTitle": "Your payment was successful!",
+    "successTitle": "Your payment was successful!", "successFree": "You're in!",
     "successText": "You'll find your tickets here and in your email inbox – including directions to the location."
   },
   "api": {

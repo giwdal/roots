@@ -1,8 +1,5 @@
 import Link from "next/link"
-import { buyAsMember } from "@/app/s/[site]/portal/actions"
-import { SubmitButton } from "@/components/submit-button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { getT } from "@/i18n/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { sitePath } from "@/lib/url"
@@ -27,10 +24,10 @@ export async function activeMemberTypes(orgId: string, contactId: string) {
 export const isActiveMember = async (orgId: string, contactId: string) => (await activeMemberTypes(orgId, contactId)).length > 0
 
 // Upcoming published events with members-only ticket types this person may buy (their membership types), with today's offer.
-async function memberOffers(orgId: string, mine: string[]) {
+export async function memberOffers(orgId: string, mine: string[]) {
   const { data } = await createAdminClient()
     .from("ticket_types")
-    .select("id, member_types, event_id, events!inner(id, title, starts_at, venue_name, max_tickets_per_order, status, deleted_at)")
+    .select("id, member_types, event_id, events!inner(id, slug, title, starts_at, venue_name, max_tickets_per_order, status, deleted_at)")
     .eq("org_id", orgId)
     .eq("members_only", true)
     .eq("active", true)
@@ -66,6 +63,7 @@ export async function hasTickets(orgId: string, contactId: string) {
   return !!data?.some((o) => o.tickets.length)
 }
 
+// Members' tickets are bought on the event page (one shop); this tab links there and lists what the person has.
 // "Meine Tickets": upcoming events first, each with its ticket page (QR codes, PDF). Only this person's orders.
 export async function TicketsSection({ orgId, site, contact, tab }: SectionProps) {
   if (tab !== "tickets" || !contact.email) return null
@@ -95,19 +93,9 @@ export async function TicketsSection({ orgId, site, contact, tab }: SectionProps
                 {e.venue_name && ` · ${e.venue_name}`}
               </span>
             </span>
-            {e.types.map((ty) => (
-              <form key={ty.type_id} action={buyAsMember} className="flex flex-wrap items-center gap-2 text-sm">
-                <input type="hidden" name="site" value={site} />
-                <input type="hidden" name="tab" value="tickets" />
-                <input type="hidden" name="event" value={e.id} />
-                <input type="hidden" name="type" value={ty.type_id} />
-                <span className="min-w-0 flex-1">
-                  {ty.name} · {ty.final_price === 0 ? t("shop.free") : t.money(ty.final_price, ty.currency)}
-                </span>
-                <Input name="quantity" type="number" inputMode="numeric" min={1} max={Math.min(e.max_tickets_per_order, ty.remaining ?? e.max_tickets_per_order)} defaultValue={1} aria-label={t("portal.tickets.quantity")} className="w-20" />
-                <SubmitButton>{ty.final_price === 0 ? t("portal.tickets.get") : t("portal.tickets.buy")}</SubmitButton>
-              </form>
-            ))}
+            <Link href={sitePath(site, `/e/${e.slug}#tickets`)} className="justify-self-start text-sm font-medium text-primary underline-offset-4 hover:underline">
+              {t("portal.tickets.toEvent")}
+            </Link>
           </li>
         ))}
       </ul>

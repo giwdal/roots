@@ -27,7 +27,10 @@ async function site(fd: FormData) {
   if (!s) redirect("/")
   // Back to the tab the form was on (?tab=data …).
   const tab = String(fd.get("tab") ?? "")
-  return { slug, org: s.org, here: siteActionPath(slug, "/portal") + (/^[a-z]{1,20}$/.test(tab) ? `?tab=${tab}` : "") }
+  // Members' tickets are bought on the event page (event_slug): messages go back there.
+  const ev = String(fd.get("event_slug") ?? "")
+  const from = /^[a-z0-9-]{1,120}$/.test(ev) ? `/e/${ev}` : `/portal${/^[a-z]{1,20}$/.test(tab) ? `?tab=${tab}` : ""}`
+  return { slug, org: s.org, from, here: siteActionPath(slug, from) }
 }
 
 /** Email a login link. Same answer whether or not the address is known (no member lookup from outside). */
@@ -164,7 +167,7 @@ export async function buyAsMember(fd: FormData) {
       memberTypes,
       items: Array.from({ length: n }, (_, i) => ({ typeId, holderName: i === 0 ? name : null })),
       successUrl: (order, token) => siteUrl(s.slug, `/t/${order}?k=${token}&paid=1`, s.org.site_domain),
-      cancelUrl: siteUrl(s.slug, "/portal?tab=tickets", s.org.site_domain),
+      cancelUrl: siteUrl(s.slug, s.from, s.org.site_domain),
     })
   } catch (e) {
     const key = e instanceof Error ? e.message : ""

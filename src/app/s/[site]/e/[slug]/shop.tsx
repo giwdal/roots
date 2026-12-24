@@ -9,6 +9,8 @@ import { waitlistClaim } from "@/tickets/waitlist"
 import { getSite } from "../../data"
 import { SubmitButton } from "@/components/submit-button"
 import { joinWaitlistAction } from "./actions"
+import { buyAsMember } from "../../portal/actions"
+import { activeMemberTypes, memberOffers } from "@/portal/sections/tickets"
 
 // Ticket types with quantity fields; a plain GET form to the checkout step (works without JS).
 // Free events say "Anmeldung"; sold out → waiting list; ?w=<token> = a waiting-list offer with held seats.
@@ -145,20 +147,43 @@ export async function TicketShop({ site, slug, eventId, max, code, waitlist, cod
   )
 }
 
-// Members-only ticket types are sold in the member area (each person sees their membership's price): the public page
-// only points there. Signed-in members go straight to the tickets, others sign in first and land on them.
-export async function MemberTickets({ site, eventId, orgId }: { site: string; eventId: string; orgId: string }) {
+// Members-only ticket types, on the event page like every other ticket: signed-in members see their membership's
+// types and buy here (buyAsMember), others sign in first (member area, whose Tickets tab links back here).
+export async function MemberTickets({ site, slug, eventId, orgId, max }: { site: string; slug: string; eventId: string; orgId: string; max: number }) {
   const s = (await getSite(site))!
   const { data: has } = await s.db.rpc("event_members_tickets", { p_event: eventId })
   if (!has) return null
   const [t, me] = await Promise.all([getT(), getPortalContact(orgId)])
+  const mine = me ? await activeMemberTypes(orgId, me.contact.id) : []
+  // ponytail: reuses the member area's loader (all upcoming member events, ≤ 20 offers); a one-event query if that shows up.
+  const types = mine.length ? ((await memberOffers(orgId, mine)).find((e) => e.id === eventId)?.types ?? []) : []
   return (
     <section className="site-tickets site-member-tickets grid gap-3 rounded-xl border p-4">
       <h2 className="font-heading text-xl font-semibold">{t("shop.members.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
-      <Button className="justify-self-start" render={<Link href={sitePath(site, "/portal?tab=tickets")} />} nativeButton={false}>
-        {me ? t("shop.members.open") : t("shop.members.signIn")}
-      </Button>
+      {!me ? (
+        <>
+          <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
+          <Button className="justify-self-start" render={<Link href={sitePath(site, "/portal?tab=tickets")} />} nativeButton={false}>
+            {t("shop.members.signIn")}
+          </Button>
+        </>
+      ) : !types.length ? (
+        <p className="text-sm text-muted-foreground">{t(mine.length ? "shop.members.none" : "portal.tickets.membersOnly")}</p>
+      ) : (
+        types.map((ty) => (
+          <form key={ty.type_id} action={buyAsMember} className="flex flex-wrap items-center gap-2 text-sm">
+            <input type="hidden" name="site" value={site} />
+            <input type="hidden" name="event_slug" value={slug} />
+            <input type="hidden" name="event" value={eventId} />
+            <input type="hidden" name="type" value={ty.type_id} />
+            <span className="min-w-0 flex-1">
+              {ty.name} · {ty.final_price === 0 ? t("shop.free") : t.money(ty.final_price, ty.currency)}
+            </span>
+            <Input name="quantity" type="number" inputMode="numeric" min={1} max={Math.min(max, ty.remaining ?? max)} defaultValue={1} aria-label={t("portal.tickets.quantity")} className="w-20" />
+            <SubmitButton>{ty.final_price === 0 ? t("portal.tickets.get") : t("portal.tickets.buy")}</SubmitButton>
+          </form>
+        ))
+      )}
     </section>
   )
 }

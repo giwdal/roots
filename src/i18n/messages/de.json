@@ -2182,7 +2182,7 @@
     "memberTypesAll": "Alle Mitgliedsarten"
   },
   "shop": {
-    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es im Mitgliederbereich, zum Preis deiner Mitgliedschaft.", "signIn": "Anmelden und Tickets kaufen", "open": "Zu den Tickets"},
+    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es für Mitglieder, zum Preis deiner Mitgliedschaft. Melde dich an, dann kannst du hier kaufen.", "none": "Für deine Mitgliedschaft gibt es hier gerade kein Ticket.", "signIn": "Anmelden und Tickets kaufen", "open": "Zu den Tickets"},
     "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",
@@ -4289,6 +4289,7 @@
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
       "limit": "Für dieses Event gibt es höchstens {max} pro Mitglied, und so viele hast du schon.",
+      "toEvent": "Zum Event und Ticket kaufen",
       "forMembers": "Für Mitglieder",
       "quantity": "Anzahl",
       "buy": "Kaufen",

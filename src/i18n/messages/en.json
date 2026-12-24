@@ -2182,7 +2182,7 @@
     "memberTypesAll": "All membership types"
   },
   "shop": {
-    "members": {"title": "Tickets for members", "text": "Tickets for this event are sold in the member area, at your membership's price.", "signIn": "Sign in to buy tickets", "open": "Go to tickets"},
+    "members": {"title": "Tickets for members", "text": "Tickets for this event are for members, at your membership's price. Sign in, then you can buy here.", "none": "There is no ticket for your membership here right now.", "signIn": "Sign in to buy tickets", "open": "Go to tickets"},
     "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
@@ -4289,6 +4289,7 @@
     "noCard": "There is no member card for you yet.",
     "tickets": {
       "limit": "This event allows at most {max} per member, and you already have that many.",
+      "toEvent": "To the event and buy a ticket",
       "forMembers": "For members",
       "quantity": "Quantity",
       "buy": "Buy",

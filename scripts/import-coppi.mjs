@@ -12,7 +12,7 @@ import { parseArgs } from "node:util"
 import { decodeCsv, parseCsv } from "../src/lib/csv.ts"
 import { languageCode } from "../src/lib/languages.ts"
 
-const { values: a } = parseArgs({ options: { csv: { type: "string" }, org: { type: "string" }, sample: { type: "string" }, write: { type: "boolean" }, out: { type: "string" } } })
+const { values: a } = parseArgs({ options: { csv: { type: "string" }, org: { type: "string" }, sample: { type: "string" }, write: { type: "boolean" }, "setup-only": { type: "boolean" }, out: { type: "string" } } })
 if (!a.csv || !a.org) throw new Error("--csv and --org are required")
 const out = a.out ?? "import-report"
 mkdirSync(out, { recursive: true })
@@ -227,6 +227,11 @@ writeFileSync(`${out}/flags.csv`, ["id;name;what", ...flags.map((f) => [f.id, f.
 writeFileSync(`${out}/sepa-without-iban.csv`, ["id;name;email", ...mapped.filter((m) => m.membership?.payment_method === "sepa").map((m) => [m.membership.member_no, m.r["Full Name"], m.contact.email ?? ""].join(";"))].join("\n"))
 console.log(`review files in ${out}/`)
 
+if (a["setup-only"]) {
+  await setup()
+  console.log("setup done")
+  process.exit(0)
+}
 if (!a.write) process.exit(0)
 
 // ---------- write ----------

@@ -245,6 +245,7 @@ export const publicEndpoints: PublicEndpoint[] = [
         .select("id, slug, title, status, starts_at, ends_at, venue_name, venue_address, image_path, max_tickets_per_order, links, show_code_field, waitlist, show_lineup, show_times")
         .eq("org_id", org.id)
         .eq("listed", true) // not public = no public page
+        .eq("unlisted", false) // reachable by its link only
         .or(`ends_at.gte.${now},and(ends_at.is.null,starts_at.gte.${now})`)
         .order("starts_at")
         .limit(100)

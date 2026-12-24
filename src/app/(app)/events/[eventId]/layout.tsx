@@ -26,7 +26,7 @@ export default async function EventLayout({ children, params }: { children: Reac
   const t = await getT()
   const { data: ev } = await ctx.supabase
     .from("events")
-    .select("id, title, slug, status, listed, starts_at, ends_at, venue_name, deleted_at, series_id, locations(name), event_types(name, color)")
+    .select("id, title, slug, status, listed, unlisted, starts_at, ends_at, venue_name, deleted_at, series_id, locations(name), event_types(name, color)")
     .eq("id", eventId)
     .eq("org_id", ctx.org.id)
     .maybeSingle()
@@ -63,8 +63,8 @@ export default async function EventLayout({ children, params }: { children: Reac
         badge={
           live ? (
             <>
-              {/* Published but not listed: one badge says both (live, only by link). */}
-              {ev.status === "published" && !ev.listed ? <Badge variant="success">{t("eventsPage.badgeLinkOnly")}</Badge> : <StatusBadge t={t} status={ev.status} />}
+              {/* Published without a public page, or reachable by its link only: one badge says both. */}
+              {ev.status === "published" && (!ev.listed || ev.unlisted) ? <Badge variant="success">{t(ev.listed ? "eventsPage.badgeLinkOnly" : "eventsPage.badgeNoPage")}</Badge> : <StatusBadge t={t} status={ev.status} />}
               <TypeBadge type={ev.event_types} />
             </>
           ) : (

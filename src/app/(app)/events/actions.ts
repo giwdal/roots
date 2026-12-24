@@ -151,7 +151,7 @@ export async function patchEvent(fd: FormData): Promise<{ error?: string }> {
       if ((value || f === "starts_at") && !at) return { error: t("errors.invalid_time") }
       update = { [f]: at?.toISOString() ?? null }
     } else if (f === "capacity") update = { capacity: value ? Number(value.replace(/\./g, "")) : null }
-    else if (f === "visibility") update = { listed: value !== "none", members_only: value === "members" } // one choice, two columns
+    else if (f === "visibility") update = { listed: value !== "none", members_only: value === "members", unlisted: value === "link" } // one choice, three columns
     else if (f === "listed" || f === "show_lineup" || f === "show_times") update = { [f]: value !== "false" }
     else if (f === "location_id" && value) {
       // A saved place (or a new one by name: "new:<name>"): the event links it and copies its name, address, capacity.

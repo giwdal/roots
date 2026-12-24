@@ -1753,13 +1753,13 @@
       "title": "Zugang",
       "types": "Ticketarten"
     },
-    "badgeLinkOnly": "Veröffentlicht · keine öffentliche Seite",
+    "badgeLinkOnly": "Veröffentlicht · nur per Link", "badgeNoPage": "Veröffentlicht · keine öffentliche Seite",
     "defaultMail": "Standard-Mail",
     "mailsSection": "E-Mails",
     "publicSection": "Öffentliche Seite",
     "time": "Zeit",
     "visibility": "Sichtbarkeit",
-    "visibilityLink": "Keine öffentliche Seite", "visibilityMembers": "Nur für Mitglieder · nach dem Anmelden",
+    "visibilityLink": "Nur per Link · nicht in der Eventliste", "visibilityNone": "Keine öffentliche Seite", "visibilityMembers": "Nur für Mitglieder · nach dem Anmelden",
     "visibilityListed": "Öffentlich · in der Eventliste",
     "whenWhere": "Wann & Wo"
   },

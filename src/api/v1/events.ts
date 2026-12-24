@@ -42,6 +42,7 @@ export const Event = z.object({
   series_id: uuid.nullable().describe("Dates created together as a series share this id (POST /events/{id}/series); null = a single event"),
   waitlist: z.boolean().describe("Sold out → the shop offers the waiting list (default true)"),
   listed: z.boolean().describe("Has a public page and is in public event lists; false = no public page"),
+  unlisted: z.boolean().describe("Has a public page but is in no public event list (reachable by its link only)"),
   members_only: z.boolean().describe("The public page and lists show it only to people signed in to the member area with a running membership"),
   show_lineup: z.boolean().describe("The public page shows the line-up"),
   show_times: z.boolean().describe("The line-up shows times (false = names only)"),
@@ -54,7 +55,7 @@ export const Event = z.object({
   updated_at: ts,
 })
 export const EVENT_COLS =
-  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, listed, members_only, show_lineup, show_times, event_type_id, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
+  "id, title, slug, status, starts_at, ends_at, location_id, venue_name, venue_address, description, capacity, image_path, ticket_names, max_tickets_per_order, links, show_code_field, waitlist, listed, unlisted, members_only, show_lineup, show_times, event_type_id, series_id, door, email_template_id, custom, published_at, deleted_at, created_at, updated_at"
 const eventOut = <T extends { image_path: string | null; door: unknown }>({ image_path, ...e }: T) => ({
   ...e,
   door: readDoor(e.door),
@@ -78,6 +79,7 @@ const EventFields = z.object({
   show_code_field: z.boolean().describe("Show the discount code field in the shop (default true); ?code= links work either way"),
   waitlist: z.boolean().describe("Offer the waiting list when sold out (default true); off = joining is refused, people already on it keep their place"),
   listed: z.boolean().describe("Has a public page and is in public event lists (default true); false = no public page"),
+  unlisted: z.boolean().describe("Reachable by its link only, in no public event list; default false"),
   members_only: z.boolean().describe("Only members (signed in to the member area, running membership) see the public page; default false"),
   show_lineup: z.boolean().describe("Public page shows the line-up (default true)"),
   show_times: z.boolean().describe("Line-up with times (default true); false = names only"),

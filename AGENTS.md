@@ -10,6 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Roots — Agent Rules
 
+## Before you start: sync with origin
+Do this before you read code, write a concept or plan, or change anything (also when you pick up older work again):
+1. `git fetch origin`, then `git status -sb`.
+2. On `main`: `git pull --ff-only`. On a feature branch: read `git log --oneline HEAD..origin/main`; if it touches your topic, bring `origin/main` into the branch first. New branches and worktrees start from `origin/main`, never from local `main`.
+3. If the fetch or pull fails (offline, local changes, diverged), stop and tell the user. Never stash, reset or discard changes to make it work.
+4. If the pull changed `AGENTS.md` or `docs/design/`, read them again. Check an existing plan against the new code before you build it.
+
 ## Stack
 - Next.js 16 (App Router, `src/`), React 19, TypeScript, Tailwind v4
 - shadcn/ui (Base UI primitives) in `src/components/ui/` — add via `npx shadcn@latest add <name>`, don't hand-write primitives

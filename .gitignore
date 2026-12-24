@@ -51,3 +51,4 @@ docs/audits/**/audit.html
 docs/audits/**/*.jpg
 docs/audits/**/*.png
 docs/audits/*.zip
+/import-report/

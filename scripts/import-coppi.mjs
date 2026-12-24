@@ -22,6 +22,7 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
 
 const TODAY = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 const NOW = new Date().toISOString()
+const YESTERDAY = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 const FIELD = "odoo_ids"
 // Odoo category → roots type. Fees per quarter (Odoo stores per month).
 const TYPES = {
@@ -50,7 +51,7 @@ const berlinDay = (iso) => new Date(iso).toLocaleDateString("sv-SE", { timeZone:
 const odooTime = (v) => (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(v) ? `${v.replace(" ", "T")}Z` : null) // Odoo stores UTC
 
 function splitName(full) {
-  let s = full.replace(/\s+/g, " ").trim()
+  let s = full.replace(/\(.*?\)/g, " ").replace(/\s+/g, " ").trim() // "(p)", "(Cr)" = Odoo markers
   if (s && s === s.toLowerCase()) s = s.replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase())
   const w = s.split(" ")
   if (w.length === 1) return { first_name: s.slice(0, 100), last_name: null }
@@ -108,9 +109,11 @@ function mapRow(r) {
   let ends = null
   if (r["Membership End Month"] && r["Unlimited Membership"] !== "True") ends = endOfMonth(r["Membership End Month"])
   if ((status === "Expired" || status === "Cancelled") && !ends) {
-    ends = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
+    ends = YESTERDAY
     flag(r, `${status} ohne End-Monat: Ende = gestern`)
   }
+  // 4 trial visits used in Odoo: used up, ended (the door ends new ones on the 4th visit).
+  if (type === "Trial" && visits(r["Visit Status"]) >= 4 && !ends) ends = YESTERDAY
   if (ends && ends < starts) starts = ends.slice(0, 8) + "01"
   if (status === "Confirmed") flag(r, "Confirmed (erste Zahlung offen): als laufend importiert")
   if (status === "Paused") flag(r, "Paused: Pause ab heute, ohne Ende")
@@ -143,27 +146,89 @@ const oldIds = (r) => [r["Membership ID"], ...r["Former Membership IDs"].split("
 
 let mapped = rows.map(mapRow)
 
-// ---------- one email = one person ----------
+// ---------- one person = one contact ----------
+// Rows sharing an email are one person only when the names fit (Odoo kept a new row for "Trial → Full" and for
+// re-registrations, often with typos); friends signed up with one address stay separate people.
+const norm = (s) => s.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/\(.*?\)/g, " ").split(/[^a-z]+/).filter(Boolean)
+function lev(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prev = cur
+  }
+  return prev[b.length]
+}
+const similar = (x, y) => x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x))) || (Math.min(x.length, y.length) >= 4 && lev(x, y) <= (Math.min(x.length, y.length) >= 6 ? 2 : 1))
+// Any similar name part, except that only the last names matching (siblings) needs the same first initial too.
+function samePerson(a, b) {
+  const A = norm(a), B = norm(b)
+  if (!A.length || !B.length) return false
+  if (A.length === 1 || B.length === 1) return A.some((x) => B.some((y) => similar(x, y)))
+  if (A.some((x, i) => B.some((y, j) => !(i === A.length - 1 && j === B.length - 1) && similar(x, y)))) return true
+  return similar(A.at(-1), B.at(-1)) && A[0][0] === B[0][0]
+}
 const rank = (m) => [m.membership ? (m.membership.type === "Trial" ? 1 : 2) : 0, m.membership?.starts_on ?? ""]
-const groups = new Map()
+const byRank = (x, y) => rank(y)[0] - rank(x)[0] || rank(y)[1].localeCompare(rank(x)[1])
+const byMail = new Map()
 for (const m of mapped) {
   const k = m.contact.email ?? Symbol()
-  groups.set(k, [...(groups.get(k) ?? []), m])
+  byMail.set(k, [...(byMail.get(k) ?? []), m])
 }
+const people = []
 let merged = 0
-mapped = [...groups.values()].map((g) => {
-  if (g.length === 1) return g[0]
-  merged += g.length - 1
-  const [main, ...rest] = g.sort((x, y) => (rank(y)[0] - rank(x)[0]) || rank(y)[1].localeCompare(rank(x)[1]))
-  main.old = [...new Set([...main.old, ...rest.flatMap((x) => x.old)])]
-  for (const x of rest) for (const k of ["birthday", "street", "postal_code", "city", "country", "language"]) main.contact[k] ??= x.contact[k]
-  if (main.membership) main.membership.note = [main.membership.note, ...rest.map((x) => x.membership?.note)].filter(Boolean).join("\n").slice(0, 2000) || null
-  flag(main.r, `Zusammengeführt mit ${rest.map((x) => x.r["Membership ID"]).join(", ")} (gleiche E-Mail)`)
-  return main
-})
+for (const g of byMail.values()) {
+  const clusters = []
+  for (const m of g.sort(byRank)) {
+    const c = clusters.find((c) => c.some((x) => samePerson(x.r["Full Name"], m.r["Full Name"])))
+    if (c) c.push(m)
+    else clusters.push([m])
+  }
+  clusters.forEach((rows, n) => {
+    const [main, ...rest] = rows
+    // The fullest spelling of the name (first and last name, not just one of them).
+    const named = rows.reduce((x, y) => (norm(y.r["Full Name"]).join("").length > norm(x.r["Full Name"]).join("").length ? y : x))
+    const contact = { ...main.contact, first_name: named.contact.first_name, last_name: named.contact.last_name }
+    for (const x of rest) for (const k of ["birthday", "street", "postal_code", "city", "country", "language", "unsubscribed_at"]) contact[k] ??= x.contact[k]
+    if (rest.length) {
+      merged += rest.length
+      flag(main.r, `Zusammengeführt mit ${rest.map((x) => `${x.r["Membership ID"]} (${x.r["Full Name"]})`).join(", ")}`)
+    }
+    if (n > 0) {
+      // roots allows an email once per org: the person ranked first keeps it.
+      contact.email = null
+      for (const x of rows) if (x.membership) x.membership.note = [`E-Mail in Odoo: ${main.contact.email} (geteilt mit ${clusters[0][0].r["Full Name"]})`, x.membership.note].filter(Boolean).join("\n")
+      flag(main.r, `E-Mail geteilt mit ${clusters[0][0].r["Full Name"]}: ohne E-Mail importiert`)
+    }
+    // Several memberships of one person: the DB allows no overlap (only DJ, an additional type, next to a normal
+    // one), so an earlier one ends the day before the next starts. Same start day (Odoo's bulk date): the earlier
+    // one (Trial before Full) becomes that one day before.
+    for (const dj of [true, false]) {
+      const ms = rows.filter((x) => x.membership && (x.membership.type === "DJ") === dj).sort((x, y) => x.membership.starts_on.localeCompare(y.membership.starts_on) || byRank(y, x))
+      ms.forEach((x, i) => {
+        const next = ms[i + 1]?.membership
+        const m = x.membership
+        if (!next || (m.ends_on && m.ends_on < next.starts_on)) return
+        m.ends_on = new Date(Date.parse(next.starts_on) - 864e5).toISOString().slice(0, 10)
+        if (m.ends_on < m.starts_on) m.starts_on = m.ends_on
+      })
+    }
+    people.push({ r: main.r, contact, old: [...new Set(rows.flatMap((x) => x.old))], rows })
+  })
+}
+const allRows = people.flatMap((p) => p.rows)
+// Self-check: what the DB's overlap guard would reject must not reach it (a failed insert leaves half an import).
+for (const p of people)
+  for (const dj of [true, false]) {
+    const ms = p.rows.map((x) => x.membership).filter((m) => m && (m.type === "DJ") === dj).sort((x, y) => x.starts_on.localeCompare(y.starts_on))
+    ms.forEach((m, i) => {
+      if (m.ends_on && m.ends_on < m.starts_on) throw new Error(`ends before start: ${m.member_no}`)
+      if (ms[i + 1] && !(m.ends_on && m.ends_on < ms[i + 1].starts_on)) throw new Error(`overlap: ${m.member_no} / ${ms[i + 1].member_no}`)
+    })
+  }
 // The current number (without TA/TB) must be unique: a clash keeps its prefix.
 const seenNo = new Map()
-for (const m of mapped) {
+for (const m of allRows) {
   if (!m.membership) continue
   const no = m.membership.member_no
   if (seenNo.has(no)) {
@@ -176,7 +241,7 @@ for (const m of mapped) {
 const { data: org } = await db.from("orgs").select("id, name").eq("slug", a.org).single()
 const { data: types } = await db.from("membership_types").select("id, name").eq("org_id", org.id)
 const existing = new Map()
-const emails = mapped.map((m) => m.contact.email).filter(Boolean)
+const emails = people.map((p) => p.contact.email).filter(Boolean)
 for (let i = 0; i < emails.length; i += 300) {
   const { data } = await db.from("contacts").select("id, email, custom, memberships(id, member_no, deleted_at)").eq("org_id", org.id).is("deleted_at", null).in("email", emails.slice(i, i + 300))
   for (const c of data ?? []) existing.set(c.email, c)
@@ -184,47 +249,52 @@ for (let i = 0; i < emails.length; i += 300) {
 const typeId = (name) => types.find((t) => t.name === name)?.id ?? (name === "Regular" ? types.find((t) => t.name === "Full")?.id : undefined)
 
 // ---------- report ----------
-const count = (f) => mapped.filter(f).length
+const count = (f) => allRows.filter(f).length
+const countP = (f) => people.filter(f).length
 const report = {
   org: org.name,
   csv_rows: all.length,
   skipped_shared_id: all.length - all.filter((r) => r["Membership ID Used More Than Once"] !== "True").length,
   rows_used: rows.length,
-  merged_by_email: merged,
-  people: mapped.length,
-  already_in_org: count((m) => m.contact.email && existing.has(m.contact.email)),
-  of_those_with_membership: count((m) => existing.get(m.contact.email)?.memberships?.some((x) => !x.deleted_at)),
+  merged_same_person: merged,
+  shared_email_no_email: countP((p) => p.r.Email && !p.contact.email),
+  people: people.length,
+  people_with_several_memberships: countP((p) => p.rows.filter((x) => x.membership).length > 1),
+  already_in_org: countP((p) => p.contact.email && existing.has(p.contact.email)),
+  of_those_with_membership: countP((p) => existing.get(p.contact.email)?.memberships?.some((x) => !x.deleted_at)),
   memberships: Object.fromEntries(Object.keys(TYPES).map((t) => [t, count((m) => m.membership?.type === t)])),
-  contact_only: count((m) => !m.membership),
+  contact_only: countP((p) => !p.rows.some((x) => x.membership)),
+  trials_used_up: count((m) => m.membership?.type === "Trial" && m.membership.meta.visits_before >= 4),
   running: count((m) => m.membership && (!m.membership.ends_on || m.membership.ends_on >= TODAY)),
   ended: count((m) => m.membership?.ends_on && m.membership.ends_on < TODAY),
   own_fee: count((m) => m.membership?.fee_cents != null),
   payment_methods: Object.fromEntries(Object.values(PAY).map((p) => [p, count((m) => m.membership?.payment_method === p)])),
   overdue_dues: count((m) => m.overdue > 0),
   visits_before: [1, 2, 3, 4].map((v) => `${v}: ${count((m) => m.membership?.meta.visits_before === v)}`).join(", "),
-  unsubscribed: count((m) => m.contact.unsubscribed_at),
-  language: Object.entries(Object.groupBy(mapped, (m) => m.contact.language ?? "–")).map(([k, v]) => `${k}: ${v.length}`).join(", "),
-  address_parsed: count((m) => m.contact.postal_code),
-  birthday: count((m) => m.contact.birthday),
-  one_word_names: count((m) => !m.contact.last_name),
-  with_old_numbers: count((m) => m.old.length > 1),
+  unsubscribed: countP((p) => p.contact.unsubscribed_at),
+  language: Object.entries(Object.groupBy(people, (p) => p.contact.language ?? "–")).map(([k, v]) => `${k}: ${v.length}`).join(", "),
+  address_parsed: countP((p) => p.contact.postal_code),
+  birthday: countP((p) => p.contact.birthday),
+  one_word_names: countP((p) => !p.contact.last_name),
+  with_old_numbers: countP((p) => p.old.length > 1),
   missing_types: Object.keys(TYPES).filter((t) => !typeId(t)),
-  flags: Object.entries(Object.groupBy(flags, (f) => f.what.replace(/\d[\d.,]*|TA\w+|TB\w+|\(auch .*\)|mit .*\(/g, "…"))).map(([k, v]) => `${v.length}× ${k}`),
+  flags: Object.entries(Object.groupBy(flags, (f) => f.what.replace(/^(Zusammengeführt|E-Mail geteilt|Nummer).*/, "$1 …"))).map(([k, v]) => `${v.length}× ${k}`),
 }
 console.log(JSON.stringify(report, null, 2))
 // Checks from the handover: a leading zero, a split name, several former IDs, a birth date, a trial visit status.
-const pick = (f) => mapped.find(f)
+const pick = (f) => people.find(f)
 const checks = {
-  leading_zero: pick((m) => m.membership?.member_no.startsWith("0") && m.membership.type !== "Trial"),
-  split_name: pick((m) => m.contact.last_name && m.r["Full Name"].split(" ").length > 2),
-  former_ids: pick((m) => m.old.length > 2),
-  birthday: pick((m) => m.contact.birthday),
-  trial_visits: pick((m) => m.membership?.meta.visits_before >= 3),
+  leading_zero: pick((p) => p.rows.some((m) => m.membership?.member_no.startsWith("0") && m.membership.type !== "Trial")),
+  split_name: pick((p) => p.contact.last_name && p.r["Full Name"].split(" ").length > 2),
+  former_ids: pick((p) => p.old.length > 2),
+  birthday: pick((p) => p.contact.birthday),
+  trial_visits: pick((p) => p.rows.some((m) => m.membership?.meta.visits_before === 3)),
+  trial_then_full: pick((p) => p.rows.some((m) => m.membership?.type === "Trial") && p.rows.some((m) => m.membership?.type === "Regular")),
 }
-const show = (m) => m && { odoo: { id: m.r["Membership ID"], name: m.r["Full Name"], former: m.r["Former Membership IDs"], dob: m.r["Date of Birth"], visit: m.r["Visit Status"] }, roots: { contact: m.contact, membership: m.membership, odoo_ids: m.old.join(" | ") } }
+const show = (p) => p && { odoo: p.rows.map((m) => ({ id: m.r["Membership ID"], name: m.r["Full Name"], former: m.r["Former Membership IDs"], dob: m.r["Date of Birth"], visit: m.r["Visit Status"] })), roots: { contact: p.contact, memberships: p.rows.map((m) => m.membership), odoo_ids: p.old.join(" | ") } }
 writeFileSync(`${out}/checks.json`, JSON.stringify(Object.fromEntries(Object.entries(checks).map(([k, m]) => [k, show(m)])), null, 2))
 writeFileSync(`${out}/flags.csv`, ["id;name;what", ...flags.map((f) => [f.id, f.name, f.what].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";"))].join("\n"))
-writeFileSync(`${out}/sepa-without-iban.csv`, ["id;name;email", ...mapped.filter((m) => m.membership?.payment_method === "sepa").map((m) => [m.membership.member_no, m.r["Full Name"], m.contact.email ?? ""].join(";"))].join("\n"))
+writeFileSync(`${out}/sepa-without-iban.csv`, ["id;name;email", ...people.flatMap((p) => p.rows.filter((m) => m.membership?.payment_method === "sepa").map((m) => [m.membership.member_no, m.r["Full Name"], p.contact.email ?? ""].join(";")))].join("\n"))
 console.log(`review files in ${out}/`)
 
 if (a["setup-only"]) {
@@ -256,21 +326,21 @@ async function insert(table, list, select = "id", single = false) {
   return res
 }
 
-const fresh = mapped.filter((m) => !(m.contact.email && existing.has(m.contact.email)))
-const made = await insert("contacts", fresh.map((m) => ({ org_id: org.id, ...m.contact, custom: { [FIELD]: m.old.join(" | ") } })))
-fresh.forEach((m, i) => (m.contactId = made[i].id))
-// People already in roots: add the old numbers, fill empty fields, keep their roots membership.
-for (const m of mapped.filter((m) => m.contact.email && existing.has(m.contact.email))) {
-  const c = existing.get(m.contact.email)
-  m.contactId = c.id
+const fresh = people.filter((p) => !(p.contact.email && existing.has(p.contact.email)))
+const made = await insert("contacts", fresh.map((p) => ({ org_id: org.id, ...p.contact, custom: { [FIELD]: p.old.join(" | ") } })))
+fresh.forEach((p, i) => (p.contactId = made[i].id))
+// People already in roots: add the Odoo IDs, fill empty fields, keep their roots membership (no Odoo ones then).
+for (const p of people.filter((p) => p.contact.email && existing.has(p.contact.email))) {
+  const c = existing.get(p.contact.email)
+  p.contactId = c.id
   const { data: cur } = await db.from("contacts").select("*").eq("id", c.id).single()
-  const patch = { custom: { ...cur.custom, [FIELD]: m.old.join(" | ") } }
-  for (const [k, v] of Object.entries(m.contact)) if (v != null && cur[k] == null && k !== "created_at") patch[k] = v
+  const patch = { custom: { ...cur.custom, [FIELD]: p.old.join(" | ") } }
+  for (const [k, v] of Object.entries(p.contact)) if (v != null && cur[k] == null) patch[k] = v
   const { error } = await db.from("contacts").update(patch).eq("id", c.id)
   if (error) throw new Error(`update contact: ${error.message}`)
-  if (c.memberships?.some((x) => !x.deleted_at)) m.membership = null
+  if (c.memberships?.some((x) => !x.deleted_at)) p.rows.forEach((m) => (m.membership = null))
 }
-const withM = mapped.filter((m) => m.membership)
+const withM = people.flatMap((p) => p.rows.filter((m) => m.membership).map((m) => ({ ...m, contactId: p.contactId })))
 // `number` (internal order, mandate refs) must be given: without it the DB trigger replaces member_no with a new one.
 const { data: top } = await db.from("memberships").select("number").eq("org_id", org.id).not("number", "is", null).order("number", { ascending: false }).limit(1)
 const first = (top?.[0]?.number ?? 0) + 1
@@ -278,7 +348,7 @@ const ms = await insert("memberships", withM.map((m, i) => { const { type, ...re
 withM.forEach((m, i) => (m.membershipId = ms[i].id))
 const dues = withM.filter((m) => m.overdue > 0).map((m) => ({ org_id: org.id, membership_id: m.membershipId, kind: "fee", period_start: "2026-10-01", amount_cents: m.overdue, due_on: "2026-10-15", status: "open", description: "Rückstand aus Odoo (Q4 2026)" }))
 if (dues.length) await insert("member_dues", dues, "id", true) // dues emit no events
-console.log(JSON.stringify({ contacts_created: made.length, contacts_updated: mapped.length - fresh.length, memberships: ms.length, dues: dues.length }))
+console.log(JSON.stringify({ contacts_created: made.length, contacts_updated: people.length - fresh.length, memberships: ms.length, dues: dues.length }))
 
 async function setup() {
   // "Full" becomes "Regular"; missing types are created as copies of Regular (or the org's first type) with this
@@ -323,9 +393,11 @@ function pickSample(list, n) {
     (r) => /Event Newsletter[^:]*:\s*No/.test(r.Notes),
   ]
   const picked = new Set(want.map((f) => list.find(f)).filter(Boolean))
-  // a pair with the same email (merge)
+  // rows sharing an email
   const byMail = Object.groupBy(list.filter((r) => r.Email), (r) => r.Email.toLowerCase())
-  Object.values(byMail).find((g) => g.length > 1)?.forEach((r) => picked.add(r))
+  const dup = Object.values(byMail).filter((g) => g.length > 1)
+  // one Trial → Full, one group of several people, one of three rows
+  for (const g of [dup.find((g) => g.some((r) => r["Membership Type"] === "Full")), dup.find((g) => g.length > 3), dup.find((g) => g.length === 3)]) g?.forEach((r) => picked.add(r))
   for (const r of list) if (picked.size < n) picked.add(r)
   return [...picked]
 }

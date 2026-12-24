@@ -228,15 +228,19 @@ for (const p of people)
       if (ms[i + 1] && !(m.ends_on && m.ends_on < ms[i + 1].starts_on)) throw new Error(`overlap: ${m.member_no} / ${ms[i + 1].member_no}`)
     })
   }
-// The current number (without TA/TB) must be unique: a clash keeps its prefix.
+// One person = one member number, as in roots: all their memberships carry the number of the current one (the
+// first row: Full before Trial, newest first); the others stay findable through "Odoo-IDs". The number (without
+// TA/TB) must be unique: a clash keeps its prefix.
 const seenNo = new Map()
-for (const m of allRows) {
-  if (!m.membership) continue
-  const no = m.membership.member_no
+for (const p of people) {
+  const main = p.rows.find((m) => m.membership)
+  if (!main) continue
+  let no = main.membership.member_no
   if (seenNo.has(no)) {
-    m.membership.member_no = m.r["Membership ID"]
-    flag(m.r, `Nummer ${no} doppelt (auch ${seenNo.get(no)}): behält ${m.r["Membership ID"]}`)
-  } else seenNo.set(no, m.r["Membership ID"])
+    flag(main.r, `Nummer ${no} doppelt (auch ${seenNo.get(no)}): behält ${main.r["Membership ID"]}`)
+    no = main.r["Membership ID"]
+  } else seenNo.set(no, main.r["Membership ID"])
+  for (const m of p.rows) if (m.membership) m.membership.member_no = no
 }
 
 // ---------- the target org ----------
@@ -342,11 +346,11 @@ for (const p of people.filter((p) => p.contact.email && existing.has(p.contact.e
   if (error) throw new Error(`update contact: ${error.message}`)
   if (c.memberships?.some((x) => !x.deleted_at)) p.rows.forEach((m) => (m.membership = null))
 }
-const withM = people.flatMap((p) => p.rows.filter((m) => m.membership).map((m) => ({ ...m, contactId: p.contactId })))
-// `number` (internal order, mandate refs) must be given: without it the DB trigger replaces member_no with a new one.
+const withM = people.filter((p) => p.rows.some((m) => m.membership)).flatMap((p, n) => p.rows.filter((m) => m.membership).map((m) => ({ ...m, contactId: p.contactId, n })))
+// `number` (internal order, mandate refs; one per person) must be given: without it the DB trigger replaces member_no.
 const { data: top } = await db.from("memberships").select("number").eq("org_id", org.id).not("number", "is", null).order("number", { ascending: false }).limit(1)
 const first = (top?.[0]?.number ?? 0) + 1
-const ms = await insert("memberships", withM.map((m, i) => { const { type, ...rest } = m.membership; return { org_id: org.id, contact_id: m.contactId, type_id: tid(type), number: first + i, ...rest } }))
+const ms = await insert("memberships", withM.map((m, i) => { const { type, ...rest } = m.membership; return { org_id: org.id, contact_id: m.contactId, type_id: tid(type), number: first + m.n, ...rest } }))
 withM.forEach((m, i) => (m.membershipId = ms[i].id))
 const dues = withM.filter((m) => m.overdue > 0).map((m) => ({ org_id: org.id, membership_id: m.membershipId, kind: "fee", period_start: "2026-10-01", amount_cents: m.overdue, due_on: "2026-10-15", status: "open", description: "Rückstand aus Odoo (Q4 2026)" }))
 if (dues.length) await insert("member_dues", dues, "id", true) // dues emit no events

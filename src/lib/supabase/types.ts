@@ -1475,14 +1475,14 @@ isOneToOne: true
                   ]
                 },"org_domains": {
                   Row: {
-                    "active_at": string | null,"checked_at": string | null,"created_at": string,"created_by": string | null,"domain": string,"id": string,"org_id": string,"problem": string | null,"records": NonNullable<Json>,"status": string,"updated_at": string,"updated_by": string | null
+                    "active_at": string | null,"checked_at": string | null,"created_at": string,"created_by": string | null,"domain": string,"id": string,"org_id": string,"problem": string | null,"records": NonNullable<Json>,"redirects": (string)[],"status": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"domain": string,"id"?: string,"org_id": string,"problem"?: string | null,"records"?: NonNullable<Json>,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "active_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"domain": string,"id"?: string,"org_id": string,"problem"?: string | null,"records"?: NonNullable<Json>,"redirects"?: (string)[],"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "active_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"domain"?: string,"id"?: string,"org_id"?: string,"problem"?: string | null,"records"?: NonNullable<Json>,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "active_at"?: string | null,"checked_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"domain"?: string,"id"?: string,"org_id"?: string,"problem"?: string | null,"records"?: NonNullable<Json>,"redirects"?: (string)[],"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -3053,6 +3053,9 @@ isOneToOne: false
                            },
 "has_perm":
 { Args: { "p_org": string,"p_perm": string }; Returns: boolean
+                           },
+"host_moved":
+{ Args: { "p_host": string }; Returns: string
                            },
 "hr_employee_ok":
 { Args: { "p_employee": string,"p_org": string }; Returns: boolean

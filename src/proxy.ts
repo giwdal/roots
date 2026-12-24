@@ -34,6 +34,24 @@ async function siteForHost(host: string) {
   hosts.set(host, { slug, until: Date.now() + 60_000 })
   return slug
 }
+// An address the org's site moved away from (org_domains.redirects): where it lives now. Kept a minute like the hosts.
+// ponytail: redirects are set by hand in the database; a form on Website › Domain when a second org moves.
+const moved = new Map<string, { to: string | null; until: number }>()
+async function movedTo(host: string) {
+  const hit = moved.get(host)
+  if (hit && hit.until > Date.now()) return hit.to
+  const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/host_moved`, {
+    method: "POST",
+    headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, "content-type": "application/json" },
+    body: JSON.stringify({ p_host: host }),
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => null)
+  if (!res?.ok) return hit?.to ?? null
+  const to = ((await res.json()) as string | null) || null
+  if (moved.size > 1000) moved.clear()
+  moved.set(host, { to, until: Date.now() + 60_000 })
+  return to
+}
 const ownHost = (host: string) => host === ROOT || host.endsWith(`.${ROOT}`) || host.endsWith(".vercel.app") || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)
 
 export async function proxy(request: NextRequest) {
@@ -49,7 +67,11 @@ export async function proxy(request: NextRequest) {
   }
   if (!ownHost(host)) {
     const slug = await siteForHost(host.replace(/:\d+$/, ""))
-    if (!slug) return new NextResponse("This domain isn't connected to a site.", { status: 404 })
+    if (!slug) {
+      const to = await movedTo(host.replace(/:\d+$/, ""))
+      if (to) return NextResponse.redirect(`https://${to}${request.nextUrl.pathname}${request.nextUrl.search}`, 308)
+      return new NextResponse("This domain isn't connected to a site.", { status: 404 })
+    }
     const { pathname } = request.nextUrl
     if (pathname.startsWith("/api/") || pathname.startsWith("/_next/") || pathname.startsWith("/i/")) return NextResponse.next()
     // Links on public pages carry /s/<slug>/… (path mode): clean addresses on the own domain.

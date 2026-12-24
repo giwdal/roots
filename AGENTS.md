@@ -39,7 +39,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `org_id uuid not null references public.orgs on delete cascade`
   - audit columns `created_at timestamptz not null default now(), created_by uuid, updated_at timestamptz not null default now(), updated_by uuid` + `select public.enable_audit('public.<table>')`
   - an `id uuid` column even when the key is `org_id` (one row per org): the audit log identifies rows by `id`, without it every write fails
-  - RLS on, policies via `public.is_member / has_perm(org_id, '<module>.<action>') / module_enabled(org_id, '<module>')`, `revoke all ... from anon`
+  - RLS on, `revoke all ... from anon`. Policies check once per statement, never per row: `org_id in (select public.perm_orgs('<module>.<action>'))`, `org_id in (select public.module_orgs('<module>'))`, `org_id in (select public.member_orgs())` (same rules as `has_perm / module_enabled / is_member`, which cost 0.4 ms per row when called with the row's `org_id`)
   - a few assertions added to `supabase/tests/isolation.sql`
 - Secrets only via `save_integration` / `get_integration_secret` (Vault). Never store secrets in normal columns.
 
@@ -47,7 +47,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `getContext()` / `requirePerm(perm)` (`src/lib/context.ts`): signed-in user, active org, role, enabled modules, `can(perm)`.
   `ctx.supabase` sends `x-org-id` → the database only shows the active org (`public.request_org()` inside `is_member/has_perm`). Still filter by `org_id` in queries; the header is the safety net. Cross-org queries (org switcher, `/admin`) use the unscoped session client.
 - Server Actions report back through the URL: `back(path, { error | ok })` + `<Notice>`, which shows it as a toast (sonner, `<Toaster>` in the root layout) and strips the params. No inline success/error boxes; for client code call `toast()` from `sonner`. Forms that must keep their state use `useActionState`.
-- CRUD screens: `<DataTable>` (+ `<SearchBox>` `?q=`, `<Pager>` `?page=`) from `@/components/data-table`. Drawer or page, and which overlay for what: docs/design/app.md.
+- CRUD screens: `<DataTable>` (+ `<SearchBox>` `?q=`, `<Pager total size>` `?page=` `?per=50|100|200`: select with `{ count: "exact" }`, `pageSize(sp)`, `pageRange(page, size)`; sortable columns via a column's `sort`) from `@/components/data-table`. Drawer or page, and which overlay for what: docs/design/app.md.
 - Forms in drawers pass the record id as a hidden `id` field (not `action.bind(null, id)`), so every action is a plain form post (no JS needed, callable from tests).
 - Dates in forms: always `<DateInput type="date" | "datetime-local">` (`src/components/date-input.tsx`: TT.MM.JJJJ + calendar, Monday first, 24 h `HH:MM`; parsing pure in `src/lib/date-input.ts`), never a native date/time input (those follow the browser's language: MM/DD, AM/PM). It posts the native format, so actions are unchanged; `TypedInput kind="date"` uses it too.
 - Times: store `timestamptz`; `<input type="datetime-local">` values go through `fromLocalInput` / `toLocalInput` (`src/lib/time.ts`, Europe/Berlin); `t.date()` formats in that zone.

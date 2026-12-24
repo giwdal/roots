@@ -30,18 +30,18 @@ async function site(fd: FormData) {
   // Members' tickets are bought on the event page (event_slug): messages go back there.
   const ev = String(fd.get("event_slug") ?? "")
   const from = /^[a-z0-9-]{1,120}$/.test(ev) ? `/e/${ev}` : `/portal${/^[a-z]{1,20}$/.test(tab) ? `?tab=${tab}` : ""}`
-  return { slug, org: s.org, from, here: siteActionPath(slug, from) }
+  return { slug, org: s.org, from, here: siteActionPath(slug, from), event: from.startsWith("/e/") ? ev : undefined }
 }
 
 /** Email a login link. Same answer whether or not the address is known (no member lookup from outside). */
 export async function requestLink(fd: FormData) {
   const t = await getT()
-  const { slug, org, here } = await site(fd)
+  const { slug, org, here, event } = await site(fd)
   const email = str(fd, "email", 320)?.toLowerCase()
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back(here, { error: t("errors.invalid_email") })
-  // The link opens the tab the person wanted (e.g. tickets, coming from an event page).
+  // The link leads back to where the person asked for it: the tab of the member area, or the event page.
   const tab = here.split("?tab=")[1]
-  if (!(await sendLoginLink(org, slug, email, t, { tab }))) back(here, { error: t("portal.mailFailed") })
+  if (!(await sendLoginLink(org, slug, email, t, { tab, event }))) back(here, { error: t("portal.mailFailed") })
   redirect(`${here}${tab ? "&" : "?"}sent=1`)
 }
 

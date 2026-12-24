@@ -1,5 +1,3 @@
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
@@ -10,6 +8,7 @@ import { getSite } from "../../data"
 import { SubmitButton } from "@/components/submit-button"
 import { joinWaitlistAction } from "./actions"
 import { buyAsMember } from "../../portal/actions"
+import { PortalLoginForm } from "@/portal/login-form"
 import { activeMemberTypes, memberOffers } from "@/portal/sections/tickets"
 
 // Ticket types with quantity fields; a plain GET form to the checkout step (works without JS).
@@ -149,7 +148,7 @@ export async function TicketShop({ site, slug, eventId, max, code, waitlist, cod
 
 // Members-only ticket types, on the event page like every other ticket: signed-in members see their membership's
 // types and buy here (buyAsMember), others sign in first (member area, whose Tickets tab links back here).
-export async function MemberTickets({ site, slug, eventId, orgId, max }: { site: string; slug: string; eventId: string; orgId: string; max: number }) {
+export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: { site: string; slug: string; eventId: string; orgId: string; max: number; sent?: boolean }) {
   const s = (await getSite(site))!
   const { data: has } = await s.db.rpc("event_members_tickets", { p_event: eventId })
   if (!has) return null
@@ -161,12 +160,12 @@ export async function MemberTickets({ site, slug, eventId, orgId, max }: { site:
     <section className="site-tickets site-member-tickets grid gap-3 rounded-xl border p-4">
       <h2 className="font-heading text-xl font-semibold">{t("shop.members.title")}</h2>
       {!me ? (
-        <>
-          <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
-          <Button className="justify-self-start" render={<Link href={sitePath(site, "/portal?tab=tickets")} />} nativeButton={false}>
-            {t("shop.members.signIn")}
-          </Button>
-        </>
+        sent ? (
+          <p className="rounded-lg border bg-muted px-4 py-3 text-sm">{t("portal.linkSent")}</p>
+        ) : (
+          // Sign in right here: the link in the mail leads back to this page, then the tickets show.
+          <PortalLoginForm site={site} id="member-tickets-email" intro={t("shop.members.text")} event={slug} />
+        )
       ) : !types.length ? (
         <p className="text-sm text-muted-foreground">{t(mine.length ? "shop.members.none" : "portal.tickets.membersOnly")}</p>
       ) : (

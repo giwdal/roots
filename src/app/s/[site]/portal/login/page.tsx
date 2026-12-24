@@ -12,6 +12,7 @@ export default async function PortalLogin({ params, searchParams }: PageProps<"/
   const sp = await searchParams
   const token = String(sp.token ?? "")
   const tab = /^[a-z]{1,20}$/.test(String(sp.tab ?? "")) ? String(sp.tab) : ""
+  const event = /^[a-z0-9-]{1,120}$/.test(String(sp.e ?? "")) ? String(sp.e) : "" // asked for on that event's page: back there
   const s = await getSite(site)
   if (!s) notFound()
   const t = await getT()
@@ -25,6 +26,7 @@ export default async function PortalLogin({ params, searchParams }: PageProps<"/
         <input type="hidden" name="site" value={site} />
         <input type="hidden" name="token" value={token} />
         {tab && <input type="hidden" name="tab" value={tab} />}
+        {event && <input type="hidden" name="event_slug" value={event} />}
         <AutoSubmit />
         <SubmitButton>{t("portal.signInNow")}</SubmitButton>
       </form>

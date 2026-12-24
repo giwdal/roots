@@ -43,7 +43,7 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
       // #tickets is the page's anchor for "to the tickets" (event templates link to it), whatever is on sale.
       <div id="tickets" className="grid scroll-mt-20 gap-4 empty:hidden">
         <TicketShop site={site} slug={slug} eventId={e.id} max={e.max_tickets_per_order} code={code} waitlist={waitlist} codeField={e.show_code_field} waitlistOn={e.waitlist} />
-        <MemberTickets site={site} slug={slug} eventId={e.id} orgId={s.org.id} max={e.max_tickets_per_order} />
+        <MemberTickets site={site} slug={slug} eventId={e.id} orgId={s.org.id} max={e.max_tickets_per_order} sent={!!param(sp, "sent")} />
       </div>
     ) : null
   const t = await getT()

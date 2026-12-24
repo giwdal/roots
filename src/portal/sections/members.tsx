@@ -95,6 +95,47 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
             <dd>{m.payment_method && m.payment_method !== "sepa" ? t.dynamic(`membership.paymentMethods.${m.payment_method}`) : m.iban ? t("portal.debitFrom", { iban: `${m.iban.slice(0, 4)} •••• ${m.iban.slice(-4)}` }) : t("portal.noDebit")}</dd>
           </dl>
         </div>
+        <div className={box}>
+          <h2 className="font-heading text-lg font-semibold">{t("portal.dues")}</h2>
+          {dues?.length ? (
+            <ul className="grid gap-1">
+              {dues.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">{d.description}</span>
+                  <span className="text-muted-foreground">{t.date(d.due_on)}</span>
+                  <span className="font-medium tabular-nums">{t.money(d.amount_cents)}</span>
+                  <Badge variant={d.status === "paid" ? "default" : d.due_on < now ? "destructive" : "secondary"}>
+                    {d.status === "open" && d.due_on < now ? t("membership.overdue") : t.dynamic(`membership.dueStatus.${d.status}`)}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("membership.noDues")}</p>
+          )}
+        </div>
+        {!ended && (
+          <form action={updateMyBank} className={box}>
+            {hidden}
+            <h2 className="font-heading text-lg font-semibold">{t("portal.bank")}</h2>
+            <Field id="p-holder" name="account_holder" label={t("forms.accountHolder")} defaultValue={m.account_holder ?? ""} maxLength={70} />
+            <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+              <div className="grid content-start gap-2">
+                <Label htmlFor="p-iban">IBAN</Label>
+                <TypedInput kind="iban" id="p-iban" name="iban" required />
+              </div>
+              <div className="grid content-start gap-2">
+                <Label htmlFor="p-bic">{t("forms.bicOptional")}</Label>
+                <TypedInput kind="bic" id="p-bic" name="bic" />
+              </div>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="mandate_ok" required className="mt-0.5 size-4 accent-primary" />
+              <span>{t("forms.mandateText", { creditor: creditor?.creditor_name || orgName, id: creditor?.creditor_id ?? "–" })}</span>
+            </label>
+            <SubmitButton className="justify-self-end">{t("portal.saveBank")}</SubmitButton>
+          </form>
+        )}
         {!ended && !m.ends_on && m.types && (
           <form action={cancelMyMembership} className={box}>
             {hidden}
@@ -107,29 +148,6 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
               {t("membership.cancel")}
             </SubmitButton>
           </form>
-        )}
-      </section>
-    )
-
-  if (tab === "dues")
-    return (
-      <section className={box}>
-        <h2 className="font-heading text-lg font-semibold">{t("portal.dues")}</h2>
-        {dues?.length ? (
-          <ul className="grid gap-1">
-            {dues.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1">{d.description}</span>
-                <span className="text-muted-foreground">{t.date(d.due_on)}</span>
-                <span className="font-medium tabular-nums">{t.money(d.amount_cents)}</span>
-                <Badge variant={d.status === "paid" ? "default" : d.due_on < now ? "destructive" : "secondary"}>
-                  {d.status === "open" && d.due_on < now ? t("membership.overdue") : t.dynamic(`membership.dueStatus.${d.status}`)}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("membership.noDues")}</p>
         )}
       </section>
     )
@@ -160,26 +178,6 @@ export async function MembersSection({ orgId, orgName, site, contact, tab }: Sec
           <SubmitButton className="justify-self-end">{t("common.save")}</SubmitButton>
         </form>
 
-        <form action={updateMyBank} className={box}>
-          {hidden}
-          <h2 className="font-heading text-lg font-semibold">{t("portal.bank")}</h2>
-          <Field id="p-holder" name="account_holder" label={t("forms.accountHolder")} defaultValue={m.account_holder ?? ""} maxLength={70} />
-          <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-            <div className="grid content-start gap-2">
-              <Label htmlFor="p-iban">IBAN</Label>
-              <TypedInput kind="iban" id="p-iban" name="iban" required />
-            </div>
-            <div className="grid content-start gap-2">
-              <Label htmlFor="p-bic">{t("forms.bicOptional")}</Label>
-              <TypedInput kind="bic" id="p-bic" name="bic" />
-            </div>
-          </div>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="mandate_ok" required className="mt-0.5 size-4 accent-primary" />
-            <span>{t("forms.mandateText", { creditor: creditor?.creditor_name || orgName, id: creditor?.creditor_id ?? "–" })}</span>
-          </label>
-          <SubmitButton className="justify-self-end">{t("portal.saveBank")}</SubmitButton>
-        </form>
       </section>
     )
 

@@ -28,7 +28,6 @@ export const PORTAL_SECTIONS: {
     tabs: [
       { key: "card", label: "portal.tabs.card", icon: "card" },
       { key: "membership", label: "portal.tabs.membership", icon: "member" },
-      { key: "dues", label: "portal.tabs.dues", icon: "dues" },
       { key: "data", label: "portal.tabs.data", icon: "user" },
     ],
     show: async (orgId, contactId) => {

@@ -14,7 +14,7 @@ import { getT } from "@/i18n/server"
 import { getContext } from "@/lib/context"
 import { createClient } from "@/lib/supabase/server"
 import { cn } from "@/lib/utils"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { areaOfModule, NAV } from "@/modules/nav"
 import { markAllRead, setRead } from "./actions"
 
@@ -34,20 +34,21 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const unreadOnly = param(sp, "filter") === "unread"
   const area = NAV.find((a) => a.key === param(sp, "area"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const typesOf = (key: string) => eventTypes.filter((e) => e.audience && areaOf(e.module)?.key === key).map((e) => e.key)
 
   // Unscoped client: the inbox spans all of the person's orgs (RLS: own rows only).
   const db = await createClient()
   let query = db
     .from("notifications")
-    .select(`id, read_at, created_at, org_id, orgs(name), events:hub_events${area ? "!inner" : ""}(type, payload)`)
+    .select(`id, read_at, created_at, org_id, orgs(name), events:hub_events${area ? "!inner" : ""}(type, payload)`, { count: "exact" })
     .eq("user_id", ctx.userId)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (unreadOnly) query = query.is("read_at", null)
   if (area) query = query.in("events.type", typesOf(area.key))
-  const { data } = await query
-  const rows = (data ?? []).slice(0, PAGE_SIZE) as unknown as { id: number; read_at: string | null; created_at: string; org_id: string | null; orgs: { name: string } | null; events: { type: string; payload: unknown } | null }[]
+  const { data, count } = await query
+  const rows = (data ?? []).slice(0, size) as unknown as { id: number; read_at: string | null; created_at: string; org_id: string | null; orgs: { name: string } | null; events: { type: string; payload: unknown } | null }[]
 
   // Day groups (Heute, Gestern, then the date), unread first inside a day.
   const dayKey = (iso: string) => t.date(iso, { year: "numeric", month: "2-digit", day: "2-digit" })
@@ -137,7 +138,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
       ) : (
         <EmptyState icon={InboxIcon} title={unreadOnly ? t("inbox.allRead") : t("inbox.empty")} text={t("inbox.emptyText")} />
       )}
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

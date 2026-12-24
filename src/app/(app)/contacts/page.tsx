@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { contactName } from "./fields"
 import { matchWords } from "@/lib/search-words"
 
@@ -34,6 +34,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const dup = param(sp, "dup") === "1"
   const trash = canManage && param(sp, "trash") === "1"
   const page = pageParam(sp)
+  const size = pageSize(sp)
   // Old drawer links (?edit=<id>) → the contact's page.
   const editId = param(sp, "edit")
   if (editId && /^[0-9a-f-]{36}$/.test(editId)) redirect(`/contacts/${editId}`)
@@ -47,18 +48,18 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   // All filtering happens here in the query; the UI only writes the URL.
   let query = ctx.supabase
     .from("contacts")
-    .select("id, first_name, last_name, company, email, phone, city, tags, deleted_at")
+    .select("id, first_name, last_name, company, email, phone, city, tags, deleted_at", { count: "exact" })
     .eq("org_id", ctx.org.id)
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash
     ? query.not("deleted_at", "is", null).order("deleted_at", { ascending: false })
     : query.is("deleted_at", null).order("last_name", { nullsFirst: false }).order("first_name").order("company")
   if (q) query = matchWords(query, q, CONTACT_SEARCH)
   if (tag) query = query.contains("tags", [tag])
   if (dupIds) query = query.in("id", [...dupIds])
-  const [{ data }, { data: tagRows }, { data: pairRows }] = await Promise.all([query, ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }), pairs])
+  const [{ data, count }, { data: tagRows }, { data: pairRows }] = await Promise.all([query, ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }), pairs])
   const dupes = new Set((pairRows ?? []).flatMap((p) => [p.a_id, p.b_id]))
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const tags = ((tagRows ?? []) as unknown as string[]).sort((a, b) => a.localeCompare(b, t.locale))
   const empty = !q && !tag && !dup && !trash && page === 1 && !rows.length
 
@@ -171,7 +172,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {canManage && !trash && (
         <BulkBar form="bulk-contacts" action={bulkContacts}>

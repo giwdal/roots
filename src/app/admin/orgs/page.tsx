@@ -13,7 +13,7 @@ import { Segments } from "@/components/segments"
 import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePlatformAdmin } from "@/lib/context"
-import { pageParam, param, ROOT_DOMAIN, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, ROOT_DOMAIN, withParams } from "@/lib/url"
 import { addMember, createOrg, deleteOrg, openOrg, removeMember, restoreOrg, trashOrg, updateOrg } from "./actions"
 import { disableModule, enableModule } from "./module-actions"
 import { missingModules, modules } from "@/modules/registry"
@@ -28,19 +28,20 @@ export default async function AdminOrgs({ searchParams }: PageProps<"/admin/orgs
     ?.replace(/[%,()*]/g, "")
     .trim()
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const editId = param(sp, "edit")
   const creating = param(sp, "new") === "org"
   const trash = param(sp, "trash") === "1"
 
   let query = supabase
     .from("orgs")
-    .select("id, name, slug, created_at, deleted_at, org_members(count)")
+    .select("id, name, slug, created_at, deleted_at, org_members(count)", { count: "exact" })
     .order(trash ? "deleted_at" : "created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%`)
-  const [{ data }, { data: plans }] = await Promise.all([query, creating ? supabase.from("plans").select("id, name").eq("active", true).order("position") : Promise.resolve({ data: [] as { id: string; name: unknown }[] })])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const [{ data, count }, { data: plans }] = await Promise.all([query, creating ? supabase.from("plans").select("id, name").eq("active", true).order("position") : Promise.resolve({ data: [] as { id: string; name: unknown }[] })])
+  const rows = data?.slice(0, size) ?? []
 
   return (
     <Page>
@@ -71,7 +72,7 @@ export default async function AdminOrgs({ searchParams }: PageProps<"/admin/orgs
             : { header: t("common.created"), cell: (r) => t.date(r.created_at) },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {creating && (
         <UrlSheet params={["new"]} title={t("admin.orgs.new")}>

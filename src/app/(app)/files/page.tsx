@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { fileSize } from "@/lib/files"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { bulkTrashFiles, restoreFile, trashFile, updateFile } from "./actions"
 import { FolderField } from "./folder-field"
 
@@ -55,24 +55,25 @@ export default async function FilesPage({ searchParams }: PageProps<"/files">) {
   const trash = canManage && param(sp, "trash") === "1"
   const grid = param(sp, "view") === "grid"
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const editId = param(sp, "edit")
   const uploading = canManage && !trash && param(sp, "new") === "upload"
 
   let query = ctx.supabase
     .from("files")
-    .select("id, name, size, mime, path, folder, entity, entity_id, created_at, deleted_at")
+    .select("id, name, size, mime, path, folder, entity, entity_id, created_at, deleted_at", { count: "exact" })
     .eq("org_id", ctx.org.id)
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null).order("deleted_at", { ascending: false }) : query.is("deleted_at", null).order("created_at", { ascending: false })
   if (q) query = query.ilike("name", `%${q}%`)
   if (folder && !trash) query = query.eq("folder", folder)
-  const [{ data }, { data: folderRows }, { data: editing }] = await Promise.all([
+  const [{ data, count }, { data: folderRows }, { data: editing }] = await Promise.all([
     query,
     // ponytail: folder chips from the first 2000 files; a distinct RPC once orgs have more.
     ctx.supabase.from("files").select("folder").eq("org_id", ctx.org.id).is("deleted_at", null).not("folder", "is", null).limit(2000),
     editId ? ctx.supabase.from("files").select("*").eq("id", editId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const sender = canManage && !trash ? await orgSender(ctx.org.id) : null
   // Thumbnails (tiles) and the sheet's preview: short signed links, all in one call.
   const pictures = [...(grid ? rows.filter((r) => isImage(r.mime)) : []), ...(editing && isImage(editing.mime) ? [editing] : [])].map((r) => r.path)
@@ -190,7 +191,7 @@ export default async function FilesPage({ searchParams }: PageProps<"/files">) {
       ) : (
         list
       )}
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {uploading && (
         <UrlSheet params={["new"]} title={t("files.upload")} description={folder ? t("files.intoFolder", { folder }) : undefined} compact>

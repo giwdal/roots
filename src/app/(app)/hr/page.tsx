@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { EMPLOYMENT_TYPES } from "@/hr/fields"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { restoreEmployee } from "./actions"
 import { PeopleViews } from "./views"
 
@@ -29,16 +29,17 @@ export default async function HrPage({ searchParams }: PageProps<"/hr">) {
   const q = param(sp, "q")?.replace(/[%,()*]/g, "").trim()
   const type = EMPLOYMENT_TYPES.find((x) => x === param(sp, "type"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
   let query = ctx.supabase
     .from("employees")
-    .select("id, name, job_title, department, employment_type, starts_on, ends_on, manager:manager_id(name)")
+    .select("id, name, job_title, department, employment_type, starts_on, ends_on, manager:manager_id(name)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("name")
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (q) query = query.or(`name.ilike.%${q}%,job_title.ilike.%${q}%,department.ilike.%${q}%,email.ilike.%${q}%`)
   if (type) query = query.eq("employment_type", type)
-  const [{ data }, { count: any }] = await Promise.all([query, ctx.supabase.from("employees").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).is("deleted_at", null)])
+  const [{ data, count }, { count: any }] = await Promise.all([query, ctx.supabase.from("employees").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).is("deleted_at", null)])
   const today = new Date().toISOString().slice(0, 10)
 
   return (
@@ -70,7 +71,7 @@ export default async function HrPage({ searchParams }: PageProps<"/hr">) {
       )}
       {trash && <p className="text-sm text-muted-foreground">{t("hr.trashHint")}</p>}
       <DataTable
-        rows={(data ?? []).slice(0, PAGE_SIZE)}
+        rows={(data ?? []).slice(0, size)}
         rowKey={(e) => e.id}
         rowHref={(e) => `/hr/${e.id}`}
         empty={
@@ -125,7 +126,7 @@ export default async function HrPage({ searchParams }: PageProps<"/hr">) {
             : { header: t("hr.since"), cell: (e) => (e.starts_on ? t.date(e.starts_on, { dateStyle: "medium" }) : "–") },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

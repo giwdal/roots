@@ -13,7 +13,7 @@ import { EmptyState, Page, PageHeader } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { StatusBadge } from "./event-form"
 import { TypeBadge } from "./type-badge"
 
@@ -33,6 +33,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const view = VIEWS.find((v) => v === param(sp, "view")) ?? "upcoming"
   const status = STATUSES.find((s) => s === param(sp, "status"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const typeId = /^[0-9a-f-]{36}$/.test(param(sp, "type") ?? "") ? param(sp, "type") : undefined
   // Old drawer links (?edit=<id>) → the event's page.
   const editId = param(sp, "edit")
@@ -45,9 +46,9 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   const tickets = !trash && ctx.modules.has("tickets") && ctx.can("tickets.view")
   let query = ctx.supabase
     .from("events")
-    .select(`id, title, slug, status, starts_at, ends_at, venue_name, capacity, deleted_at, sold:tickets(count), event_types(name, color)`)
+    .select(`id, title, slug, status, starts_at, ends_at, venue_name, capacity, deleted_at, sold:tickets(count), event_types(name, color)`, { count: "exact" })
     .eq("org_id", ctx.org.id)
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (trash) query = query.not("deleted_at", "is", null).order("deleted_at", { ascending: false })
   else {
     query = query.is("deleted_at", null)
@@ -60,8 +61,8 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
   if (q) query = query.or(`title.ilike.%${q}%,venue_name.ilike.%${q}%`)
   if (typeId) query = query.eq("event_type_id", typeId)
   if (tickets) query = query.in("sold.status", ["valid", "used"])
-  const [{ data }, { data: typeList }] = await Promise.all([query, ctx.supabase.from("event_types").select("id, name").eq("org_id", ctx.org.id).order("name")])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const [{ data, count }, { data: typeList }] = await Promise.all([query, ctx.supabase.from("event_types").select("id, name").eq("org_id", ctx.org.id).order("name")])
+  const rows = data?.slice(0, size) ?? []
   const counts = tickets ? new Map(rows.map((r) => [r.id, r.sold[0]?.count ?? 0])) : null
   const filtered = !!(q || status || typeId || view !== "upcoming")
 
@@ -152,7 +153,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
             : []),
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
       {canManage && (
         <BulkBar form="bulk-events">
           {trash ? (

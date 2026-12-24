@@ -7,7 +7,7 @@ import { Segments } from "@/components/segments"
 import { SubmitButton } from "@/components/submit-button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { cancelRun } from "../../actions"
 import { RunBadge } from "../../run-badge"
 
@@ -22,17 +22,18 @@ export default async function RunsPage({ params, searchParams }: { params: Promi
   const t = await getT()
   const sp = await searchParams
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const status = STATUSES.find((s) => s === param(sp, "status"))
   let q = ctx.supabase
     .from("workflow_runs")
-    .select("id, status, created_at, resume_at, error, log, contacts(id, first_name, last_name, company, email)")
+    .select("id, status, created_at, resume_at, error, log, contacts(id, first_name, last_name, company, email)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .eq("workflow_id", id)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (status === "waiting") q = q.in("status", ["waiting", "queued"])
   else if (status) q = q.eq("status", status)
-  const [{ data: wf }, { data: runs }] = await Promise.all([ctx.supabase.from("workflows").select("name").eq("id", id).eq("org_id", ctx.org.id).maybeSingle(), q])
+  const [{ data: wf }, { data: runs, count }] = await Promise.all([ctx.supabase.from("workflows").select("name").eq("id", id).eq("org_id", ctx.org.id).maybeSingle(), q])
   if (!wf) notFound()
   const when = (iso: string) => t.date(iso, { dateStyle: "short", timeStyle: "short" })
   const canManage = ctx.can("automations.manage")
@@ -49,7 +50,7 @@ export default async function RunsPage({ params, searchParams }: { params: Promi
         />
       </ListToolbar>
       <DataTable
-        rows={(runs ?? []).slice(0, PAGE_SIZE)}
+        rows={(runs ?? []).slice(0, size)}
         rowKey={(r) => r.id}
         rowHref={(r) => `/automations/${id}/runs/${r.id}`}
         empty={t("automations.noRuns")}
@@ -84,7 +85,7 @@ export default async function RunsPage({ params, searchParams }: { params: Promi
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(runs?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

@@ -10,7 +10,7 @@ import { Segments } from "@/components/segments"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { DocBadge } from "./badges"
 
 const KINDS = ["invoice", "quote", "cancellation"] as const
@@ -32,26 +32,27 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     .trim()
   const contactId = UUID.test(param(sp, "contact") ?? "") ? param(sp, "contact")! : null
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const today = new Date().toLocaleDateString("sv-SE", {
     timeZone: "Europe/Berlin",
   })
 
   let query = ctx.supabase
     .from("documents")
-    .select("id, kind, status, number, recipient_name, issue_date, due_date, valid_until, gross_total, currency, created_at")
+    .select("id, kind, status, number, recipient_name, issue_date, due_date, valid_until, gross_total, currency, created_at", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (kind) query = query.eq("kind", kind)
   if (status) query = query.eq("status", status)
   if (overdue) query = query.eq("kind", "invoice").eq("status", "sent").lt("due_date", today)
   if (q) query = query.or(`number.ilike.%${q}%,recipient_name.ilike.%${q}%`)
   if (contactId) query = query.eq("contact_id", contactId)
-  const [{ data }, { data: contact }] = await Promise.all([
+  const [{ data, count }, { data: contact }] = await Promise.all([
     query,
     contactId ? ctx.supabase.from("contacts").select("first_name, last_name, company").eq("id", contactId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const filtered = !!(kind || status || overdue || q || contactId)
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || "–" : null
   const day = (d: string | null) => (d ? t.date(`${d}T12:00:00Z`) : "–")
@@ -207,7 +208,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

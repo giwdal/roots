@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils"
 import Link from "next/link"
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { withParams, type SearchParams } from "@/lib/url"
+import { PAGE_SIZES, withParams, type SearchParams } from "@/lib/url"
 
 // `phone`: how the column shows in the phone list — "meta" (default: inline in the muted line under the title),
 // "end" (right side of the row; default for right-aligned columns like amounts) or false (left out on phones).
@@ -134,47 +134,102 @@ export function DataTable<R>({
   )
 }
 
-// GET form: ?q=… (resets paging).
+/** Which page numbers to show: first, last and the ones around the current page; 0 = a gap ("…"). */
+export function pageNumbers(page: number, pages: number) {
+  const keep = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b)
+  return keep.flatMap((n, i) => (i && n - keep[i - 1] > 1 ? [0, n] : [n]))
+}
+
+/**
+ * Paging under a list. With `total` (the query's exact count): page numbers (1 … 4 5 6 … 20), the range shown and the
+ * rows per page (?per=50|100|200, `perPage` = its label). Without: only back / next (`hasNext` from one extra row).
+ */
 export function Pager({
   sp,
   page,
   hasNext,
+  total,
+  size = PAGE_SIZE,
+  perPage,
   newer,
   older,
 }: {
   sp: SearchParams
   page: number
-  hasNext: boolean
+  hasNext?: boolean
+  total?: number
+  size?: number
+  perPage?: string
   newer: string
   older: string
 }) {
-  if (page <= 1 && !hasNext) return null
+  const to = (n: number) => withParams(sp, { page: n === 1 ? undefined : String(n) })
+  if (total === undefined) {
+    if (page <= 1 && !hasNext) return null
+    return (
+      <div className="flex justify-between">
+        {page > 1 ? (
+          <Button render={<Link href={to(page - 1)} />} nativeButton={false} variant="outline" size="sm">
+            {newer}
+          </Button>
+        ) : (
+          <span />
+        )}
+        {hasNext && (
+          <Button render={<Link href={to(page + 1)} />} nativeButton={false} variant="outline" size="sm">
+            {older}
+          </Button>
+        )}
+      </div>
+    )
+  }
+  if (total <= PAGE_SIZES[0]) return null
+  const pages = Math.max(1, Math.ceil(total / size))
   return (
-    <div className="flex justify-between">
-      {page > 1 ? (
-        <Button
-          render={<Link href={withParams(sp, { page: page - 1 === 1 ? undefined : String(page - 1) })} />}
-          nativeButton={false}
-          variant="outline"
-          size="sm"
-        >
-          {newer}
-        </Button>
-      ) : (
-        <span />
-      )}
-      {hasNext && (
-        <Button render={<Link href={withParams(sp, { page: String(page + 1) })} />} nativeButton={false} variant="outline" size="sm">
-          {older}
-        </Button>
-      )}
-    </div>
+    <nav className="flex flex-wrap items-center justify-between gap-3 text-sm" aria-label={`${page} / ${pages}`}>
+      <div className="flex flex-wrap items-center gap-1">
+        {page > 1 && (
+          <Button render={<Link href={to(page - 1)} aria-label={newer} />} nativeButton={false} variant="ghost" size="icon-sm">
+            <ChevronLeftIcon />
+          </Button>
+        )}
+        {pageNumbers(Math.min(page, pages), pages).map((n, i) =>
+          n ? (
+            <Button key={i} render={<Link href={to(n)} aria-current={n === page ? "page" : undefined} />} nativeButton={false} variant={n === page ? "secondary" : "ghost"} size="sm" className="min-w-8 tabular-nums">
+              {n}
+            </Button>
+          ) : (
+            <span key={i} className="px-1 text-muted-foreground">
+              …
+            </span>
+          ),
+        )}
+        {page < pages && (
+          <Button render={<Link href={to(page + 1)} aria-label={older} />} nativeButton={false} variant="ghost" size="icon-sm">
+            <ChevronRightIcon />
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-3 text-muted-foreground">
+        <span className="tabular-nums">
+          {Math.min((page - 1) * size + 1, total)}–{Math.min(page * size, total)} / {total}
+        </span>
+        <span className="flex items-center gap-1">
+          {PAGE_SIZES.map((n) => (
+            <Button key={n} render={<Link href={withParams(sp, { per: n === PAGE_SIZES[0] ? undefined : String(n), page: undefined })} />} nativeButton={false} variant={n === size ? "secondary" : "ghost"} size="sm" className="tabular-nums">
+              {n}
+            </Button>
+          ))}
+          {perPage}
+        </span>
+      </div>
+    </nav>
   )
 }
 
 export const PAGE_SIZE = 50
 // Range for a page, fetching one extra row to know whether there's a next page.
-export const pageRange = (page: number) => [(page - 1) * PAGE_SIZE, page * PAGE_SIZE] as const
+export const pageRange = (page: number, size: number = PAGE_SIZE) => [(page - 1) * size, page * size] as const
 
 export { SearchBox } from "./search-box"
 

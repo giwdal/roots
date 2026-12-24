@@ -39,6 +39,9 @@ export function withParams(sp: SearchParams, changes: Record<string, string | un
 }
 
 export const pageParam = (sp: SearchParams) => Math.max(1, Number(param(sp, "page")) || 1)
+export const PAGE_SIZES = [50, 100, 200] as const
+/** Rows per page (?per=): one of PAGE_SIZES, 50 unless chosen. */
+export const pageSize = (sp: SearchParams) => PAGE_SIZES.find((n) => String(n) === param(sp, "per")) ?? PAGE_SIZES[0]
 
 // Public pages live on <slug>.ROOT_DOMAIN. Hosts without wildcard subdomains (*.vercel.app) use paths instead:
 // APP_URL/s/<slug>/… (the /s/[site] routes are reachable directly too).

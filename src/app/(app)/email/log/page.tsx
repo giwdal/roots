@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/page"
 import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { contactName } from "@/app/(app)/contacts/fields"
 import { SendBadge } from "../badges"
 
@@ -40,6 +40,7 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/email/l
   const t = await getT()
   const sp = await searchParams
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const view = VIEWS.find((v) => v === param(sp, "view")) ?? "all"
   const q = param(sp, "q")?.trim()
   // ?contact=<id>: every mail to that contact's address (the contact page links here); a chip clears it.
@@ -52,7 +53,7 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/email/l
   ])
   let query = ctx.supabase
     .from("email_history")
-    .select("id, to_email, subject, kind, source, entity, entity_id, status, delivery, error, at")
+    .select("id, to_email, subject, kind, source, entity, entity_id, status, delivery, error, at", { count: "exact" })
     .eq("org_id", ctx.org.id!)
     .order("at", { ascending: false })
   if (view === "bulk") query = query.in("kind", BULK)
@@ -60,8 +61,8 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/email/l
   if (campaignId) query = query.eq("entity", "email_campaigns").eq("entity_id", campaignId)
   if (contactId) query = query.ilike("to_email", (contact?.email ?? "-").replace(/[%_\\]/g, "\\$&"))
   if (q) query = query.or(`to_email.ilike.%${q.replace(/[%,()]/g, "")}%,subject.ilike.%${q.replace(/[%,()]/g, "")}%`)
-  const { data } = await query.range(...pageRange(page))
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const { data, count } = await query.range(...pageRange(page, size))
+  const rows = data?.slice(0, size) ?? []
   return (
     <>
       <PageHeader area="communication" title={t("email.tabs.log")} settings={{ href: "/email/settings", label: t("email.settings.title") }} />
@@ -137,7 +138,7 @@ export default async function EmailLogPage({ searchParams }: PageProps<"/email/l
           { header: t("email.when"), cell: (r) => t.date(r.at!, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), table: false },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </>
   )
 }

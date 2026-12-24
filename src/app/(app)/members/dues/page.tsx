@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label"
 import { contactName } from "@/app/(app)/contacts/fields"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { previousPeriod, reminderScope } from "@/members/dues"
 import { addLevy, bulkDues, createSepaRun, generateDues, sendReminders, setRunStatus } from "../actions"
 import { DueBadge } from "../badges"
@@ -41,6 +41,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
   const status = STATUSES.find((s) => s === param(sp, "status")) ?? "open"
   const q = param(sp, "q")?.replace(/[%,()*]/g, "").trim()
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const now = today()
   const year = now.slice(0, 4)
   const sheet = canManage ? param(sp, "new") : undefined
@@ -51,15 +52,15 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
 
   let query = ctx.supabase
     .from("member_dues")
-    .select("id, membership_id, description, amount_cents, due_on, status, run_id, reminders, reminded_at, failed_at, memberships!inner(number, contacts!inner(first_name, last_name, company, email))")
+    .select("id, membership_id, description, amount_cents, due_on, status, run_id, reminders, reminded_at, failed_at, memberships!inner(number, contacts!inner(first_name, last_name, company, email))", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("due_on", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (status === "failed") query = query.eq("status", "open").not("failed_at", "is", null)
   else if (status === "overdue") query = query.eq("status", "open").lt("due_on", now)
   else if (status !== "all") query = query.eq("status", status)
   if (q) query = matchWords(query, q, ["first_name", "last_name", "company", "email"], { referencedTable: "memberships.contacts" })
-  const [{ data }, { data: runs }, { data: open }, { count: anyDues }, { data: tagRows }, { data: creditor }] = await Promise.all([
+  const [{ data, count }, { data: runs }, { data: open }, { count: anyDues }, { data: tagRows }, { data: creditor }] = await Promise.all([
     query,
     ctx.supabase.from("sepa_runs").select("id, collection_on, count, total_cents, status, created_at").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(10),
     // ponytail: open total summed here over ≤ 5000 rows; an RPC once dues lists get longer.
@@ -68,7 +69,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
     sheet === "levy" ? ctx.supabase.rpc("contact_tags", { p_org: ctx.org.id }) : Promise.resolve({ data: [] }),
     sheet === "sepa" ? ctx.supabase.from("member_settings").select("creditor_name, creditor_id, iban").eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const openTotal = (open ?? []).reduce((s, d) => s + d.amount_cents, 0)
   const overdue = (open ?? []).filter((d) => d.due_on < now)
   const returned = (open ?? []).filter((d) => d.failed_at).length
@@ -261,7 +262,7 @@ export default async function DuesPage({ searchParams }: PageProps<"/members/due
           { header: t("membership.amount"), cell: (r) => t.money(r.amount_cents), className: "whitespace-nowrap text-right tabular-nums" },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
       {canManage && (
         <BulkBar form="bulk-dues" action={bulkDues}>
           <input type="hidden" name="back" value={`/members/dues${withParams(sp, {})}`} />

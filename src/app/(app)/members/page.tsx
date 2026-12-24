@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge"
 import { MemberStateBadge } from "./badges"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { TYPE_COLS } from "./membership-parts"
 import { matchWords } from "@/lib/search-words"
 
@@ -42,6 +42,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   const typeFilter = param(sp, "type")
   const payFilter = PAYMENT_METHODS.find((x) => x === param(sp, "pay"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
   // Old drawer links (?edit=<id>) → the membership's page.
   const editId = param(sp, "edit")
   if (editId && /^[0-9a-f-]{36}$/.test(editId)) redirect(`/members/${editId}`)
@@ -55,17 +56,17 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
 
   let query = ctx.supabase
     .from("memberships")
-    .select("id, number, member_no, starts_on, ends_on, paused_from, paused_until, type_id, fee_interval, contact_id, contacts!inner(first_name, last_name, company, email, user_id)")
+    .select("id, number, member_no, starts_on, ends_on, paused_from, paused_until, type_id, fee_interval, contact_id, contacts!inner(first_name, last_name, company, email, user_id)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order(SORTS[sortKey], { ascending: !sortDesc })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = status === "trash" ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (status === "active") query = query.or(`ends_on.is.null,ends_on.gte.${now}`)
   if (status === "ended") query = query.lt("ends_on", now)
   if (typeFilter) query = query.eq("type_id", typeFilter)
   if (payFilter) query = query.eq("payment_method", payFilter)
   if (q) query = matchWords(query, q, CONTACT_SEARCH, { referencedTable: "contacts" })
-  const [{ data }, { data: types }, { data: perType }] = await Promise.all([
+  const [{ data, count }, { data: types }, { data: perType }] = await Promise.all([
     query,
     ctx.supabase.from("membership_types").select(TYPE_COLS).eq("org_id", ctx.org.id).order("name"),
     ctx.supabase.rpc("member_counts", { p_org: ctx.org.id }),
@@ -78,7 +79,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   // ponytail: grouping per page, a person whose periods straddle a page break shows on both pages.
   // Map keeps the first position of a key, so the rows stay in the order the query sorted them.
   const newest = new Map<string, NonNullable<typeof data>[number]>()
-  for (const m of data?.slice(0, PAGE_SIZE) ?? []) if (!newest.has(m.contact_id) || m.starts_on > newest.get(m.contact_id)!.starts_on) newest.set(m.contact_id, m)
+  for (const m of data?.slice(0, size) ?? []) if (!newest.has(m.contact_id) || m.starts_on > newest.get(m.contact_id)!.starts_on) newest.set(m.contact_id, m)
   const rows = [...newest.values()]
   const [{ data: others }, { data: fees }] =
     rows.length && status !== "trash"
@@ -226,7 +227,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {status !== "trash" && (
         <BulkBar form="bulk-members">

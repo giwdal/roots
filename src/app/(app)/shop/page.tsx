@@ -13,7 +13,7 @@ import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { imageUrl } from "@/lib/images"
-import { pageParam, param, siteUrl, withParams, type SearchParams } from "@/lib/url"
+import { pageParam, pageSize, param, siteUrl, withParams, type SearchParams } from "@/lib/url"
 import { cn } from "@/lib/utils"
 import { PRODUCT_STATUSES } from "@/shop/fields"
 import { stockList } from "@/shop/stock"
@@ -68,20 +68,21 @@ export default async function ProductsPage({ searchParams }: PageProps<"/shop">)
 
 async function ProductList({ ctx, t, sp, q, trash, views, canManage }: { ctx: Ctx; t: T; sp: SearchParams; q?: string; trash: boolean; views: { href: string; label: string; current: boolean }[]; canManage: boolean }) {
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const status = PRODUCT_STATUSES.find((s) => s === param(sp, "status"))
   let query = ctx.supabase
     .from("products")
-    .select("id, name, slug, status, kind, price_cents, stock, category, images, product_variants(stock, active)")
+    .select("id, name, slug, status, kind, price_cents, stock, category, images, product_variants(stock, active)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("position")
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   // Archived products only show when asked for; the list is what's for sale or being prepared.
   if (!trash) query = status ? query.eq("status", status) : query.neq("status", "archived")
   if (q) query = query.or(`name.ilike.%${q}%,category.ilike.%${q}%`)
-  const { data } = await query
-  const rows = (data ?? []).slice(0, PAGE_SIZE)
+  const { data, count } = await query
+  const rows = (data ?? []).slice(0, size)
   // Sold so far per product: paid orders, refunded pieces taken off (pieces + revenue).
   const { data: sales } = rows.length
     ? await ctx.supabase
@@ -185,7 +186,7 @@ async function ProductList({ ctx, t, sp, q, trash, views, canManage }: { ctx: Ct
           { header: t("store.price"), cell: (p) => t.money(p.price_cents, "eur"), className: "text-right tabular-nums" },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </>
   )
 }
@@ -193,6 +194,7 @@ async function ProductList({ ctx, t, sp, q, trash, views, canManage }: { ctx: Ct
 // Bestand: every physical item with what's on hand, held by open orders and still free; a row opens its booking sheet.
 async function StockView({ ctx, t, sp, q, views }: { ctx: Ctx; t: T; sp: SearchParams; q?: string; views: { href: string; label: string; current: boolean }[] }) {
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const all = await stockList(ctx.supabase, ctx.org.id)
   const found = q ? all.filter((i) => i.name!.toLowerCase().includes(q.toLowerCase())) : all
   const rows = found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)

@@ -10,7 +10,7 @@ import { Segments } from "@/components/segments"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { missingInvoices } from "@/shop/server"
 import { issueMissingInvoicesAction } from "../actions"
 import { OrderBadge, PayBadge } from "../badges"
@@ -31,13 +31,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/shop/orde
   const pay = param(sp, "pay")
   const contactId = UUID.test(param(sp, "contact") ?? "") ? param(sp, "contact")! : null
   const page = pageParam(sp)
+  const size = pageSize(sp)
   let query = ctx.supabase
     .from("shop_orders")
-    .select("id, number, status, delivery, payment, name, placed_at, pay_orders!inner(status, amount_total, currency, pay_order_items(description, quantity, metadata))")
+    .select("id, number, status, delivery, payment, name, placed_at, pay_orders!inner(status, amount_total, currency, pay_order_items(description, quantity, metadata))", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .not("placed_at", "is", null) // online orders only count once paid (abandoned checkouts aren't orders)
     .order("placed_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   const statuses = VIEWS[view]
   if (statuses) query = query.in("status", [...statuses])
   if (q) query = /^\d+$/.test(q) ? query.eq("number", Number(q)) : query.ilike("name", `%${q}%`)
@@ -45,12 +46,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/shop/orde
   if (pay === "open") query = query.in("pay_orders.status", ["open", "failed", "expired"])
   if (pay === "paid") query = query.in("pay_orders.status", ["paid", "partially_refunded"])
   const canInvoice = canManage && ctx.modules.has("invoices")
-  const [{ data }, missing, { data: contact }] = await Promise.all([
+  const [{ data, count }, missing, { data: contact }] = await Promise.all([
     query,
     canInvoice ? missingInvoices(ctx.org.id) : 0,
     contactId ? ctx.supabase.from("contacts").select("first_name, last_name, company").eq("id", contactId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const rows = (data ?? []).slice(0, PAGE_SIZE)
+  const rows = (data ?? []).slice(0, size)
   const filtered = !!(q || pay || contactId) || view !== "open"
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || "–" : null
   const items = (o: (typeof rows)[number]) => o.pay_orders.pay_order_items.filter((i) => !(i.metadata as Record<string, unknown> | null)?.shipping)
@@ -156,7 +157,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/shop/orde
           { header: t("store.total"), cell: (o) => t.money(o.pay_orders.amount_total, o.pay_orders.currency), className: "text-right tabular-nums" },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

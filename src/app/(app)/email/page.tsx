@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/submit-button"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { restoreCampaign } from "./actions"
 import { CampaignBadge } from "./badges"
 
@@ -29,22 +29,23 @@ export default async function CampaignsPage({ searchParams }: PageProps<"/email"
   const status = STATUSES.find((s) => s === param(sp, "status"))
   const eventId = /^[0-9a-f-]{36}$/.test(param(sp, "event") ?? "") ? param(sp, "event")! : null
   const page = pageParam(sp)
+  const size = pageSize(sp)
   let query = ctx.supabase
     .from("email_campaigns")
-    .select("id, name, subject, status, send_at, recipients, updated_at")
+    .select("id, name, subject, status, send_at, recipients, updated_at", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("updated_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (status) query = query.eq("status", status)
   if (eventId) query = query.eq("audience->>event", eventId)
   if (q) query = query.or(`name.ilike.%${q}%,subject.ilike.%${q}%`)
-  const [{ data }, { count: any }, { data: ev }] = await Promise.all([
+  const [{ data, count }, { count: any }, { data: ev }] = await Promise.all([
     query,
     ctx.supabase.from("email_campaigns").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).is("deleted_at", null),
     eventId ? ctx.supabase.from("events").select("title").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const newHref = eventId ? `/email/new?event=${eventId}` : "/email/new"
 
   return (
@@ -134,7 +135,7 @@ export default async function CampaignsPage({ searchParams }: PageProps<"/email"
             : { header: t("email.changed"), cell: (r) => t.date(r.updated_at, { dateStyle: "medium" }), className: "whitespace-nowrap", phone: false },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </>
   )
 }

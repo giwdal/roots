@@ -11,7 +11,7 @@ import { CONTACT_INPUTS, type Submission } from "@/forms/elements"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { acceptSubmission, rejectSubmission } from "../../actions"
 import { SubmissionBadge } from "../../badges"
 import { formHeader } from "../header"
@@ -27,6 +27,7 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
   const t = await getT()
   const canManage = ctx.can("forms.manage")
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const openId = param(sp, "sub")
   if (openId) redirect(`/forms/${id}/submissions${withParams(sp, { sub: undefined, edit: openId })}`) // old sheet param
   const editId = param(sp, "edit")
@@ -40,17 +41,17 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
   const status = STATUSES.find((s) => s === param(sp, "status")) ?? (fresh ? "new" : "all")
   let query = ctx.supabase
     .from("form_submissions")
-    .select("id, email, status, created_at, data")
+    .select("id, email, status, created_at, data", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .eq("form_id", id)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (status !== "all") query = query.eq("status", status)
-  const [{ data }, { data: types }] = await Promise.all([
+  const [{ data, count }, { data: types }] = await Promise.all([
     query,
     form.purpose === "membership" && open ? ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ])
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const name = (d: unknown) => {
     const c = (d as Submission).contact
     return [c?.first_name, c?.last_name].filter(Boolean).join(" ") || c?.company || c?.email || "–"
@@ -104,7 +105,7 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
           { header: t("forms.status"), cell: (r) => <SubmissionBadge t={t} status={r.status} /> },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {sub && (
         <UrlSheet

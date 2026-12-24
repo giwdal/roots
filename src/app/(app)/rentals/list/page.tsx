@@ -12,7 +12,7 @@ import { Segments } from "@/components/segments"
 import { SubmitButton } from "@/components/submit-button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { FAMILIES, notOver } from "@/rentals/fields"
 import { contactName } from "../../contacts/fields"
 import { bulkTrashRentals, restoreRentalAction } from "../actions"
@@ -38,6 +38,7 @@ export default async function RentalListPage({ searchParams }: PageProps<"/renta
   const contactId = UUID.test(param(sp, "contact") ?? "") ? param(sp, "contact")! : null
   const objectId = UUID.test(param(sp, "object") ?? "") ? param(sp, "object")! : null
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const now = new Date().toISOString()
   const [{ data: person }, { data: theirs }, { data: object }, { count: total }] = await Promise.all([
     contactId ? ctx.supabase.from("contacts").select("first_name, last_name, company, email").eq("id", contactId).eq("org_id", ctx.org.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -48,9 +49,9 @@ export default async function RentalListPage({ searchParams }: PageProps<"/renta
   ])
   let query = ctx.supabase
     .from("rentals")
-    .select("id, status, starts_at, ends_at, price_cents, unit, renew_months, notice_at, deleted_at, rental_objects!inner(id, name, kind, family), rental_contacts(role, contacts(first_name, last_name, company, email))")
+    .select("id, status, starts_at, ends_at, price_cents, unit, renew_months, notice_at, deleted_at, rental_objects!inner(id, name, kind, family), rental_contacts(role, contacts(first_name, last_name, company, email))", { count: "exact" })
     .eq("org_id", ctx.org.id)
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null).order("deleted_at", { ascending: false }) : query.is("deleted_at", null)
   if (family) query = query.eq("rental_objects.family", family)
   if (q) query = query.ilike("rental_objects.name", `%${q}%`)
@@ -63,8 +64,8 @@ export default async function RentalListPage({ searchParams }: PageProps<"/renta
   else if (view === "requests") query = query.eq("status", "request").order("starts_at")
   else if (view === "ended") query = query.lte("ends_at", now).order("ends_at", { ascending: false })
   else if (view === "all") query = query.order("starts_at", { ascending: false })
-  const { data } = await query
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const { data, count } = await query
+  const rows = data?.slice(0, size) ?? []
   const chip = (label: string, drop: string) => (
     <Button render={<Link href={`/rentals/list${withParams(sp, { [drop]: undefined, page: undefined })}`} aria-label={`${label} – ${t("common.clear")}`} />} nativeButton={false} size="sm" variant="secondary">
       {label} <XIcon />
@@ -162,7 +163,7 @@ export default async function RentalListPage({ searchParams }: PageProps<"/renta
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
       {canManage && !trash && (
         <BulkBar form="bulk-rentals">
           <input type="hidden" name="back" value={`/rentals/list${withParams(sp, {})}`} />

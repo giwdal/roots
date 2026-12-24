@@ -370,9 +370,9 @@ function DueRow({ t, d, now, here, canManage }: { t: T; d: Due; now: string; her
   const isOpen = d.status === "open"
   const remind = isOpen && isOverdueDue(d, now) && !d.run_id
   return (
-    // One row everywhere: what + when left, amount over the status right, the actions at the end (no wrapping on phones).
-    <li className="flex items-center gap-3 px-3 py-2.5 text-sm">
-      <span className="grid min-w-0 flex-1">
+    // Narrow side column: what + when on a line of its own, below it amount and status left, the actions right.
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm">
+      <span className="grid min-w-0 basis-full">
         <span className="truncate font-medium">{d.description}</span>
         <span className="truncate text-xs text-muted-foreground">
           {[
@@ -384,7 +384,7 @@ function DueRow({ t, d, now, here, canManage }: { t: T; d: Due; now: string; her
             .join(" · ")}
         </span>
       </span>
-      <span className="grid shrink-0 justify-items-end gap-0.5 md:flex md:items-center md:gap-3">
+      <span className="mr-auto flex shrink-0 items-center gap-3">
         <span className="font-medium tabular-nums">{t.money(d.amount_cents)}</span>
         <DueBadge t={t} d={d} now={now} />
       </span>

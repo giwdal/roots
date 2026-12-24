@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { restoreCourse } from "./actions"
 
 // Courses: next date, places taken/left, waiting list at a glance. A row opens the course; trash on ?trash=1.
@@ -24,17 +24,18 @@ export default async function CoursesPage({ searchParams }: PageProps<"/courses"
   const trash = canManage && param(sp, "trash") === "1"
   const q = param(sp, "q")?.replace(/[%,()*]/g, "").trim()
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const now = new Date().toISOString()
   let query = ctx.supabase
     .from("courses")
-    .select("id, title, instructor, capacity, deleted_at, course_participants(status), course_sessions(starts_at, cancelled)")
+    .select("id, title, instructor, capacity, deleted_at, course_participants(status), course_sessions(starts_at, cancelled)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order(trash ? "deleted_at" : "title", trash ? { ascending: false } : undefined)
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   query = trash ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (q) query = query.or(`title.ilike.%${q}%,instructor.ilike.%${q}%`)
-  const [{ data }, { count: total }] = await Promise.all([query, ctx.supabase.from("courses").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id)])
-  const rows = (data ?? []).slice(0, PAGE_SIZE).map((c) => {
+  const [{ data, count }, { count: total }] = await Promise.all([query, ctx.supabase.from("courses").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id)])
+  const rows = (data ?? []).slice(0, size).map((c) => {
     const upcoming = c.course_sessions.filter((s) => !s.cancelled && s.starts_at >= now).map((s) => s.starts_at).sort()
     return {
       ...c,
@@ -122,7 +123,7 @@ export default async function CoursesPage({ searchParams }: PageProps<"/courses"
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

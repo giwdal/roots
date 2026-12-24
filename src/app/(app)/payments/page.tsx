@@ -19,7 +19,7 @@ import { UrlSheet } from "@/components/url-sheet"
 import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { cancelTicketAction, createTestPayment, refund } from "./actions"
 import { PayStatusBadge } from "./badges"
 
@@ -41,6 +41,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const status = STATUSES.find((s) => s === param(sp, "status"))
   const source = SOURCES.find((s) => s === param(sp, "source"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const editId = param(sp, "edit")
   const testing = ctx.isPlatformAdmin && param(sp, "new") === "test"
   const eventId = UUID.test(param(sp, "event") ?? "") ? param(sp, "event")! : null
@@ -53,10 +54,10 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   ])
   let query = ctx.supabase
     .from("pay_orders")
-    .select("id, created_at, customer_email, customer_name, source_module, amount_total, currency, status")
+    .select("id, created_at, customer_email, customer_name, source_module, amount_total, currency, status", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (q) query = query.or(`customer_email.ilike.%${q}%,customer_name.ilike.%${q}%`)
   if (status) query = query.eq("status", status)
   if (source) query = query.eq("source_module", source)
@@ -64,11 +65,11 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   if (eventId) query = query.eq("source_module", "tickets").eq("source_id", eventId)
   // ?contact=<id>: pay orders don't point at contacts; the buyer's email is the link (exact, case-insensitive).
   if (contactId) query = query.ilike("customer_email", (contact?.email ?? "-").replace(/[%_\\]/g, "\\$&"))
-  const { data } = await query
+  const { data, count } = await query
   // Any payment provider that can take payments (SumUp needs the payments right too); else a hint.
   const ready = (providers ?? []).some((p) => p.status === "connected" && (p.provider !== "sumup" || (p.config as Record<string, unknown>)?.can_take_payments))
   const pending = (providers ?? []).some((p) => p.status === "pending" || (p.provider === "sumup" && p.status === "connected"))
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const rows = data?.slice(0, size) ?? []
   const canSeeIntegrations = ctx.can("org.integrations.manage")
   const filtered = !!(q || status || source || eventId || contactId)
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || contact.email || "–" : null
@@ -206,7 +207,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
           },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {editId && UUID.test(editId) && <PaymentSheet t={t} ctx={ctx} orderId={editId} error={param(sp, "error")} ok={param(sp, "ok")} />}
 

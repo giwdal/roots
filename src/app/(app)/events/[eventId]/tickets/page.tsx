@@ -25,7 +25,7 @@ import type { T } from "@/i18n/translate"
 import { getContext, requirePerm } from "@/lib/context"
 import type { Tables } from "@/lib/supabase/types"
 import { toLocalInput } from "@/lib/time"
-import { pageParam, param, siteUrl, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, siteUrl, withParams } from "@/lib/url"
 import { posMethods, posReaders } from "@/payments/pos"
 import { DOOR_METHODS, readDoor } from "@/tickets/door-fields"
 import { priceInput } from "@/tickets/price"
@@ -54,16 +54,17 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
     .trim()
   const status = STATUSES.find((s) => s === param(sp, "status"))
   const page = pageParam(sp)
+  const size = pageSize(sp)
 
   let list = ctx.supabase
     .from("tickets")
-    .select("id, code, holder_name, status, created_at, checked_in_at, order_id, ticket_types(name), pay_orders(customer_email, customer_name)")
+    .select("id, code, holder_name, status, created_at, checked_in_at, order_id, ticket_types(name), pay_orders(customer_email, customer_name)", { count: "exact" })
     .eq("event_id", eventId)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   list = status ? list.eq("status", status) : list.neq("status", "reserved")
   if (q) list = list.or(`code.ilike.%${q}%,holder_name.ilike.%${q}%`)
-  const [{ data: ev }, { data: types }, { data: tickets }, { data: avail }, { data: counts }, { data: tiers }, { data: codes }, { data: memberTypes }] = await Promise.all([
+  const [{ data: ev }, { data: types }, { data: tickets, count }, { data: avail }, { data: counts }, { data: tiers }, { data: codes }, { data: memberTypes }] = await Promise.all([
     ctx.supabase.from("events").select("id, title, slug, status, starts_at, ticket_names, max_tickets_per_order, show_code_field, waitlist").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     ctx.supabase.from("ticket_types").select("*").eq("event_id", eventId).order("position").order("price"),
     list,
@@ -90,7 +91,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
   const used = (key: "tier_id" | "code_id", id: string) => counts?.filter((c) => c[key] === id).length ?? 0
   const shopUrl = siteUrl(ctx.org.slug, `/e/${ev.slug}`, ctx.org.site_domain)
   const codeUrl = (c: Code) => `${shopUrl}?code=${encodeURIComponent(c.code)}`
-  const rows = tickets?.slice(0, PAGE_SIZE) ?? []
+  const rows = tickets?.slice(0, size) ?? []
   const typeTiers = (id: string) => tiers?.filter((r) => r.type_id === id) ?? []
 
   return (
@@ -241,7 +242,7 @@ export default async function EventTickets({ params, searchParams }: PageProps<"
               },
             ]}
           />
-          <Pager sp={sp} page={page} hasNext={(tickets?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+          <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
         </Section>
 
         <Waitlist t={t} ctx={ctx} eventId={eventId} canManage={canManage} />

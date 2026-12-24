@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { createForm, restoreForm } from "./actions"
 import { FormBadge, SubmissionBadge } from "./badges"
 
@@ -172,17 +172,18 @@ function ViewSwitch({ t, sp, submissions }: { t: Awaited<ReturnType<typeof getT>
 
 async function AllSubmissions({ ctx, t, sp, q }: { ctx: Awaited<ReturnType<typeof requirePerm>>; t: Awaited<ReturnType<typeof getT>>; sp: Record<string, string | string[] | undefined>; q?: string }) {
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const state = SUB_STATUSES.find((s) => s === param(sp, "state"))
   let query = ctx.supabase
     .from("form_submissions")
-    .select("id, form_id, email, status, created_at, data, forms(title)")
+    .select("id, form_id, email, status, created_at, data, forms(title)", { count: "exact" })
     .eq("org_id", ctx.org.id)
     .order("created_at", { ascending: false })
-    .range(...pageRange(page))
+    .range(...pageRange(page, size))
   if (state) query = query.eq("status", state)
   if (q) query = query.ilike("email", `%${q}%`)
-  const { data } = await query
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const { data, count } = await query
+  const rows = data?.slice(0, size) ?? []
   const name = (d: unknown) => {
     const c = (d as Submission).contact
     return [c?.first_name, c?.last_name].filter(Boolean).join(" ") || c?.company || c?.email || "–"
@@ -207,7 +208,7 @@ async function AllSubmissions({ ctx, t, sp, q }: { ctx: Awaited<ReturnType<typeo
           { header: t("forms.status"), cell: (r) => <SubmissionBadge t={t} status={r.status} /> },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
     </Page>
   )
 }

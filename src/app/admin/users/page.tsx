@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePlatformAdmin } from "@/lib/context"
-import { pageParam, param, withParams } from "@/lib/url"
+import { pageParam, pageSize, param, withParams } from "@/lib/url"
 import { deleteUser, removeMembership, setSuperadmin, updateProfile } from "./actions"
 import { SubmitButton } from "@/components/submit-button"
 
@@ -22,12 +22,13 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/use
   const sp = await searchParams
   const q = param(sp, "q")?.replace(/[%,()*]/g, "").trim()
   const page = pageParam(sp)
+  const size = pageSize(sp)
   const editId = param(sp, "edit")
 
-  let query = supabase.rpc("admin_users").order("created_at", { ascending: false }).range(...pageRange(page))
+  let query = supabase.rpc("admin_users", undefined, { count: "exact" }).order("created_at", { ascending: false }).range(...pageRange(page, size))
   if (q) query = query.or(`email.ilike.%${q}%,full_name.ilike.%${q}%`)
-  const { data } = await query
-  const rows = data?.slice(0, PAGE_SIZE) ?? []
+  const { data, count } = await query
+  const rows = data?.slice(0, size) ?? []
 
   return (
     <Page>
@@ -56,7 +57,7 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/use
           { header: t("common.created"), phone: false, cell: (r) => t.date(r.created_at) },
         ]}
       />
-      <Pager sp={sp} page={page} hasNext={(data?.length ?? 0) > PAGE_SIZE} newer={t("common.newer")} older={t("common.older")} />
+      <Pager sp={sp} page={page} total={count ?? 0} size={size} perPage={t("common.perPage")} newer={t("common.newer")} older={t("common.older")} />
 
       {editId && <EditUser t={t} userId={editId} error={param(sp, "error")} ok={param(sp, "ok")} />}
     </Page>

@@ -1814,7 +1814,7 @@
     "memberSince": "Member since {date}",
     "noMembership": "Not a member.",
     "team": {
-      "title": "Team access",
+      "title": "roots access",
       "hasAccess": "Has access to the app",
       "unlink": "Unlink",
       "pick": "Pick a team member …",

@@ -1814,7 +1814,7 @@
     "memberSince": "Mitglied seit {date}",
     "noMembership": "Kein Mitglied.",
     "team": {
-      "title": "Teamzugang",
+      "title": "roots Zugang",
       "hasAccess": "Hat Zugang zur App",
       "unlink": "Verknüpfung lösen",
       "pick": "Teammitglied wählen …",

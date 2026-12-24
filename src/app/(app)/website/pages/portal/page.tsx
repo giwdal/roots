@@ -4,6 +4,7 @@ import { AutoSave } from "@/app/(app)/website/autosave"
 import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { param, siteUrl } from "@/lib/url"
+import { PORTAL_SECTIONS } from "@/portal/sections"
 import { loadSite } from "@/site/server"
 import { saveWebsiteDraft } from "../../actions"
 import { Preview, PublishBar } from "../../publish-bar"
@@ -16,6 +17,8 @@ export default async function PortalPage({ searchParams }: PageProps<"/website/p
   const t = await getT()
   const sp = await searchParams
   const site = await loadSite(ctx.supabase, ctx.org.id)
+  const tabs = PORTAL_SECTIONS.filter((x) => ctx.modules.has(x.module)).flatMap((x) => x.tabs)
+  const hidden = new Set(site.draft.theme.portal_hidden)
   return (
     <>
       <PageHeader crumbs={[{ label: t("website.pages.nav"), href: "/website/pages" }, { label: t("website.pages.portal") }]} title={t("website.pages.portal")} description={t("website.portal.intro")} />
@@ -26,6 +29,17 @@ export default async function PortalPage({ searchParams }: PageProps<"/website/p
           <input type="hidden" name="back" value="/website/pages/portal" />
           <FormCard title={t("website.portal.welcome")} description={t("website.portal.hint")}>
             <HtmlEditor name="portal_html" kind="portal" rows={14} defaultValue={site.draft.portal_html ?? ""} />
+          </FormCard>
+          <FormCard title={t("website.portal.tabs")} description={t("website.portal.tabsHint")}>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {tabs.map((x) => (
+                <label key={x.key} className="flex min-h-8 items-center gap-2 text-sm">
+                  <input type="hidden" name="portal_tab" value={x.key} />
+                  <input type="checkbox" name="portal_show" value={x.key} defaultChecked={!hidden.has(x.key)} className="size-4 accent-primary" />
+                  {t.dynamic(x.label)}
+                </label>
+              ))}
+            </div>
           </FormCard>
           <AutoSave />
         </form>

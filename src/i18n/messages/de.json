@@ -3278,6 +3278,14 @@
       "one": "{count} aktive Mitgliedschaft",
       "other": "{count} aktive Mitgliedschaften"
     },
+    "endedCount": {
+      "one": "{count} ausgetreten",
+      "other": "{count} ausgetreten"
+    },
+    "allCount": {
+      "one": "{count} Mitgliedschaft",
+      "other": "{count} Mitgliedschaften"
+    },
     "new": "Neue Mitgliedschaft",
     "create": "Aufnehmen",
     "noTypes": "Lege zuerst eine Mitgliedsart an (z. B. Vollmitglied, ermäßigt).",
@@ -3292,6 +3300,7 @@
     "noMatch": "Keine Mitgliedschaften gefunden.",
     "empty": "Noch keine Mitgliedschaften.",
     "name": "Name",
+    "noCol": "Nr.",
     "numberShort": "Nr. {number}",
     "type": "Mitgliedsart",
     "since": "Mitglied seit",
@@ -7332,6 +7341,8 @@
     "portal": {
       "intro": "Oben im Mitgliederbereich, wenn jemand angemeldet ist: z. B. Begrüßung, Neuigkeiten, Links. Darunter folgen die Bereiche eurer Module (Mitgliedschaft, Tickets, Kurse …) – jeweils nur für die, die es betrifft.",
       "welcome": "Willkommensbereich",
+      "tabs": "Tabs",
+      "tabsHint": "Was Mitglieder im Mitgliederbereich sehen. Ein Tab erscheint ohnehin nur bei Personen, für die es dort etwas gibt.",
       "hint": "HTML + <style>; {{person.first_name}} ist der Vorname der angemeldeten Person. Leer = kein Willkommensbereich. Skripte werden entfernt.",
       "fields": "{{person.first_name}}, {{person.name}}, {{org.name}}, {{org.url}}.",
       "tabsHere": "Hier folgen die Bereiche des Mitgliederbereichs (Karte, Mitgliedschaft, Tickets, Kurse …)."

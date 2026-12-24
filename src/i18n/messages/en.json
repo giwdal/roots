@@ -3278,6 +3278,14 @@
       "one": "{count} active membership",
       "other": "{count} active memberships"
     },
+    "endedCount": {
+      "one": "{count} left",
+      "other": "{count} left"
+    },
+    "allCount": {
+      "one": "{count} membership",
+      "other": "{count} memberships"
+    },
     "new": "New membership",
     "create": "Add member",
     "noTypes": "First add a membership type (e.g. full member, reduced).",
@@ -3292,6 +3300,7 @@
     "noMatch": "No memberships found.",
     "empty": "No memberships yet.",
     "name": "Name",
+    "noCol": "No.",
     "numberShort": "No. {number}",
     "type": "Membership type",
     "since": "Member since",
@@ -7332,6 +7341,8 @@
     "portal": {
       "intro": "At the top of the member area when someone is signed in: e.g. greeting, news, links. Below come your modules' sections (membership, tickets, courses …) – each only for those it concerns.",
       "welcome": "Welcome area",
+      "tabs": "Tabs",
+      "tabsHint": "What people see in the member area. A tab only shows for people who have something there anyway.",
       "hint": "HTML + <style>; {{person.first_name}} is the signed-in person's first name. Empty = no welcome area. Scripts are removed.",
       "fields": "{{person.first_name}}, {{person.name}}, {{org.name}}, {{org.url}}.",
       "tabsHere": "The member area's sections follow here (card, membership, tickets, courses …)."

@@ -24,6 +24,8 @@ function readForm(fd: FormData) {
     }
   }
   if (fd.has("theme.mode")) input.theme = Object.fromEntries([...fd.entries()].filter(([k]) => k.startsWith("theme.")).map(([k, v]) => [k.slice(6), String(v)]))
+  // Mitgliederbereich: ticked = shown, so the hidden tabs are the listed ones without a tick.
+  if (fd.has("portal_tab")) input.portal_hidden = fd.getAll("portal_tab").map(String).filter((k) => !fd.getAll("portal_show").includes(k))
   return input
 }
 

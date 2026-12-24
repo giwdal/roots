@@ -24,11 +24,17 @@ export type Theme = {
   font_body?: string // FONTS key
   font_heading?: string
   radius?: keyof typeof RADII
+  portal_hidden?: string[] // member area tabs the org doesn't show (keys of PORTAL_SECTIONS tabs)
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
 const hex = (v: unknown) => (typeof v === "string" && HEX.test(v.trim()) ? v.trim().toLowerCase() : undefined)
 const font = (v: unknown) => (FONTS.some((f) => f.key === v) ? (v as string) : undefined)
+
+const portalHidden = (v: unknown) => {
+  const keys = Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && /^[a-z_]{1,30}$/.test(x)))].slice(0, 30) : []
+  return keys.length ? keys : undefined
+}
 
 /** Unknown input → a clean theme (unknown or invalid values are dropped). */
 export function readTheme(input: unknown): Theme {
@@ -42,6 +48,7 @@ export function readTheme(input: unknown): Theme {
     font_body: font(t.font_body),
     font_heading: font(t.font_heading),
     radius: typeof t.radius === "string" && t.radius in RADII ? (t.radius as Theme["radius"]) : undefined,
+    portal_hidden: portalHidden(t.portal_hidden),
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Theme
 }

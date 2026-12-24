@@ -1,14 +1,15 @@
 import { cn } from "@/lib/utils"
 import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { withParams, type SearchParams } from "@/lib/url"
 
 // `phone`: how the column shows in the phone list — "meta" (default: inline in the muted line under the title),
 // "end" (right side of the row; default for right-aligned columns like amounts) or false (left out on phones).
+// `sort`: the header is a link that sorts by this column (`href` = the list sorted by it, `dir` = how it is sorted now).
 // `table: false` = only in the phone list (a compact stand-in for wider table columns), not in the table from md.
-export type Column<R> = { header: string; cell: (row: R) => React.ReactNode; className?: string; phone?: "meta" | "end" | false; table?: false }
+export type Column<R> = { header: string; cell: (row: R) => React.ReactNode; className?: string; phone?: "meta" | "end" | false; table?: false; sort?: { href: string; dir?: "asc" | "desc" } }
 
 const blank = (v: React.ReactNode) => v == null || v === false || v === "" || v === "–"
 
@@ -43,7 +44,7 @@ export function DataTable<R>({
       <ul className="divide-y overflow-hidden rounded-xl border bg-card md:hidden">
         {rows.map((row) => {
           const href = rowHref?.(row)
-          const [first, ...rest] = columns
+          const [first, ...rest] = columns.filter((c) => c.phone !== false) // the title is the first column phones show
           // Right-aligned columns (money, counts) go to the right side by default, the rest into the muted line.
           const place = (c: Column<R>) => c.phone ?? (c.className?.includes("text-right") ? "end" : "meta")
           const meta = rest.filter((c) => place(c) === "meta").map((c) => c.cell(row)).filter((v) => !blank(v))
@@ -87,7 +88,14 @@ export function DataTable<R>({
               )}
               {cols.map((c, i) => (
                 <TableHead key={i} className={c.className}>
-                  {c.header}
+                  {c.sort ? (
+                    <Link href={c.sort.href} scroll={false} aria-sort={c.sort.dir === "asc" ? "ascending" : c.sort.dir === "desc" ? "descending" : undefined} className="inline-flex items-center gap-1 hover:text-foreground [&_svg]:size-3.5">
+                      {c.header}
+                      {c.sort.dir === "asc" ? <ArrowUpIcon /> : c.sort.dir === "desc" ? <ArrowDownIcon /> : null}
+                    </Link>
+                  ) : (
+                    c.header
+                  )}
                 </TableHead>
               ))}
             </TableRow>

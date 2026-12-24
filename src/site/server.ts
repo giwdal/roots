@@ -70,7 +70,11 @@ export async function loadSite(db: Db, orgId: string) {
 /** Changes the draft (only the given parts). Nothing is public until publishSite(). */
 export async function saveDraft(db: Db, orgId: string, input: Record<string, unknown>) {
   const { draft } = await loadSite(db, orgId)
-  const next = { ...draft, ...readContent(input) }
+  const content = readContent(input)
+  // The member area's hidden tabs live in the theme: the brand form doesn't carry them (kept), the portal page sends only them.
+  if (content.theme) content.theme.portal_hidden ??= draft.theme.portal_hidden
+  if ("portal_hidden" in input) content.theme = readTheme({ ...(content.theme ?? draft.theme), portal_hidden: input.portal_hidden })
+  const next = { ...draft, ...content }
   return db.from("org_sites").upsert({ org_id: orgId, draft: next as never }, { onConflict: "org_id" }).select("org_id").single()
 }
 

@@ -3027,6 +3027,11 @@ isOneToOne: false
 "link_contact_user":
 { Args: { "p_org": string,"p_user": string }; Returns: undefined
                            },
+"member_counts":
+{ Args: { "p_org": string }; Returns: {
+              "active": number,"ended": number,"total": number,"type_id": string
+            }[]
+                           },
 "member_door":
 { Args: { "p_admit"?: boolean,"p_code": string,"p_contact"?: string,"p_event": string,"p_override"?: boolean }; Returns: Json
                            },

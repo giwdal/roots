@@ -27,6 +27,8 @@ import { matchWords } from "@/lib/search-words"
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 
+const SORTS = { joined: "number", no: "member_no", name: "contacts(last_name)", since: "starts_on" } as const
+
 export default async function MembersPage({ searchParams }: PageProps<"/members">) {
   const ctx = await requirePerm("members.view")
   const t = await getT()
@@ -45,12 +47,17 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   if (editId && /^[0-9a-f-]{36}$/.test(editId)) redirect(`/members/${editId}`)
   if (param(sp, "new")) redirect(`/members/new${param(sp, "contact") ? `?contact=${param(sp, "contact")}` : ""}`) // old drawer link
   const now = today()
+  // ?sort=no|name|since, "-" in front = descending. Default: the order members joined (internal number).
+  const sortParam = param(sp, "sort") ?? ""
+  const sortDesc = sortParam.startsWith("-")
+  const sortKey = (["no", "name", "since"] as const).find((k) => k === sortParam.replace(/^-/, "")) ?? "joined"
+  const sortBy = (k: "no" | "name" | "since") => ({ href: `/members${withParams(sp, { sort: sortKey === k && !sortDesc ? `-${k}` : k, page: undefined })}`, dir: sortKey === k ? (sortDesc ? ("desc" as const) : ("asc" as const)) : undefined })
 
   let query = ctx.supabase
     .from("memberships")
     .select("id, number, member_no, starts_on, ends_on, paused_from, paused_until, type_id, fee_interval, contact_id, contacts!inner(first_name, last_name, company, email, user_id)")
     .eq("org_id", ctx.org.id)
-    .order("number")
+    .order(SORTS[sortKey], { ascending: !sortDesc })
     .range(...pageRange(page))
   query = status === "trash" ? query.not("deleted_at", "is", null) : query.is("deleted_at", null)
   if (status === "active") query = query.or(`ends_on.is.null,ends_on.gte.${now}`)
@@ -58,15 +65,21 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
   if (typeFilter) query = query.eq("type_id", typeFilter)
   if (payFilter) query = query.eq("payment_method", payFilter)
   if (q) query = matchWords(query, q, CONTACT_SEARCH, { referencedTable: "contacts" })
-  const [{ data }, { data: types }, { count: activeCount }, { count: anyCount }] = await Promise.all([
+  const [{ data }, { data: types }, { data: perType }] = await Promise.all([
     query,
     ctx.supabase.from("membership_types").select(TYPE_COLS).eq("org_id", ctx.org.id).order("name"),
-    ctx.supabase.from("memberships").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).is("deleted_at", null).lte("starts_on", now).or(`ends_on.is.null,ends_on.gte.${now}`),
-    ctx.supabase.from("memberships").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).is("deleted_at", null),
+    ctx.supabase.rpc("member_counts", { p_org: ctx.org.id }),
   ])
+  // Counts for the header and the type filter follow the Aktiv / Ausgetreten / Alle switch.
+  const countKey = status === "ended" ? "ended" : status === "all" ? "total" : "active"
+  const sum = (k: "active" | "ended" | "total") => (perType ?? []).reduce((n, x) => n + x[k], 0)
+  const anyCount = sum("total")
   // One row per person: the newest membership of each contact on this page; their other periods fold out under the name.
   // ponytail: grouping per page, a person whose periods straddle a page break shows on both pages.
-  const rows = [...new Map((data?.slice(0, PAGE_SIZE) ?? []).sort((a, b) => b.starts_on.localeCompare(a.starts_on)).reverse().map((m) => [m.contact_id, m])).values()].sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+  // Map keeps the first position of a key, so the rows stay in the order the query sorted them.
+  const newest = new Map<string, NonNullable<typeof data>[number]>()
+  for (const m of data?.slice(0, PAGE_SIZE) ?? []) if (!newest.has(m.contact_id) || m.starts_on > newest.get(m.contact_id)!.starts_on) newest.set(m.contact_id, m)
+  const rows = [...newest.values()]
   const [{ data: others }, { data: fees }] =
     rows.length && status !== "trash"
       ? await Promise.all([
@@ -89,7 +102,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
       <PageHeader
         area="members"
         title={status === "trash" ? `${t("membership.tabs.members")} · ${t("membership.filters.trash")}` : t("membership.tabs.members")}
-        meta={t("membership.activeCount", { count: activeCount ?? 0 })}
+        meta={status === "trash" ? undefined : t(`membership.${countKey === "total" ? "all" : countKey}Count`, { count: sum(countKey) })}
         settings={canManage && { href: "/members/settings", label: t("common.settings") }}
         menu={
           <ActionsMenu>
@@ -120,7 +133,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
               items={(["active", "ended", "all"] as const).map((s) => ({ href: `/members${withParams(sp, { status: s === "active" ? undefined : s, page: undefined })}`, current: s === status, label: t(`membership.filters.${s}`) }))}
             />
           )}
-          {(types?.length ?? 0) > 1 && <FilterMenu param="type" label={t("membership.type")} options={(types ?? []).map((x) => ({ value: x.id, label: x.name }))} />}
+          {(types?.length ?? 0) > 1 && <FilterMenu param="type" label={t("membership.type")} options={(types ?? []).map((x) => ({ value: x.id, label: trash ? x.name : `${x.name} (${perType?.find((c) => c.type_id === x.id)?.[countKey] ?? 0})` }))} />}
           <FilterMenu param="pay" label={t("membership.paymentMethod")} options={PAYMENT_METHODS.map((p) => ({ value: p, label: t.dynamic(`membership.paymentMethods.${p}`) }))} />
         </ListToolbar>
       )}
@@ -164,8 +177,10 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
           )
         }
         columns={[
+          { header: t("membership.noCol"), cell: (r) => <span className="tabular-nums">{r.member_no ?? ""}</span>, className: "w-32 whitespace-nowrap", phone: false, sort: sortBy("no") },
           {
             header: t("membership.name"),
+            sort: sortBy("name"),
             cell: (r) => (
               <span className="grid">
                 <span className="font-medium">
@@ -176,7 +191,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
                     </Badge>
                   )}
                 </span>
-                <span className="text-xs text-muted-foreground">{t("membership.numberShort", { number: r.member_no ?? "" })}</span>
+                <span className="text-xs text-muted-foreground md:hidden">{t("membership.numberShort", { number: r.member_no ?? "" })}</span>
                 {earlier(r).length > 0 && (
                   <details className="relative z-10 text-xs text-muted-foreground">
                     <summary className="cursor-pointer select-none hover:text-foreground">{t("membership.otherPeriods", { count: earlier(r).length })}</summary>
@@ -195,7 +210,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
             ),
           },
           { header: t("membership.type"), cell: (r) => typeName(r.type_id) },
-          { header: t("membership.since"), cell: (r) => t.date(r.starts_on), className: "whitespace-nowrap", phone: false },
+          { header: t("membership.since"), cell: (r) => t.date(r.starts_on), className: "whitespace-nowrap", phone: false, sort: sortBy("since") },
           { header: t("membership.status"), cell: (r) => <MemberStateBadge t={t} m={r} now={now} /> },
           {
             header: t("membership.paidUntilCol"),

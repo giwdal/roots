@@ -1,3 +1,4 @@
+import { readTheme } from "@/site/theme"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
@@ -73,7 +74,9 @@ async function PortalBody({
   const on = PORTAL_SECTIONS.filter((x) => enabled.has(x.module))
   const shown = await Promise.all(on.map((x) => (x.show ? x.show(org.id, me.contact.id) : true)))
   const sections = on.filter((_, i) => shown[i])
-  const tabs = sections.flatMap((x) => x.tabs)
+  // Tabs the org switched off (Website → Seiten → Mitgliederbereich).
+  const hidden = new Set(readTheme(siteData?.theme).portal_hidden)
+  const tabs = sections.flatMap((x) => x.tabs).filter((x) => !hidden.has(x.key))
   const tab = tabs.find((x) => x.key === param(sp, "tab"))?.key ?? tabs[0]?.key ?? ""
   return (
     <div className="grid gap-6 pb-24">

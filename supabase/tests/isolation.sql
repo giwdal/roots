@@ -309,6 +309,11 @@ begin
   exception when insufficient_privilege then null; end;
   select count(*) into n from public.orgs where id = org_a;                  assert n = 1, 'anon resolves a live org';
   reset role;
+  update public.events set members_only = true where org_id = org_a;
+  set local role anon;
+  select count(*) into n from public.events where org_id = org_a;            assert n = 0, 'anon sees a members-only event';
+  reset role;
+  update public.events set members_only = false where org_id = org_a;
   delete from public.org_modules where org_id = org_a and module_key = 'events';
   set local role anon;
   select count(*) into n from public.events where org_id = org_a;            assert n = 0, 'module off hides public events';

@@ -7,7 +7,11 @@ import { readEventLinks } from "@/site/blocks"
 import { getT } from "@/i18n/server"
 import type { Metadata } from "next"
 import { imageUrl, imageUrlOn } from "@/lib/images"
-import { cachedEvent, cachedSite } from "@/lib/public-cache"
+import { cachedEvent, cachedSite, membersEvent } from "@/lib/public-cache"
+import { getPortalContact } from "@/portal/session"
+import { isActiveMember } from "@/portal/sections/tickets"
+import { PortalLoginForm } from "@/portal/login-form"
+import { readTheme } from "@/site/theme"
 import { getSite } from "../../data"
 import { TemplatedEvent, Timetable } from "./event-view"
 import { MemberTickets, TicketShop } from "./shop"
@@ -36,7 +40,14 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
   const waitlist = param(sp, "w")?.trim().slice(0, 64) || null
   const s = await getSite(site)
   if (!s) notFound()
-  const [e, siteData] = await Promise.all([cachedEvent(s.org.id, slug), cachedSite(s.org.id)])
+  const [open, siteData] = await Promise.all([cachedEvent(s.org.id, slug), cachedSite(s.org.id)])
+  // Not public: maybe an event only members see. Members get the page, everyone else the sign-in gate.
+  const closed = open ? null : await membersEvent(s.org.id, slug)
+  if (closed) {
+    const me = await getPortalContact(s.org.id)
+    if (!me || !(await isActiveMember(s.org.id, me.contact.id))) return <MembersGate site={site} slug={slug} org={s.org.name} signedIn={!!me} sent={!!param(sp, "sent")} join={readTheme(siteData?.theme).join_url} />
+  }
+  const e = open ?? closed
   if (!e) notFound()
   const shop = () =>
     e.status === "published" ? (
@@ -91,4 +102,27 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
 }
 
 // Reads session/URL at request time; no static shell needed yet (see AGENTS.md › Cache Components).
+// An event only members see, opened by someone who isn't signed in (or has no running membership): no title, no details.
+async function MembersGate({ site, slug, org, signedIn, sent, join }: { site: string; slug: string; org: string; signedIn: boolean; sent: boolean; join?: string }) {
+  const t = await getT()
+  return (
+    <main className="site-event-page mx-auto grid max-w-md gap-4 px-4 py-16">
+      <p className="text-sm text-muted-foreground">{org}</p>
+      <h1 className="font-heading text-2xl font-semibold">{t("site.membersEvent.title")}</h1>
+      {signedIn ? (
+        <p className="text-muted-foreground">{t("portal.tickets.membersOnly")}</p>
+      ) : sent ? (
+        <p className="rounded-lg border bg-muted px-4 py-3 text-sm">{t("portal.linkSent")}</p>
+      ) : (
+        <PortalLoginForm site={site} id="members-event-email" intro={t("shop.members.loginIntro")} event={slug} />
+      )}
+      {join && (
+        <a href={join.startsWith("/") ? sitePath(site, join) : join} className="text-sm font-medium underline underline-offset-4">
+          {t("shop.members.join")}
+        </a>
+      )}
+    </main>
+  )
+}
+
 export const instant = false

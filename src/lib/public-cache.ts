@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin"
 // Public pages of an org (event and form pages) read their data through cached functions, so a
 // visit costs no database round trip. Everything public of one org shares one tag; any change to it calls
 // refreshPublic(orgId) (from Server Actions) for an immediate update; without it data is at most ~1 minute old
@@ -26,17 +27,29 @@ export async function cachedOrg(slug: string) {
   return data
 }
 
+const EVENT_COLS = "id, slug, title, status, starts_at, ends_at, venue_name, venue_address, description, image_path, max_tickets_per_order, links, show_code_field, waitlist, show_lineup, show_times"
+
 export async function cachedEvent(orgId: string, slug: string) {
   "use cache"
   cacheLife("minutes")
   cacheTag(publicTag(orgId))
   const { data } = await createPublicClient()
     .from("events")
-    .select("id, slug, title, status, starts_at, ends_at, venue_name, venue_address, description, image_path, max_tickets_per_order, links, show_code_field, waitlist, show_lineup, show_times")
+    .select(EVENT_COLS)
     .eq("org_id", orgId)
     .eq("slug", slug)
     .eq("listed", true) // not public = no public page (the door, tickets and the member area still work)
     .maybeSingle()
+  return data
+}
+
+/**
+ * An event only members see (events.members_only): anonymous reads never return it, so this loads it with the service
+ * role. The caller shows it only to a person signed in to the member area with a running membership; everyone else
+ * gets the sign-in gate (no title, no details). Not cached: it is rare and must not outlive a switch back.
+ */
+export async function membersEvent(orgId: string, slug: string) {
+  const { data } = await createAdminClient().from("events").select(EVENT_COLS).eq("org_id", orgId).eq("slug", slug).eq("listed", true).eq("members_only", true).in("status", ["published", "cancelled"]).is("deleted_at", null).maybeSingle()
   return data
 }
 

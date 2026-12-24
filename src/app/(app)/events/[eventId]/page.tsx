@@ -240,15 +240,16 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   ]
 
   // Öffentliche Seite: who sees it, what it shows, where it is.
+  const visibility = !ev.listed ? "none" : ev.members_only ? "members" : "public"
   const publicItems = [
-    prop("listed", t("eventsPage.visibility"), String(ev.listed), {
+    prop("visibility", t("eventsPage.visibility"), visibility, {
       kind: "choice",
       required: true,
       options: [
-        { value: "true", label: t("eventsPage.visibilityListed") },
-        { value: "false", label: t("eventsPage.visibilityLink") },
+        { value: "public", label: t("eventsPage.visibilityListed") },
+        ...(ctx.modules.has("members") || visibility === "members" ? [{ value: "members", label: t("eventsPage.visibilityMembers") }] : []),
+        { value: "none", label: t("eventsPage.visibilityLink") },
       ],
-      display: t(ev.listed ? "eventsPage.visibilityListed" : "eventsPage.visibilityLink"),
     }),
     yesNo("show_lineup"),
     yesNo("show_times"),

@@ -133,6 +133,7 @@
     "mailNote": "The link is valid for 7 days."
   },
   "site": {
+    "membersEvent": { "title": "This event is for members only" },
     "comingSoon": "This organisation's public pages will live here.",
     "upcoming": "Upcoming events",
     "noEvents": "No events planned right now.",
@@ -1752,13 +1753,13 @@
       "title": "Access",
       "types": "Ticket types"
     },
-    "badgeLinkOnly": "Published · link only",
+    "badgeLinkOnly": "Published · no public page",
     "defaultMail": "Default mail",
     "mailsSection": "Emails",
     "publicSection": "Public page",
     "time": "Time",
     "visibility": "Visibility",
-    "visibilityLink": "Link only · not in the event list",
+    "visibilityLink": "No public page", "visibilityMembers": "Members only · after signing in",
     "visibilityListed": "Public · in the event list",
     "whenWhere": "When & where"
   },

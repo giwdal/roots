@@ -45,8 +45,8 @@ export async function cachedEvent(orgId: string, slug: string) {
 
 /**
  * An event only members see (events.members_only): anonymous reads never return it, so this loads it with the service
- * role. The caller shows it only to a person signed in to the member area with a running membership; everyone else
- * gets the sign-in gate (no title, no details). Not cached: it is rare and must not outlive a switch back.
+ * role. The caller shows it only to a person signed in to the member area with a running membership; for everyone
+ * else it doesn't exist (404). Not cached: it is rare and must not outlive a switch back.
  */
 export async function membersEvent(orgId: string, slug: string) {
   const { data } = await createAdminClient().from("events").select(EVENT_COLS).eq("org_id", orgId).eq("slug", slug).eq("listed", true).eq("members_only", true).in("status", ["published", "cancelled"]).is("deleted_at", null).maybeSingle()

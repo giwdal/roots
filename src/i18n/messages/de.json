@@ -133,7 +133,6 @@
     "mailNote": "Der Link ist 7 Tage gültig."
   },
   "site": {
-    "membersEvent": { "title": "Dieses Event ist nur für Mitglieder" },
     "comingSoon": "Hier entstehen die öffentlichen Seiten dieser Organisation.",
     "upcoming": "Kommende Events",
     "noEvents": "Gerade sind keine Events geplant.",

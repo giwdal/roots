@@ -182,7 +182,7 @@ export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: {
             <div id="member-tickets-login" popover="auto" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-black/40">
               <div className="grid gap-3">
                 <h2 className="font-heading text-xl font-semibold">{t("site.portalDefault")}</h2>
-                <PortalLoginForm site={site} id="member-tickets-email" event={slug} />
+                <PortalLoginForm site={site} id="member-tickets-email" intro={t("shop.members.loginIntro")} event={slug} />
               </div>
             </div>
           </>

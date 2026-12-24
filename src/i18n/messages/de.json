@@ -2182,7 +2182,7 @@
     "memberTypesAll": "Alle Mitgliedsarten"
   },
   "shop": {
-    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es für Mitglieder, zum Preis deiner Mitgliedschaft. Melde dich an, dann kannst du hier kaufen.", "none": "Für deine Mitgliedschaft gibt es hier gerade kein Ticket.", "signIn": "Anmelden", "join": "Mitglied werden", "open": "Zu den Tickets"},
+    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es für Mitglieder, zum Preis deiner Mitgliedschaft. Melde dich an, dann kannst du hier kaufen.", "none": "Für deine Mitgliedschaft gibt es hier gerade kein Ticket.", "loginIntro": "Melde dich mit der E-Mail-Adresse an, die du bei deiner Mitgliedschaft angegeben hast. Du bekommst den Anmeldelink per Mail.", "signIn": "Anmelden", "join": "Mitglied werden", "open": "Zu den Tickets"},
     "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",

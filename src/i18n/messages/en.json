@@ -2182,7 +2182,7 @@
     "memberTypesAll": "All membership types"
   },
   "shop": {
-    "members": {"title": "Tickets for members", "text": "Tickets for this event are for members, at your membership's price. Sign in, then you can buy here.", "none": "There is no ticket for your membership here right now.", "signIn": "Sign in", "join": "Become a member", "open": "Go to tickets"},
+    "members": {"title": "Tickets for members", "text": "Tickets for this event are for members, at your membership's price. Sign in, then you can buy here.", "none": "There is no ticket for your membership here right now.", "loginIntro": "Sign in with the email address you used when you signed up for your membership. We'll send you the sign-in link.", "signIn": "Sign in", "join": "Become a member", "open": "Go to tickets"},
     "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",

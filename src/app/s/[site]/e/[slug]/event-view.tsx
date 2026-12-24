@@ -1,4 +1,4 @@
-import parse, { type DOMNode, Element } from "html-react-parser"
+import parse, { type DOMNode, type Element } from "html-react-parser"
 import { getT } from "@/i18n/server"
 import { cachedEvent } from "@/lib/public-cache"
 import { createPublicClient } from "@/lib/supabase/server"
@@ -42,8 +42,10 @@ export async function TemplatedEvent({ site, org, e, template, shop, t }: { site
     <div className="site-page">
       {parse(html, {
         replace(node: DOMNode) {
-          if (!(node instanceof Element) || node.name !== "roots-slot") return
-          return node.attribs.name === "tickets" ? <div className="w-full">{shop}</div> : <Timetable eventId={e.id} show={e.show_lineup} times={e.show_times} />
+          // By shape, not instanceof: the parser's own domhandler copy can differ from the one this file imports.
+          const el = node as Element
+          if (el.type !== "tag" || el.name !== "roots-slot") return
+          return el.attribs.name === "tickets" ? <div className="w-full">{shop}</div> : <Timetable eventId={e.id} show={e.show_lineup} times={e.show_times} />
         },
       })}
     </div>

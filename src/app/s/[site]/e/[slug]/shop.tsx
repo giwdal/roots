@@ -35,8 +35,8 @@ export async function TicketShop({ site, slug, eventId, max, code, waitlist, cod
   const buyable = types.filter((ty) => ty.remaining !== 0 && !(ty.sales_start && new Date(ty.sales_start).getTime() > now) && !(ty.sales_end && new Date(ty.sales_end).getTime() < now))
   const preset = (buyable.find((ty) => codeValid && ty.code_applies) ?? buyable[0])?.type_id
   return (
-    <section aria-labelledby="tickets" className="site-tickets grid scroll-mt-20 gap-4 rounded-xl border p-4">
-      <h2 id="tickets" className="font-heading text-xl font-semibold">
+    <section aria-labelledby="tickets-title" className="site-tickets grid gap-4 rounded-xl border p-4">
+      <h2 id="tickets-title" className="font-heading text-xl font-semibold">
         {free ? t("shop.signupTitle") : t("shop.title")}
       </h2>
       {waitlist && (

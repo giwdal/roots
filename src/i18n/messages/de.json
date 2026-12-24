@@ -750,6 +750,7 @@
       "event_slots": "Timetable",
       "guest_lists": "Gästelisten",
       "guest_entries": "Gästelisten-Einträge",
+      "checkins": "Einlässe",
       "guest_checkins": "Gäste-Check-ins",
       "locations": "Orte",
       "staff": "Team",
@@ -2775,6 +2776,8 @@
       "ok": "Eingecheckt",
       "already": "Schon eingecheckt",
       "full": "Event ist voll",
+      "no_ticket": "Kein Ticket",
+      "no_ticketHint": "Dieses Event braucht ein Ticket. Für diese Person gibt es keins: an der Abendkasse verkaufen.",
       "not_member": "Kein Mitglied",
       "invalid": "Unbekannte Karte",
       "state": {
@@ -2884,6 +2887,8 @@
       "cashAccountHint": "Jeder Barverkauf wird dort als Einnahme gebucht.",
       "noCashAccounts": "Noch kein aktives Bargeld-Konto im Kassenbuch.",
       "reentry": "Wiedereinlass",
+      "memberEntry": "Einlass mit Mitgliedschaft",
+      "memberEntryHint": "Angehakt: Diese Mitglieder kommen mit ihrer Karte rein, ohne Ticket. Nicht angehakt: Sie brauchen ein Ticket für dieses Event; die Karte findet es an der Tür.",
       "reentryHint": "Ein schon benutztes Ticket darf nochmal rein (zählt nicht als neuer Besuch). Aus: es zeigt rot „Kein Einlass“."
     },
     "stats": {
@@ -4283,7 +4288,6 @@
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
-      "membersOnly": "Tickets gibt es hier für Mitglieder. Mit deiner E-Mail-Adresse läuft gerade keine Mitgliedschaft.",
       "limit": "Für dieses Event gibt es höchstens {max} pro Mitglied, und so viele hast du schon.",
       "forMembers": "Für Mitglieder",
       "quantity": "Anzahl",

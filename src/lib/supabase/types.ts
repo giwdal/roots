@@ -215,6 +215,56 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"checkins": {
+                  Row: {
+                    "checked_in_at": string,"checked_in_by": string | null,"contact_id": string | null,"created_at": string,"created_by": string | null,"event_id": string,"guest_entry_id": string | null,"id": string,"membership_id": string | null,"org_id": string,"override": boolean,"ticket_id": string | null,"updated_at": string,"updated_by": string | null,"via": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checked_in_at"?: string,"checked_in_by"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"event_id": string,"guest_entry_id"?: string | null,"id"?: string,"membership_id"?: string | null,"org_id": string,"override"?: boolean,"ticket_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"via": string
+                  }
+                  Update: {
+                    "checked_in_at"?: string,"checked_in_by"?: string | null,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"event_id"?: string,"guest_entry_id"?: string | null,"id"?: string,"membership_id"?: string | null,"org_id"?: string,"override"?: boolean,"ticket_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"via"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkins_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_guest_entry_id_fkey"
+      columns: ["guest_entry_id"]
+isOneToOne: false
+      referencedRelation: "guest_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_membership_id_fkey"
+      columns: ["membership_id"]
+isOneToOne: false
+      referencedRelation: "memberships"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_ticket_id_fkey"
+      columns: ["ticket_id"]
+isOneToOne: false
+      referencedRelation: "tickets"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"comments": {
                   Row: {
                     "body": string,"created_at": string,"created_by": string | null,"entity": string,"entity_id": string,"file_ids": (string)[],"id": string,"org_id": string,"updated_at": string,"updated_by": string | null

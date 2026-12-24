@@ -6,14 +6,14 @@ import { visitLimitReached, type MemberAtDoor } from "@/members/door"
 import { DoorPanel, PanelPerson, type Tone } from "./door-panel"
 
 /** Nothing to decide: active, not paused, nothing open, room left, visits left. The scanner lets such members in at once. */
-export const memberClear = (m: MemberAtDoor) => m.result === "member" && m.state === "active" && !m.paused && !m.overdue_count && !m.full && !visitLimitReached(m)
+export const memberClear = (m: MemberAtDoor) => (m.entry === false ? m.result === "member" && !!m.ticket_code : m.result === "member" && m.state === "active" && !m.paused && !m.overdue_count && !m.full && !visitLimitReached(m))
 
 // What the door needs to know about a member, as the door panel: green let in, amber decide (open dues, paused, limit,
 // full, not a member yet), red no entry (already in, ended, unknown). Used by the scanner (client) and the person
 // panel (server); `actions` = the panel's buttons, `children` = more below the facts (e.g. "Mitgliedschaft hinzufügen").
 export function MemberCard({ t, m, actions, close, children }: { t: T; m: MemberAtDoor; actions?: React.ReactNode; close?: React.ReactNode; children?: React.ReactNode }) {
   const time = (at?: string | null) => (at ? t.date(at, { timeStyle: "short" }) : "")
-  const ended = m.result === "member" && (m.state === "ended" || m.state === "none")
+  const ended = m.result === "member" && m.entry !== false && (m.state === "ended" || m.state === "none")
   const status: [Tone, React.ReactNode, string, string | undefined] | null =
     m.result === "ok"
       ? ["ok", <CheckIcon key="i" />, t("door.screen.in"), t("door.screen.inAt", { time: time(m.checked_in_at) })]
@@ -23,7 +23,9 @@ export function MemberCard({ t, m, actions, close, children }: { t: T; m: Member
           ? ["bad", <XIcon key="i" />, t("door.member.invalid"), undefined]
           : m.result === "not_member"
             ? ["warn", <UserIcon key="i" />, t("door.member.not_member"), t("door.screen.pickType")]
-            : m.result === "limit"
+            : m.result === "no_ticket"
+              ? ["bad", <XIcon key="i" />, t("door.member.no_ticket"), t("door.member.no_ticketHint")]
+              : m.result === "limit"
               ? ["warn", <UsersIcon key="i" />, t("door.member.limit"), t("door.member.limitHint")]
               : ended
                 ? ["bad", <XIcon key="i" />, t("door.screen.denied"), t.dynamic(`door.member.state.${m.state === "none" ? "ended" : m.state}`)]

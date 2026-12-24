@@ -1,10 +1,10 @@
-// Member check-in at the door (member_door() in the DB): look up by card code, member number or contact id, then let in = a used,
-// free ticket of the event's member ticket type. Shared by the scanner, the door's member tab and the API.
+// Member check-in at the door (member_door() in the DB): look up by card code, member number or contact id, then let in = a row in
+// checkins (via member) (or, where the event wants a ticket from this membership, the person's ticket is checked in). Shared by the scanner, the door's member tab and the API.
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database } from "@/lib/supabase/types"
 
 export type MemberAtDoor = {
-  result: "invalid" | "not_member" | "member" | "ok" | "already" | "limit"
+  result: "invalid" | "not_member" | "member" | "ok" | "already" | "limit" | "no_ticket"
   contact_id?: string
   code?: string | null
   code_hash?: string | null // offline list only: SHA-256 of the card code instead of the code (#37)
@@ -25,6 +25,8 @@ export type MemberAtDoor = {
   event_counts?: boolean // does this event count as a visit
   last_visit?: string | null
   checked_in_at?: string | null
+  entry?: boolean // false = this event needs a ticket from this membership type
+  ticket_code?: string | null // then: their ticket for this event, if they have one
 }
 
 /** Member codes are 12 characters (ticket codes 10), same alphabet. */
@@ -37,6 +39,7 @@ export const visitLimitReached = (m: Pick<MemberAtDoor, "visits" | "visit_limit"
 /** Offline decision, mirrors member_door(): the member to show and the queue entry to sync later (none = nobody let in). */
 export function localAdmit(m: MemberAtDoor, override: boolean, now: string): { member: MemberAtDoor; queue?: string } {
   if (m.checked_in_at) return { member: { ...m, result: "already" } }
+  if (m.entry === false) return m.ticket_code ? { member: { ...m, result: "ok", checked_in_at: now }, queue: m.ticket_code } : { member: { ...m, result: "no_ticket" } }
   if (!override && visitLimitReached(m)) return { member: { ...m, result: "limit" } }
   const member = { ...m, result: "ok" as const, checked_in_at: now, visits: (m.visits ?? 0) + (m.event_counts === false ? 0 : 1) }
   return { member, queue: `member:${m.contact_id}${override ? ":override" : ""}` }

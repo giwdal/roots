@@ -76,14 +76,20 @@ export async function admitMember(eventId: string, contactId: string, override =
   }
 }
 
-/** Scanner "Rückgängig" right after letting someone in: the ticket by its code, or the member's check-in (their member
- * ticket at this event). */
+/** Scanner "Rückgängig" right after letting someone in: the ticket by its code, or the member's check-in. */
 export async function undoScan(eventId: string, who: { code?: string; contactId?: string }): Promise<boolean> {
   const ctx = await requirePerm("tickets.scan")
   const code = String(who.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20)
   if (!/^[0-9a-f-]{36}$/.test(eventId) || (!code && !/^[0-9a-f-]{36}$/.test(who.contactId ?? ""))) return false
-  const base = ctx.supabase.from("tickets").select("id, ticket_types!inner(for_members)").eq("org_id", ctx.org.id).eq("event_id", eventId).eq("status", "used")
-  const { data } = await (code ? base.eq("code", code) : base.eq("contact_id", who.contactId!).eq("ticket_types.for_members", true).order("checked_in_at", { ascending: false }).limit(1)).maybeSingle()
+  let ticketCode = code
+  if (!code) {
+    // A member: their check-in row; without one they came in on their ticket (member_door_rows names it).
+    const { count } = await ctx.supabase.from("checkins").delete({ count: "exact" }).eq("via", "member").eq("org_id", ctx.org.id).eq("event_id", eventId).eq("contact_id", who.contactId!)
+    if (count) return refresh(), true
+    ticketCode = (await memberDoor(ctx.supabase, eventId, { contactId: who.contactId }, false).catch(() => null))?.ticket_code ?? ""
+    if (!ticketCode) return false
+  }
+  const { data } = await ctx.supabase.from("tickets").select("id").eq("org_id", ctx.org.id).eq("event_id", eventId).eq("status", "used").eq("code", ticketCode).maybeSingle()
   if (!data) return false
   try {
     await undoCheckIn(ctx.org.id, eventId, data.id)
@@ -173,6 +179,11 @@ const listHere = (fd: FormData, extra: Record<string, string> = {}) =>
   `/scan?${new URLSearchParams({ event: String(fd.get("event") ?? ""), tab: String(fd.get("tab") || "tickets"), q: String(fd.get("q") ?? ""), ...extra })}`
 
 // Door lists: check a ticket out again (let in by mistake).
+/** "Zuletzt eingelassen" → Rückgängig for a member's check-in. */
+export async function memberDoorUndo(fd: FormData) {
+  await undoScan(String(fd.get("event")), { contactId: String(fd.get("contact")) })
+}
+
 export async function ticketDoorUndo(fd: FormData) {
   const ctx = await requirePerm("tickets.scan")
   const t = await getT()

@@ -12,7 +12,7 @@ import { getT } from "@/i18n/server"
 import { getContext } from "@/lib/context"
 import { param, withParams } from "@/lib/url"
 import { memberDoor, type MemberAtDoor } from "@/members/door"
-import { guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo } from "./actions"
+import { guestCheckIn, memberDoorCheckIn, ticketDoorCancel, ticketDoorCheckIn, ticketDoorUndo, memberDoorUndo } from "./actions"
 import { Choice } from "@/components/choice"
 import { DetailList } from "@/components/detail-list"
 import { UrlSheet } from "@/components/url-sheet"
@@ -297,7 +297,7 @@ async function DoorCash({ eventId }: { eventId: string }) {
 async function loadTickets(ctx: Ctx, eventId: string, q?: string) {
   let query = ctx.supabase
     .from("tickets")
-    .select("id, code, holder_name, status, checked_in_at, contact_id, ticket_types(name, for_members), pay_orders(customer_name, paid_at)")
+    .select("id, code, holder_name, status, checked_in_at, contact_id, ticket_types(name), pay_orders(customer_name, paid_at)")
     .eq("event_id", eventId)
     .in("status", ["valid", "used", "void"])
     .order("holder_name")
@@ -332,7 +332,7 @@ function ticketRow(t: T, eventId: string, k: TicketRow, back: { tab: string; q?:
       title={ticketName(k)}
       meta={[k.ticket_types?.name, k.code].filter(Boolean).join(" · ")}
       done={k.status !== "valid"}
-      href={k.ticket_types?.for_members && back.person ? back.person : `/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", ticket: k.id, ...(back.view ? { view: back.view } : {}) })}`}
+      href={`/scan?${new URLSearchParams({ event: eventId, q: back.q ?? "", ticket: k.id, ...(back.view ? { view: back.view } : {}) })}`}
     >
       {k.status === "void" ? (
         <Badge variant="destructive">{t("tickets.statuses.void")}</Badge>
@@ -802,61 +802,56 @@ async function SalePanel({ eventId, initial, closeHref, settingsHref }: { eventI
 async function Recent({ eventId, canScan, canGuests, canMembers }: { eventId: string; canScan: boolean; canGuests: boolean; canMembers: boolean }) {
   const ctx = await getContext()
   const t = await getT()
-  const [{ data: tickets }, { data: guests }] = await Promise.all([
-    canScan
-      ? ctx.supabase
-          .from("tickets")
-          .select("id, holder_name, checked_in_at, contact_id, ticket_types(name, for_members), pay_orders(customer_name, metadata)")
-          .eq("org_id", ctx.org.id)
-          .eq("event_id", eventId)
-          .eq("status", "used")
-          .not("checked_in_at", "is", null)
-          .order("checked_in_at", { ascending: false })
-          .limit(16) // a guest's own ticket is dropped below, so read more than the 8 shown
-      : Promise.resolve({ data: [] }),
-    canGuests
-      ? ctx.supabase.from("guest_checkins").select("entry_id, checked_in_at, guest_entries(name, ticket_id, guest_lists(name))").eq("org_id", ctx.org.id).eq("event_id", eventId).order("checked_in_at", { ascending: false }).limit(8)
-      : Promise.resolve({ data: [] }),
-  ])
-  // A guest check-in also uses up the guest's own ticket: show the guest once (dedupe.ts).
-  const own = (guests ?? []).map((g) => ({ ticket_id: g.guest_entries?.ticket_id ?? null }))
-  const rows = [
-    ...withoutGuestTickets(tickets ?? [], own).map((k) => {
-      const door = (k.pay_orders?.metadata as Record<string, unknown> | null)?.door === true
+  // One list for every way in: the central check-ins (tickets and guest lists are mirrored there by the database).
+  const via = [...(canScan ? ["ticket"] : []), ...(canScan && canMembers ? ["member"] : []), ...(canGuests ? ["guest"] : [])]
+  const { data } = await ctx.supabase
+    .from("checkins")
+    .select("id, via, checked_in_at, contact_id, ticket_id, guest_entry_id, contacts(first_name, last_name, email), memberships(membership_types(name)), tickets(holder_name, ticket_types(name), pay_orders(customer_name, metadata)), guest_entries(name, guest_lists(name))")
+    .eq("org_id", ctx.org.id)
+    .eq("event_id", eventId)
+    .in("via", via)
+    .order("checked_in_at", { ascending: false })
+    .limit(8)
+  const undo = (action: (fd: FormData) => Promise<void>, fields: Record<string, string>) => (
+    <form action={action}>
+      <input type="hidden" name="event" value={eventId} />
+      {Object.entries(fields).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <SubmitButton size="sm" variant="ghost">{t("door.undo")}</SubmitButton>
+    </form>
+  )
+  const rows = (data ?? []).map((c) => {
+    const at = c.checked_in_at
+    if (c.via === "member")
       return {
-        key: `t${k.id}`,
-        // A member's check-in opens the member card, any other ticket its ticket panel.
-        href: `/scan?${new URLSearchParams(k.ticket_types?.for_members && canMembers && k.contact_id ? { event: eventId, who: k.contact_id } : { event: eventId, ticket: k.id })}`,
-        at: k.checked_in_at!,
-        title: k.holder_name ?? k.pay_orders?.customer_name ?? (door ? t("door.screen.door") : "–"),
-        meta: [k.ticket_types?.for_members ? t("door.kind.member") : door ? t("door.screen.door") : t("door.screen.tickets"), k.ticket_types?.name].filter(Boolean).join(" · "),
-        undo: (
-          <form action={ticketDoorUndo}>
-            <input type="hidden" name="event" value={eventId} />
-            <input type="hidden" name="id" value={k.id} />
-            <SubmitButton size="sm" variant="ghost">{t("door.undo")}</SubmitButton>
-          </form>
-        ),
+        key: c.id,
+        at,
+        href: `/scan?${new URLSearchParams({ event: eventId, who: c.contact_id ?? "" })}`,
+        title: [c.contacts?.first_name, c.contacts?.last_name].filter(Boolean).join(" ") || c.contacts?.email || "–",
+        meta: [t("door.kind.member"), c.memberships?.membership_types?.name].filter(Boolean).join(" · "),
+        undo: undo(memberDoorUndo, { contact: c.contact_id ?? "" }),
       }
-    }),
-    ...(guests ?? []).map((g) => ({
-      key: `g${g.entry_id}`,
-      href: `/scan?${new URLSearchParams({ event: eventId, guest: g.entry_id })}`,
-      at: g.checked_in_at,
-      title: g.guest_entries?.name ?? "–",
-      meta: t("door.onList", { list: g.guest_entries?.guest_lists?.name ?? "" }),
-      undo: (
-        <form action={guestCheckIn}>
-          <input type="hidden" name="event" value={eventId} />
-          <input type="hidden" name="entry" value={g.entry_id} />
-          <input type="hidden" name="undo" value="1" />
-          <SubmitButton size="sm" variant="ghost">{t("door.undo")}</SubmitButton>
-        </form>
-      ),
-    })),
-  ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 8)
+    if (c.via === "guest")
+      return {
+        key: c.id,
+        at,
+        href: `/scan?${new URLSearchParams({ event: eventId, guest: c.guest_entry_id ?? "" })}`,
+        title: c.guest_entries?.name ?? "–",
+        meta: t("door.onList", { list: c.guest_entries?.guest_lists?.name ?? "" }),
+        undo: undo(guestCheckIn, { entry: c.guest_entry_id ?? "", undo: "1" }),
+      }
+    const k = c.tickets
+    const door = (k?.pay_orders?.metadata as Record<string, unknown> | null)?.door === true
+    return {
+      key: c.id,
+      at,
+      href: `/scan?${new URLSearchParams({ event: eventId, ticket: c.ticket_id ?? "" })}`,
+      title: k?.holder_name ?? k?.pay_orders?.customer_name ?? (door ? t("door.screen.door") : "–"),
+      meta: [door ? t("door.screen.door") : t("door.screen.tickets"), k?.ticket_types?.name].filter(Boolean).join(" · "),
+      undo: undo(ticketDoorUndo, { id: c.ticket_id ?? "" }),
+    }
+  })
   return (
     <section className="grid gap-2" aria-label={t("door.screen.recent")}>
       <h2 className="text-sm text-muted-foreground">{t("door.screen.recent")}</h2>

@@ -42,10 +42,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const none = Promise.resolve({ data: null, count: null })
   const on = (m: string, p: string) => ctx.modules.has(m) && ctx.can(p)
   const mails = on("email", "email.view")
-  const [{ data: ev }, { data: sold }, { data: types }, { count: waiting }, { data: slots }, defs, { count: orders }, { count: shifts }, { data: guestLists, count: lists }, { data: projects }, { count: campaigns }, { data: locations }, { data: templates }, { data: memberTypes }, { data: paid }] = await Promise.all([
+  const [{ data: ev }, { data: sold }, { data: types }, { count: waiting }, { data: slots }, defs, { count: orders }, { count: shifts }, { data: guestLists, count: lists }, { data: projects }, { count: campaigns }, { data: locations }, { data: templates }, { data: memberTypes }, { data: paid }, { count: membersIn }, { count: allIn }] = await Promise.all([
     ctx.supabase.from("events").select("*, locations(name, address), email_templates(name)").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     tickets ? ctx.supabase.from("tickets").select("type_id, status, price").eq("event_id", eventId).in("status", ["valid", "used"]) : none,
-    tickets ? ctx.supabase.from("ticket_types").select("id, name, price, quota, active, hidden, members_only, member_types, for_members, guest_list_id").eq("event_id", eventId).order("position") : none,
+    tickets ? ctx.supabase.from("ticket_types").select("id, name, price, quota, active, hidden, members_only, member_types, guest_list_id").eq("event_id", eventId).order("position") : none,
     tickets
       ? ctx.supabase.from("event_waitlist").select("id", { count: "exact", head: true }).eq("event_id", eventId).eq("org_id", ctx.org.id).in("status", ["waiting", "offered"])
       : none,
@@ -73,6 +73,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     on("members", "members.view") ? ctx.supabase.from("membership_types").select("id, name, visit_limit, visit_event_types").eq("org_id", ctx.org.id).eq("active", true).order("name") : none,
     // Money in for this event: shop + door ticket orders and memberships sold at its door (free amounts included).
     tickets ? ctx.supabase.from("pay_orders").select("amount_total").eq("org_id", ctx.org.id).eq("source_id", eventId).in("source_module", ["tickets", "members"]).eq("status", "paid") : none,
+    tickets ? ctx.supabase.from("checkins").select("id", { count: "exact", head: true }).eq("via", "member").eq("org_id", ctx.org.id).eq("event_id", eventId) : none,
+    tickets ? ctx.supabase.from("checkins").select("id", { count: "exact", head: true }).eq("org_id", ctx.org.id).eq("event_id", eventId) : none,
   ])
   if (!ev) notFound()
 
@@ -87,14 +89,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     )
 
   const base = `/events/${ev.id}`
-  const shop = new Set((types ?? []).filter((ty) => !ty.guest_list_id && !ty.for_members).map((ty) => ty.id))
+  const shop = new Set((types ?? []).filter((ty) => !ty.guest_list_id).map((ty) => ty.id))
   const shopSold = (sold ?? []).filter((k) => shop.has(k.type_id))
   const ordersIn = (paid ?? []).reduce((n, o) => n + o.amount_total, 0)
   // Without access to payments the orders don't show: then the tickets' prices.
   const revenue = paid?.length ? ordersIn : shopSold.reduce((n, k) => n + (k.price ?? 0), 0)
-  const checkedIn = (sold ?? []).filter((k) => k.status === "used").length
-  const memberTicketTypes = new Set((types ?? []).filter((ty) => ty.for_members).map((ty) => ty.id))
-  const membersIn = (sold ?? []).filter((k) => k.status === "used" && memberTicketTypes.has(k.type_id)).length
+  const checkedIn = allIn ?? 0 // everyone let in, whatever the way (central check-ins)
   const soldOf = (typeId: string | null) => (sold ?? []).filter((k) => k.type_id === typeId)
   const limitTypes = (memberTypes ?? []).filter((m) => m.visit_limit != null)
   const typeName = new Map((memberTypes ?? []).map((m) => [m.id, m.name]))
@@ -191,7 +191,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     const out = ty.quota != null && n.length >= ty.quota
     const detail = [
       ty.price ? t.money(ty.price) : t("eventsPage.access.free"),
-      ty.members_only || ty.for_members ? (ty.member_types?.length ? t.list(ty.member_types.map((id) => typeName.get(id) ?? "?")) : t("eventsPage.access.membersOnly")) : null,
+      ty.members_only ? (ty.member_types?.length ? t.list(ty.member_types.map((id) => typeName.get(id) ?? "?")) : t("eventsPage.access.membersOnly")) : null,
       ty.hidden ? t("eventsPage.access.hidden") : null,
     ].filter(Boolean).join(" · ")
     return {
@@ -200,7 +200,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       name: ty.name,
       detail,
       badge: !ty.active ? <Badge variant="secondary">{t("eventsPage.access.paused")}</Badge> : out ? <Badge variant="warning">{t("eventsPage.access.soldOut")}</Badge> : null,
-      count: ty.for_members ? t("eventsPage.access.inside", { count: n.filter((k) => k.status === "used").length }) : `${n.length} / ${ty.quota ?? "–"}`,
+      count: `${n.length} / ${ty.quota ?? "–"}`,
     }
   })
   const listRows = (guestLists ?? []).map((g) => ({ id: g.id, href: `/guestlists/${g.id}`, name: g.name, detail: "", badge: null, count: `${soldOf(g.ticket_type_id).length} / ${g.quota ?? "–"}` }))

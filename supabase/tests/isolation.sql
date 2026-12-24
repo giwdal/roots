@@ -814,8 +814,8 @@ begin
     perform public.member_door(v_ea, '', v_c, true);
     perform public.member_door(v_eb, '', v_c, true);
     reset role;
-    update public.tickets set checked_in_at = now() - interval '7 days' where event_id = v_ea and contact_id = v_c; -- a DJ day
-    update public.tickets set checked_in_at = now() - interval '20 days' where event_id = v_eb and contact_id = v_c; -- before the DJ membership
+    update public.checkins set checked_in_at = now() - interval '7 days' where event_id = v_ea and contact_id = v_c; -- a DJ day
+    update public.checkins set checked_in_at = now() - interval '20 days' where event_id = v_eb and contact_id = v_c; -- before the DJ membership
     update public.memberships set ends_on = current_date - 5 where id = v_djm;
     select r into v_r from public.member_door_rows(org_a, v_ea, v_c) r;
     assert v_r->>'type' = 'Trial4' and (v_r->>'visit_limit')::int = 4, 'after the DJ ended the trial counts again';
@@ -1307,6 +1307,11 @@ begin
     select k.guest_entry_id, k.code into v_entry, v_code from public.tickets k where k.type_id = v_type and k.status = 'valid';
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     set local role authenticated;
+    select count(*) into n from public.checkins where org_id = org_b;  assert n = 0, 'check-ins of another org are hidden';
+    begin
+      insert into public.checkins (org_id, event_id, via, contact_id) select org_a, v_ev, 'member', id from public.contacts where org_id = org_a limit 1;
+      assert false, 'check-ins are written by member_door() and triggers only';
+    exception when insufficient_privilege then null; end;
     insert into public.guest_checkins (org_id, entry_id, event_id) values (org_a, v_entry, v_ev);
     select result into v_res from public.check_in_ticket(v_ev, v_code);  assert v_res = 'used', 'scan after name check-in: ' || v_res;
     delete from public.guest_checkins where entry_id = v_entry and event_id = v_ev;
@@ -1681,13 +1686,13 @@ begin
     set local role authenticated;
     perform public.member_door(v_e0, '', v_c, true);
     reset role;
-    update public.tickets set checked_in_at = now() - interval '60 days' where event_id = v_e0 and contact_id = v_c; -- before this membership started
+    update public.checkins set checked_in_at = now() - interval '60 days' where event_id = v_e0 and contact_id = v_c; -- before this membership started
     set local role authenticated;
     v_j := public.member_door(v_e1, '', v_c, false);            assert v_j->>'result' = 'member', 'lookup below limit';
     assert (v_j->>'visits')::int = 0 and (v_j->>'visit_limit')::int = 2, 'visits before starts_on do not count; row carries the limit';
     v_j := public.member_door(v_x, '', v_c, false);             assert (v_j->>'event_counts')::boolean = false, 'event_counts follows the list (Party is not in it)';
     v_j := public.member_door(v_x, '', v_c, true);              assert v_j->>'result' = 'ok' and (v_j->>'visits')::int = 0, 'non-counting check-in lets in but does not count';
-    select count(*) into n from public.tickets where event_id = v_x and contact_id = v_c and status = 'used'; assert n = 1, 'non-counting check-in is a used ticket (real headcount)';
+    select count(*) into n from public.checkins where event_id = v_x and contact_id = v_c and via = 'member'; assert n = 1, 'non-counting check-in is a check-in (real headcount)';
     v_j := public.member_door(v_e1, '', v_c, true);             assert (v_j->>'visits')::int = 1, 'counting check-in counts';
     reset role;  -- door_stats is service_role only
     assert (public.door_stats(v_e1)->>'door_in')::int = 0, 'member check-ins are not door sales';
@@ -1698,10 +1703,10 @@ begin
     v_j := public.member_door(v_x2, '', v_c, true);             assert v_j->>'result' = 'ok', 'non-counting event stays open at the limit';
     v_j := public.member_door(v_e3, '', v_c, false);            assert v_j->>'result' = 'limit', 'lookup at limit';
     v_j := public.member_door(v_e3, '', v_c, true);             assert v_j->>'result' = 'limit', 'admit at limit is blocked';
-    select count(*) into n from public.tickets where event_id = v_e3 and contact_id = v_c; assert n = 0, 'blocked = no ticket';
+    select count(*) into n from public.checkins where event_id = v_e3 and contact_id = v_c; assert n = 0, 'blocked = no check-in';
     v_j := public.member_door(v_e3, '', v_c, true, true);       assert v_j->>'result' = 'ok', 'override lets in';
     reset role;
-    select count(*) into n from public.pay_orders where org_id = org_a and source_module = 'members' and (metadata->>'override')::boolean; assert n = 1, 'override is recorded on the order';
+    select count(*) into n from public.checkins where org_id = org_a and via = 'member' and override; assert n = 1, 'override is recorded on the check-in';
     assert not has_function_privilege('anon', 'public.member_door(uuid, text, uuid, boolean, boolean)', 'execute'), 'anon must not run member_door';
     update public.events set deleted_at = now() where id = v_e1;
     select (r->>'visits')::int into n from public.member_door_rows(org_a, v_e2, v_c) r; assert n = 2, 'visits at a trashed event do not count';

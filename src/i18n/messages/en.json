@@ -750,6 +750,7 @@
       "event_slots": "Timetable",
       "guest_lists": "Guest lists",
       "guest_entries": "Guest list entries",
+      "checkins": "Check-ins",
       "guest_checkins": "Guest check-ins",
       "locations": "Locations",
       "staff": "Team",
@@ -2775,6 +2776,8 @@
       "ok": "Checked in",
       "already": "Already checked in",
       "full": "Event is full",
+      "no_ticket": "No ticket",
+      "no_ticketHint": "This event needs a ticket. This person has none: sell one at the door.",
       "not_member": "Not a member",
       "invalid": "Unknown card",
       "state": {
@@ -2884,6 +2887,8 @@
       "cashAccountHint": "Every cash sale is booked there as income.",
       "noCashAccounts": "No active cash account in the cash book yet.",
       "reentry": "Re-entry",
+      "memberEntry": "Entry with membership",
+      "memberEntryHint": "Ticked: these members get in with their card, no ticket. Unticked: they need a ticket for this event; the card finds it at the door.",
       "reentryHint": "A used ticket may come in again (not a new visit). Off: it shows red “No entry”."
     },
     "stats": {
@@ -4283,7 +4288,6 @@
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
-      "membersOnly": "Tickets here are for members. There is no running membership for your email address.",
       "limit": "This event allows at most {max} per member, and you already have that many.",
       "forMembers": "For members",
       "quantity": "Quantity",

@@ -16,7 +16,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function doorOffer(orgId: string, eventId: string) {
   const [{ data: ev }, { data: types }, { data: offer }, { data: left }, can] = await Promise.all([
     db().from("events").select("id, title, door, status").eq("id", eventId).eq("org_id", orgId).is("deleted_at", null).maybeSingle(),
-    db().from("ticket_types").select("id, name, price, currency, active").eq("event_id", eventId).eq("org_id", orgId).is("guest_list_id", null).eq("for_members", false).eq("active", true).order("position").order("created_at"),
+    db().from("ticket_types").select("id, name, price, currency, active").eq("event_id", eventId).eq("org_id", orgId).is("guest_list_id", null).eq("active", true).order("position").order("created_at"),
     db().rpc("ticket_offer", { p_event: eventId }),
     db().rpc("event_left", { p_event: eventId }),
     posMethods(orgId),
@@ -176,14 +176,13 @@ export async function doorStats(orgId: string, eventId: string): Promise<DoorSta
   const { data: ev } = await db().from("events").select("id").eq("id", eventId).eq("org_id", orgId).maybeSingle()
   if (!ev) return null
   const { data } = await db().rpc("door_stats", { p_event: eventId })
-  const s = data as { types: { id: string; name: string; kind: "shop" | "guests" | "members"; expected: number; checked_in: number; left: number | null }[]; permanent_in: number; door_in: number; left: number | null }
+  const s = data as { types: { id: string; name: string; kind: "shop" | "guests" | "members"; expected: number; checked_in: number; left: number | null }[]; permanent_in: number; members_in: number; door_in: number; left: number | null }
   const shop = s.types.filter((x) => x.kind === "shop")
   const guests = s.types.filter((x) => x.kind === "guests")
-  const members = s.types.filter((x) => x.kind === "members")
   const sum = (l: typeof s.types, k: "expected" | "checked_in") => l.reduce((n, x) => n + x[k], 0)
   const rows: DoorStats["rows"] = shop.map((x) => ({ key: x.id, name: x.name, kind: "shop", checkedIn: x.checked_in, expected: x.expected, left: x.left }))
   if (guests.length || s.permanent_in) rows.push({ key: "guests", name: "", kind: "guests", checkedIn: sum(guests, "checked_in") + s.permanent_in, expected: sum(guests, "expected") + s.permanent_in, left: null })
-  if (members.length) rows.push({ key: "members", name: "", kind: "members", checkedIn: sum(members, "checked_in"), expected: null, left: null })
+  if (s.members_in) rows.push({ key: "members", name: "", kind: "members", checkedIn: s.members_in, expected: null, left: null })
   const checkedIn = rows.reduce((n, r) => n + r.checkedIn, 0)
   // Members aren't expected in advance: the ones let in count as expected too.
   const expected = rows.reduce((n, r) => n + (r.expected ?? r.checkedIn), 0)

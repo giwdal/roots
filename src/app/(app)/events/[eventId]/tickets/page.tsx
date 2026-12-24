@@ -550,7 +550,8 @@ async function DoorFields({ eventId }: { eventId: string }) {
   const ctx = await getContext()
   const t = await getT()
   const cashbook = ctx.modules.has("cashbook")
-  const [{ data: ev }, can, readers, { data: accounts }] = await Promise.all([
+  const [{ data: memberTypes }, { data: ev }, can, readers, { data: accounts }] = await Promise.all([
+    ctx.modules.has("members") ? ctx.supabase.from("membership_types").select("id, name").eq("org_id", ctx.org.id).eq("active", true).order("name") : Promise.resolve({ data: [] }),
     ctx.supabase.from("events").select("door").eq("id", eventId).eq("org_id", ctx.org.id).maybeSingle(),
     posMethods(ctx.org.id),
     posReaders(ctx.org.id).catch(() => null),
@@ -576,6 +577,20 @@ async function DoorFields({ eventId }: { eventId: string }) {
               {t("door.settings.pairFirst")} {t("door.settings.toIntegrations")}
             </Link>
           )}
+        </SettingRow>
+      )}
+      {!!memberTypes?.length && (
+        // Ticked = this membership gets in on the card alone; unticked = these members need a ticket (the card finds it).
+        <SettingRow label={t("door.settings.memberEntry")} hint={t("door.settings.memberEntryHint")}>
+          <input type="hidden" name="member_entry_all" value={memberTypes.length} />
+          <div className="grid gap-2">
+            {memberTypes.map((m) => (
+              <label key={m.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="member_entry" value={m.id} defaultChecked={!d.member_entry || d.member_entry.includes(m.id)} className="size-5 accent-primary" />
+                {m.name}
+              </label>
+            ))}
+          </div>
         </SettingRow>
       )}
       <SettingRow label={t("door.settings.reentry")} hint={t("door.settings.reentryHint")} htmlFor="door-reentry">

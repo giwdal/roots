@@ -56,15 +56,23 @@ export async function SiteHome({ slug, org, db, tagline, blocks: all, modules, f
           {tagline && <p className="site-tagline text-muted-foreground">{tagline}</p>}
         </div>
       </header>
-      {blocks.map((b) => (
+      {rows(blocks).map((row) => {
         // CSS hooks for own styles: .site-block and .site-block-<type> (hero, text, links, events, event, form, portal, wiki, shop).
-        <div key={b.id} className={`site-block site-block-${b.type} grid`}>
-        <BlockView b={b} t={t} slug={slug} path={path} upcoming={(upcoming.data ?? []) as Ev[]} picked={(picked.data ?? []) as Ev[]} forms={forms} wiki={wiki} products={(shop.data ?? []) as CatalogProduct[]} />
-        </div>
-      ))}
+        const views = row.map((b) => (
+          <div key={b.id} className={`site-block site-block-${b.type} grid`}>
+            <BlockView b={b} t={t} slug={slug} path={path} upcoming={(upcoming.data ?? []) as Ev[]} picked={(picked.data ?? []) as Ev[]} forms={forms} wiki={wiki} products={(shop.data ?? []) as CatalogProduct[]} />
+          </div>
+        ))
+        // Button-only blocks that follow each other (member area, links without a heading) share one row.
+        return row.length > 1 ? <div key={row[0].id} className="site-buttons flex flex-wrap items-start gap-2">{views}</div> : views[0]
+      })}
     </main>
   )
 }
+
+// Blocks that are only buttons (member area; links without a heading) are grouped with their neighbours of that kind.
+const buttonsOnly = (b: Block) => b.type === "portal" || (b.type === "links" && !b.title)
+const rows = (blocks: Block[]) => blocks.reduce<Block[][]>((out, b) => (buttonsOnly(b) && out.length && buttonsOnly(out.at(-1)![0]) ? (out.at(-1)!.push(b), out) : [...out, [b]]), [])
 
 function BlockView({ b, t, slug, path, upcoming, picked, forms, wiki, products }: { b: Block; t: T; slug: string; path: (h: string) => string; upcoming: Ev[]; picked: Ev[]; forms: { slug: string; title: string; intro: string | null }[]; wiki: { id: string; title: string }[]; products: CatalogProduct[] }) {
   const heading = (fallback?: string) => (b.title || fallback ? <h2 className="font-heading text-xl font-semibold">{b.title || fallback}</h2> : null)
@@ -97,7 +105,7 @@ function BlockView({ b, t, slug, path, upcoming, picked, forms, wiki, products }
           {heading()}
           <div className="flex flex-wrap gap-2">
             {b.items?.map((l) => (
-              <Button key={l.href + l.label} variant="outline" render={<a href={path(l.href)} {...(l.href.startsWith("http") && { target: "_blank", rel: "noreferrer" })} />} nativeButton={false}>
+              <Button key={l.href + l.label} render={<a href={path(l.href)} {...(l.href.startsWith("http") && { target: "_blank", rel: "noreferrer" })} />} nativeButton={false}>
                 {l.label}
               </Button>
             ))}

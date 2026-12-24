@@ -765,7 +765,11 @@ async function IdlePanel({ eventId, sells, members }: { eventId: string; sells: 
             {offer.types.slice(0, 5).map((ty) => (
               <Link key={ty.id} href={href(ty.id)} className="grid min-h-20 content-center gap-1 rounded-xl border bg-background/60 p-4 transition-colors hover:bg-muted active:scale-[0.98]">
                 <span className="line-clamp-2 font-medium">{ty.name}</span>
-                <span className="text-sm text-muted-foreground tabular-nums">{t.money(ty.price)}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {/* A type named after a membership (Trial, Full) is still a ticket: say so. */}
+                  {ty.members && `${t("door.screen.memberTicket")} · `}
+                  {t.money(ty.price)}
+                </span>
               </Link>
             ))}
             <Link href={href("free")} className="grid min-h-20 content-center gap-1 rounded-xl border border-dashed p-4 transition-colors hover:bg-muted">

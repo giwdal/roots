@@ -2922,7 +2922,7 @@
       "denied": "No entry",
       "alreadyAt": "Already checked in at {time}",
       "usedAt": "Ticket was already used · {time}",
-      "unknown": "Unknown code", "otherEvent": "Ticket for another event: {event}, {when}",
+      "unknown": "Unknown code", "memberTicket": "Members' ticket", "otherEvent": "Ticket for another event: {event}, {when}",
       "noName": "No name",
       "back": "Back",
       "newTicket": "Box office · new ticket",

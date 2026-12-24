@@ -16,7 +16,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function doorOffer(orgId: string, eventId: string) {
   const [{ data: ev }, { data: types }, { data: offer }, { data: left }, can] = await Promise.all([
     db().from("events").select("id, title, door, status").eq("id", eventId).eq("org_id", orgId).is("deleted_at", null).maybeSingle(),
-    db().from("ticket_types").select("id, name, price, currency, active").eq("event_id", eventId).eq("org_id", orgId).is("guest_list_id", null).eq("active", true).order("position").order("created_at"),
+    db().from("ticket_types").select("id, name, price, currency, active, members_only").eq("event_id", eventId).eq("org_id", orgId).is("guest_list_id", null).eq("active", true).order("position").order("created_at"),
     db().rpc("ticket_offer", { p_event: eventId }),
     db().rpc("event_left", { p_event: eventId }),
     posMethods(orgId),
@@ -26,7 +26,7 @@ export async function doorOffer(orgId: string, eventId: string) {
   const now = new Map((offer ?? []).map((o) => [o.type_id, o]))
   return {
     event: { id: ev.id, title: ev.title },
-    types: (types ?? []).map((t) => ({ id: t.id, name: t.name, price: now.get(t.id)?.price ?? t.price, currency: t.currency })),
+    types: (types ?? []).map((t) => ({ id: t.id, name: t.name, price: now.get(t.id)?.price ?? t.price, currency: t.currency, members: t.members_only })),
     left: left as number | null, // null = no event capacity
     methods: settings.methods.filter((m) => can[m] && (m !== "terminal" || settings.reader_id)),
     provider: can.provider, // "stripe" | "sumup": names the QR / terminal buttons

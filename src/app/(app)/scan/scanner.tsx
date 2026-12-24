@@ -36,7 +36,7 @@ const save = (eventId: string, s: Store) => {
     localStorage.setItem(KEY(eventId), JSON.stringify(s))
   } catch {}
 }
-const NEXT_AFTER = 4 // seconds the green panel stays before the next person
+const NEXT_AFTER = 10 // seconds the green panel stays before the next person
 
 // The door screen's frame: camera, `side` (search + list) on the left; on the right the panel: a scan result, else
 // `panel` (the opened person / the Abendkasse, from the URL), else `idle` (ready + quick sale). A new `panelKey`

@@ -2922,7 +2922,7 @@
       "denied": "Kein Einlass",
       "alreadyAt": "Schon eingecheckt um {time}",
       "usedAt": "Ticket wurde schon benutzt · {time}",
-      "unknown": "Unbekannter Code", "otherEvent": "Ticket für ein anderes Event: {event}, {when}",
+      "unknown": "Unbekannter Code", "memberTicket": "Mitglieder-Ticket", "otherEvent": "Ticket für ein anderes Event: {event}, {when}",
       "noName": "Ohne Namen",
       "back": "Zurück",
       "newTicket": "Abendkasse · neues Ticket",

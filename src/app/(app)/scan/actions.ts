@@ -28,10 +28,15 @@ export async function checkIn(eventId: string, code: string): Promise<ScanResult
     // A member card or number: show who it is; letting in is a second step (admitMember).
     try {
       const m = await memberDoor(ctx.supabase, eventId, { code: clean }, false)
-      return m.result === "invalid" ? { result: "invalid" } : { result: "ok", member: m }
+      return m.result === "invalid" ? { result: "invalid", message: await elsewhere() } : { result: "ok", member: m }
     } catch (e) {
       return { result: "error", message: scanError(t, e as { message?: string }) }
     }
+  }
+  // An unknown code that is a ticket for another event of this org: say which, the door picked the wrong event (or the guest the wrong night).
+  const elsewhere = async () => {
+    const { data: k } = await ctx.supabase.from("tickets").select("events(title, starts_at)").eq("org_id", ctx.org.id).eq("code", clean).neq("event_id", eventId).limit(1).maybeSingle()
+    return k?.events ? t("door.screen.otherEvent", { event: k.events.title, when: t.date(k.events.starts_at) }) : undefined
   }
   if (members && isMemberCode(clean)) return member()
   const { data, error } = await ctx.supabase.rpc("check_in_ticket", { p_event: eventId, p_code: clean }).maybeSingle()
@@ -39,7 +44,7 @@ export async function checkIn(eventId: string, code: string): Promise<ScanResult
   if (error?.message === "event_cancelled") return { result: "invalid", message: t("errors.event_cancelled") }
   if (error || !data) return { result: "error", message: scanError(t, error) }
   if (data.result === "invalid" && members) return member()
-  return { result: data.result as ScanResult["result"], holder: data.holder_name, type: data.type_name, at: data.checked_in_at }
+  return { result: data.result as ScanResult["result"], holder: data.holder_name, type: data.type_name, at: data.checked_in_at, ...(data.result === "invalid" && !data.type_name && { message: await elsewhere() }) }
 }
 
 // Scanner, step 1: who is this? Looks the code up without checking in ("valid" → the card's Einchecken button calls
@@ -57,7 +62,7 @@ export async function lookupCode(eventId: string, code: string): Promise<ScanRes
   ])
   if (error) return { result: "error", message: scanError(t, error) }
   if (ev?.status === "cancelled") return { result: "invalid", message: t("errors.event_cancelled") }
-  if (!k) return members ? checkIn(eventId, clean) : { result: "invalid" }
+  if (!k) return checkIn(eventId, clean) // not this event's ticket: a member, a ticket for another event, or unknown
   const who = { holder: k.holder_name ?? k.pay_orders?.customer_name ?? null, type: k.ticket_types?.name ?? null }
   if (k.status === "valid") return { result: "valid", ...who }
   if (k.status === "used") return { result: "used", ...who, at: k.checked_in_at }

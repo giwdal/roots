@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { getT } from "@/i18n/server"
@@ -163,8 +164,20 @@ export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: {
         sent ? (
           <p className="rounded-lg border bg-muted px-4 py-3 text-sm">{t("portal.linkSent")}</p>
         ) : (
-          // Sign in right here: the link in the mail leads back to this page, then the tickets show.
-          <PortalLoginForm site={site} id="member-tickets-email" intro={t("shop.members.text")} event={slug} />
+          // Sign in right here, in the same window as the start page's member-area button (a native popover, no script):
+          // the link in the mail leads back to this page, then the tickets show.
+          <>
+            <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
+            <Button className="justify-self-start" popoverTarget="member-tickets-login">
+              {t("shop.members.signIn")}
+            </Button>
+            <div id="member-tickets-login" popover="auto" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-black/40">
+              <div className="grid gap-3">
+                <h2 className="font-heading text-xl font-semibold">{t("site.portalDefault")}</h2>
+                <PortalLoginForm site={site} id="member-tickets-email" event={slug} />
+              </div>
+            </div>
+          </>
         )
       ) : !types.length ? (
         <p className="text-sm text-muted-foreground">{t(mine.length ? "shop.members.none" : "portal.tickets.membersOnly")}</p>

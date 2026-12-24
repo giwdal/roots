@@ -4283,6 +4283,7 @@
     },
     "noCard": "Für dich gibt es noch keine Mitgliedskarte.",
     "tickets": {
+      "membersOnly": "Tickets gibt es hier für Mitglieder. Mit deiner E-Mail-Adresse läuft gerade keine Mitgliedschaft.",
       "limit": "Für dieses Event gibt es höchstens {max} pro Mitglied, und so viele hast du schon.",
       "forMembers": "Für Mitglieder",
       "quantity": "Anzahl",

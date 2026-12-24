@@ -4283,6 +4283,7 @@
     },
     "noCard": "There is no member card for you yet.",
     "tickets": {
+      "membersOnly": "Tickets here are for members. There is no running membership for your email address.",
       "limit": "This event allows at most {max} per member, and you already have that many.",
       "forMembers": "For members",
       "quantity": "Quantity",

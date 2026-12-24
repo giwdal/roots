@@ -17,7 +17,7 @@ export async function TemplatedEvent({ site, org, e, template, shop, t }: { site
   // {{#event.tickets}}…{{/event.tickets}}: there is something to get here: public tickets, or members' tickets
   // (sold in the member area, the page points there).
   const db = createPublicClient()
-  const [{ data: offer }, { data: forMembers }] = await Promise.all([db.rpc("ticket_offer", { p_event: e.id }), db.rpc("event_members_tickets", { p_event: e.id })])
+  const { data: offer } = await db.rpc("ticket_offer", { p_event: e.id })
   const sameDay = e.ends_at && new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime() < 86_400_000
   const data = {
     event: {
@@ -30,7 +30,7 @@ export async function TemplatedEvent({ site, org, e, template, shop, t }: { site
       image: e.image_path ? `/i/${e.image_path}` : "",
       description: e.description ?? "",
       cancelled: e.status === "cancelled",
-      tickets: !!offer?.length || !!forMembers,
+      tickets: !!offer?.length, // public tickets only: members' tickets have their own box with its button
       links: readEventLinks(e.links),
     },
     org: { name: org.name, logo: org.logo_path ? `/i/${org.logo_path}` : "", url: sitePath(site, "/") },

@@ -116,10 +116,8 @@ function mapRow(r) {
   if (status === "Paused") flag(r, "Paused: Pause ab heute, ohne Ende")
   // Fee: only when it differs from the type's (0 = exempt); per quarter.
   const monthly = r["Monthly Membership Fee"] === "" ? null : Number(r["Monthly Membership Fee"])
-  // ponytail: 75 "per month" (7 people) is taken as 75 per quarter until Coppi says otherwise
-  const quarter = monthly == null || Number.isNaN(monthly) ? null : monthly === 75 ? 7500 : Math.round(monthly * 300)
-  const ownFee = quarter != null && quarter !== def.fee_cents ? quarter : null
-  if (monthly != null && (monthly >= 50 || !Number.isInteger(monthly))) flag(r, `Auffälliger Monatsbeitrag ${monthly} €`)
+  const quarter = monthly == null || Number.isNaN(monthly) ? null : Math.round(monthly * 300)
+  const ownFee = monthly === 75 ? 7500 : quarter != null && quarter !== def.fee_cents ? quarter : null
   const bank = [r["Banking Institution"] && r["Banking Institution"] !== "//" && `Bank: ${r["Banking Institution"]}`, r["Bank Details"] && `Bankdaten: ${r["Bank Details"]}`, r["Last Payment"] && r["Last Payment"] !== "//" && `Letzte Zahlung (Odoo): ${r["Last Payment"]}`]
   const note = [n.note, ...bank].filter(Boolean).join("\n").slice(0, 2000) || null
   const holder = r["Bank Account Holder"] && r["Bank Account Holder"] !== "//" ? r["Bank Account Holder"].slice(0, 70) : null
@@ -129,7 +127,8 @@ function mapRow(r) {
     starts_on: starts,
     ends_on: ends,
     fee_cents: ownFee,
-    fee_interval: ownFee != null && def.interval === "none" ? "quarter" : null,
+    // 75 €/month = studio rent, paid monthly by transfer (Coppi, 24 Dec): kept monthly
+    fee_interval: monthly === 75 ? "month" : ownFee != null && def.interval === "none" ? "quarter" : null,
     payment_method: PAY[r["Payment Method"]] ?? null,
     paused_from: status === "Paused" ? TODAY : null,
     account_holder: holder,

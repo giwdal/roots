@@ -266,26 +266,6 @@ async function MembershipBody({ t, ctx, m, types, defs, sp, canManage }: { t: T;
             {m.contacts && (
               <Section id="person" title={t("membership.person")}>
                 <LinkRows rows={[{ key: "contact", icon: UserRoundIcon, href: `/contacts/${m.contacts.id}`, title: name, detail: t("membership.openContact") }]} />
-                <DetailList
-                  items={[
-                    m.contacts.email && {
-                      label: t("contacts.email"),
-                      value: (
-                        <a href={`mailto:${m.contacts.email}`} className="break-all link">
-                          {m.contacts.email}
-                        </a>
-                      ),
-                    },
-                    m.contacts.phone && {
-                      label: t("contacts.phone"),
-                      value: (
-                        <a href={`tel:${m.contacts.phone.replace(/[^\d+]/g, "")}`} className="link">
-                          {m.contacts.phone}
-                        </a>
-                      ),
-                    },
-                  ]}
-                />
               </Section>
             )}
             {m.contacts?.member_code && !m.deleted_at && (

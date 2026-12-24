@@ -29,12 +29,12 @@ export async function createLoginToken(orgId: string, email: string, until?: Dat
   return { token, firstName: contact.first_name }
 }
 
-/** Login link token for a known contact (team user opening their own member area from the App). */
-export async function loginTokenForContact(orgId: string, contactId: string) {
+/** Login link token for a known contact (team user opening their own member area from the App; `until` = a link in a mail that is opened later). */
+export async function loginTokenForContact(orgId: string, contactId: string, until?: Date) {
   const token = newToken()
   const { error } = await createAdminClient()
     .from("portal_tokens")
-    .insert({ org_id: orgId, contact_id: contactId, token_hash: hash(token), kind: "login", expires_at: new Date(Date.now() + LOGIN_MINUTES * 60_000).toISOString() })
+    .insert({ org_id: orgId, contact_id: contactId, token_hash: hash(token), kind: "login", expires_at: (until ?? new Date(Date.now() + LOGIN_MINUTES * 60_000)).toISOString() })
   if (error) throw error
   return token
 }

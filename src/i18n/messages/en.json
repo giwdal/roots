@@ -4240,6 +4240,7 @@
     "mailHello": "Hello {name},",
     "mailIntro": "here's your link to the member area of {org}:",
     "mailButton": "Sign in",
+    "ticketsButton": "See tickets",
     "mailNote": "The link is valid for 30 minutes. If you didn't request it, you can ignore this email.",
     "membership": "My membership",
     "number": "Member number",

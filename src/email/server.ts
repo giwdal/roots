@@ -3,8 +3,9 @@ import { getT } from "@/i18n/server"
 import { sendOrgEmail } from "@/lib/org-email"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { Database } from "@/lib/supabase/types"
-import { APP_URL } from "@/lib/url"
-import { contactVars, memberVars, renderMail } from "./render"
+import { APP_URL, siteUrl } from "@/lib/url"
+import { loginTokenForContact } from "@/portal/session"
+import { contactVars, memberVars, portalVars, renderMail, wantsPortalLink } from "./render"
 import { sendSource } from "./source"
 import { templateIdsOf, type Graph } from "@/automations/graph"
 
@@ -85,12 +86,13 @@ export async function processEmailQueue(limit = 100) {
       db.from("email_automations").select("id, subject, body, format, active").in("id", ids("automation_id")),
       loadWorkflows(),
       db.from("contacts").select("id, first_name, last_name, company, email, unsubscribed_at, deleted_at, member_code, memberships(member_no, starts_on)").in("id", ids("contact_id")),
-      db.from("orgs").select("id, name").in("id", ids("org_id")),
+      db.from("orgs").select("id, name, slug, site_domain").in("id", ids("org_id")),
     ])
     for (const s of batch) {
       const tpl = sendSource(s, { campaigns, automations, workflows, templates })
       const contact = contacts?.find((c) => c.id === s.contact_id) ?? null
-      const org = orgs?.find((o) => o.id === s.org_id)?.name ?? ""
+      const orgRow = orgs?.find((o) => o.id === s.org_id)
+      const org = orgRow?.name ?? ""
       if (tpl === "missing") {
         await db.from("email_sends").update({ status: "failed", error: "Template not found" }).eq("id", s.id)
         continue
@@ -100,7 +102,12 @@ export async function processEmailQueue(limit = 100) {
         continue
       }
       const unsubscribeUrl = `${APP_URL}/u/${s.id}`
-      const mail = renderMail(tpl, { ...(s.vars as object), ...contactVars(contact, org), ...memberVars(contact) }, { org, unsubscribeUrl, unsubscribeLabel: t("email.unsubscribe") })
+      // {portal_button} & co.: a personal login link, only made for mails that use it, valid 90 days.
+      const portal =
+        contact && orgRow && wantsPortalLink(tpl)
+          ? portalVars(`${siteUrl(orgRow.slug, "/portal/login", orgRow.site_domain)}?token=${await loginTokenForContact(orgRow.id, contact.id, new Date(Date.now() + 90 * 86_400_000))}`, { portal: t("portal.mailButton"), tickets: t("portal.ticketsButton") })
+          : {}
+      const mail = renderMail(tpl, { ...(s.vars as object), ...contactVars(contact, org), ...memberVars(contact), ...portal }, { org, unsubscribeUrl, unsubscribeLabel: t("email.unsubscribe") })
       try {
         const ok = await sendOrgEmail(s.org_id, {
           to: s.to_email,

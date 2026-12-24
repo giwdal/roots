@@ -125,6 +125,15 @@ export function memberVars(c: { member_code: string | null; memberships: { membe
   }
 }
 
+/** Placeholders that sign the person in to the member area with one click (a personal link, made when the mail is sent). */
+export const PORTAL_PLACEHOLDERS = ["portal_link", "portal_button", "tickets_link", "tickets_button"]
+export const wantsPortalLink = (tpl: { subject: string; body: string }) => /\{\{?(portal|tickets)_(link|button)\}/.test(tpl.subject + tpl.body)
+/** `login` = the member area's login URL with the person's token; the tickets ones open the tab "Tickets". */
+export function portalVars(login: string, labels: { portal: string; tickets: string }) {
+  const tickets = `${login}&tab=tickets`
+  return { portal_link: login, portal_button: button(login, labels.portal), tickets_link: tickets, tickets_button: button(tickets, labels.tickets) }
+}
+
 type Ev = { title: string; starts_at: string; venue_name: string | null; venue_address: string | null }
 
 /** The placeholders of one event mail (tickets, guest list, waiting list); also the event sample of the template preview. */

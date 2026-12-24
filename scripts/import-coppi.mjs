@@ -92,9 +92,15 @@ function mapRow(r) {
   const lang = languageCode(r.Language)
   const bday = /^\d{4}-\d\d-\d\d$/.test(r["Date of Birth"]) ? r["Date of Birth"] : null
   if (r["Date of Birth"] && !bday) flag(r, "Geburtsdatum unlesbar")
+  // The DB's own check; an address it would reject is left out and listed.
+  let email = r.Email.toLowerCase() || null
+  if (email && !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && email.length <= 320)) {
+    flag(r, `E-Mail ungültig, ohne E-Mail importiert: ${email}`)
+    email = null
+  }
   const contact = {
     ...splitName(r["Full Name"]),
-    email: r.Email.toLowerCase() || null,
+    email,
     ...address(r.Address, r),
     birthday: bday,
     language: lang ?? null,
@@ -112,8 +118,6 @@ function mapRow(r) {
     ends = YESTERDAY
     flag(r, `${status} ohne End-Monat: Ende = gestern`)
   }
-  // 4 trial visits used in Odoo: used up, ended (the door ends new ones on the 4th visit).
-  if (type === "Trial" && visits(r["Visit Status"]) >= 4 && !ends) ends = YESTERDAY
   if (ends && ends < starts) starts = ends.slice(0, 8) + "01"
   if (status === "Confirmed") flag(r, "Confirmed (erste Zahlung offen): als laufend importiert")
   if (status === "Paused") flag(r, "Paused: Pause ab heute, ohne Ende")
@@ -284,7 +288,7 @@ const report = {
   one_word_names: countP((p) => !p.contact.last_name),
   with_old_numbers: countP((p) => p.old.length > 1),
   missing_types: Object.keys(TYPES).filter((t) => !typeId(t)),
-  flags: Object.entries(Object.groupBy(flags, (f) => f.what.replace(/^(Zusammengeführt|E-Mail geteilt|Nummer).*/, "$1 …"))).map(([k, v]) => `${v.length}× ${k}`),
+  flags: Object.entries(Object.groupBy(flags, (f) => f.what.replace(/^(Zusammengeführt|E-Mail geteilt|E-Mail ungültig|Nummer).*/, "$1 …"))).map(([k, v]) => `${v.length}× ${k}`),
 }
 console.log(JSON.stringify(report, null, 2))
 // Checks from the handover: a leading zero, a split name, several former IDs, a birth date, a trial visit status.

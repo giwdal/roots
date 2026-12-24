@@ -170,7 +170,7 @@ export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: {
           // Sign in right here, in the same window as the start page's member-area button (a native popover, no script):
           // the link in the mail leads back to this page, then the tickets show.
           <>
-            <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
+            <p className="text-sm text-muted-foreground">{t(join ? "shop.members.textJoin" : "shop.members.text")}</p>
             <div className="flex flex-wrap gap-2">
               <Button popoverTarget="member-tickets-login">{t("shop.members.signIn")}</Button>
               {join && (

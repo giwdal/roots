@@ -4289,7 +4289,7 @@
     "noCard": "There is no member card for you yet.",
     "tickets": {
       "limit": "This event allows at most {max} per member, and you already have that many.",
-      "toEvent": "To the event and buy a ticket",
+      "toEvent": "More details",
       "forMembers": "For members",
       "quantity": "Quantity",
       "buy": "Buy",

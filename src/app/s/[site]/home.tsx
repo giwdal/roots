@@ -42,11 +42,17 @@ export async function SiteHome({ slug, org, db, tagline, blocks: all, modules, f
   return (
     <main className="site-home mx-auto grid max-w-2xl gap-10 px-4 py-12">
       <header className="site-brand flex items-center gap-3">
+        {/* A logo stands for the name: shown alone, bigger and without a frame; the name stays for screen readers. */}
         <span className="site-logo">
-          <Picture path={org.logo_path} name={org.name} size="lg" square />
+          {org.logo_path ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={imageUrl(org.logo_path)!} alt={org.name} className="h-16 w-auto max-w-56 object-contain" />
+          ) : (
+            <Picture path={null} name={org.name} size="lg" square />
+          )}
         </span>
         <div className="grid gap-0.5">
-          <h1 className="site-title font-heading text-2xl font-semibold">{org.name}</h1>
+          <h1 className={org.logo_path ? "sr-only" : "site-title font-heading text-2xl font-semibold"}>{org.name}</h1>
           {tagline && <p className="site-tagline text-muted-foreground">{tagline}</p>}
         </div>
       </header>

@@ -170,6 +170,8 @@ function samePerson(a, b) {
 }
 const rank = (m) => [m.membership ? (m.membership.type === "Trial" ? 1 : 2) : 0, m.membership?.starts_on ?? ""]
 const byRank = (x, y) => rank(y)[0] - rank(x)[0] || rank(y)[1].localeCompare(rank(x)[1])
+// Pairs the name check can't see but Coppi confirmed as one person (Membership IDs).
+const SAME = [["TA4612", "TA4212"]]
 const byMail = new Map()
 for (const m of mapped) {
   const k = m.contact.email ?? Symbol()
@@ -180,7 +182,7 @@ let merged = 0
 for (const g of byMail.values()) {
   const clusters = []
   for (const m of g.sort(byRank)) {
-    const c = clusters.find((c) => c.some((x) => samePerson(x.r["Full Name"], m.r["Full Name"])))
+    const c = clusters.find((c) => c.some((x) => samePerson(x.r["Full Name"], m.r["Full Name"]) || SAME.some((ids) => ids.includes(x.r["Membership ID"]) && ids.includes(m.r["Membership ID"]))))
     if (c) c.push(m)
     else clusters.push([m])
   }

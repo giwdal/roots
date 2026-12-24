@@ -18,7 +18,7 @@ export async function IdCard({ t, org, name, number, type, code, large, status, 
       <style>{`@media print { body * { visibility: hidden !important } .id-card, .id-card * { visibility: visible !important }
         .id-card { position: fixed !important; left: 0; top: 0; box-shadow: none !important } @page { margin: 10mm } }`}</style>
       <div className={`id-card flex aspect-[85.6/54] max-w-full items-center gap-[4mm] rounded-xl border bg-white p-[4mm] text-black shadow-sm ${large ? "w-[26rem] print:w-[85.6mm]" : "w-[85.6mm]"}`}>
-        <div className="aspect-square h-full shrink-0 [&_svg]:size-full" role="img" aria-label={t("membership.cardQr")} dangerouslySetInnerHTML={{ __html: svg }} />
+        <div className="aspect-square w-[55%] shrink-0 [&_svg]:size-full" role="img" aria-label={t("membership.cardQr")} dangerouslySetInnerHTML={{ __html: svg }} />
         <div className={`grid min-w-0 gap-1 leading-tight ${large ? "text-base print:text-sm" : "text-sm"}`}>
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-xs uppercase tracking-wide opacity-60">{org}</span>

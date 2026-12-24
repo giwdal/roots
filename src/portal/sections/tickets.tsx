@@ -84,8 +84,7 @@ export async function TicketsSection({ orgId, site, contact, tab }: SectionProps
       return (x < now ? 1 : 0) - (y < now ? 1 : 0) || (x < now ? y - x : x - y) // upcoming soonest first, then past newest first
     })
   const memberShop = forMembers.length > 0 && (
-    <section className="grid gap-3">
-      <h2 className="font-heading text-lg font-semibold">{t("portal.tickets.forMembers")}</h2>
+    <section className="grid gap-3" aria-label={t("portal.tickets.forMembers")}>
       <ul className="grid gap-3">
         {forMembers.map((e) => (
           <li key={e.id} className="grid gap-3 rounded-xl border bg-card p-4">

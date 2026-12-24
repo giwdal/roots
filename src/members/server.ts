@@ -103,19 +103,10 @@ function membershipRow(m: MembershipInput) {
   }
 }
 
-/** "ab X €" types: an own fee can't go below the type's fee. */
-async function checkFee(db: Db, orgId: string, m: MembershipInput): Promise<Fail | null> {
-  if (m.fee_cents == null) return null
-  const { data: type } = await db.from("membership_types").select("fee_cents, fee_is_minimum").eq("id", m.type_id).eq("org_id", orgId).maybeSingle()
-  return type?.fee_is_minimum && m.fee_cents < type.fee_cents ? fail("membership.feeBelowMinimum", { vars: { min: (type.fee_cents / 100).toFixed(2) } }) : null
-}
-
 /** New membership for an existing contact (+ the type's entry fee as a due). */
 export async function insertMembership(db: Db, orgId: string, contactId: string, input: MembershipInput, t: T): Promise<Fail | { id: string }> {
   const r = membershipRow(input)
   if ("error" in r) return r
-  const low = await checkFee(db, orgId, input)
-  if (low) return low
   const { data: m, error } = await db
     .from("memberships")
     .insert({ org_id: orgId, contact_id: contactId, ...r.row, mandate_ref: r.row.iban ? input.mandate_ref : null })
@@ -137,8 +128,6 @@ export async function insertMembership(db: Db, orgId: string, contactId: string,
 export async function updateMembership(db: Db, orgId: string, id: string, input: MembershipInput): Promise<Fail | { id: string }> {
   const r = membershipRow(input)
   if ("error" in r) return r
-  const low = await checkFee(db, orgId, input)
-  if (low) return low
   // Mandate reference: as entered, else the existing one, else derived from the member number (like the insert trigger).
   const { data: cur } = await db.from("memberships").select("number, mandate_ref").eq("id", id).eq("org_id", orgId).maybeSingle()
   if (!cur) return fail("errors.not_allowed", { missing: true })

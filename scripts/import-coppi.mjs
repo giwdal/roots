@@ -4,7 +4,7 @@
 //   node scripts/import-coppi.mjs --csv ~/Downloads/crm_members.csv --org ux-test [--sample 20] [--write]
 //
 // Without --write nothing is changed: it prints a report and writes review files (personal data, keep local) to --out.
-// --write first sets up what the org needs (types, field "Alte Nummern"), then inserts in bulk statements of ≥ 2 rows,
+// --write first sets up what the org needs (types, field "Odoo-IDs"), then inserts in bulk statements of ≥ 2 rows,
 // so the DB emits contacts.imported / memberships.imported and no per-row events (no welcome mails).
 import { createClient } from "@supabase/supabase-js"
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
@@ -22,7 +22,7 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
 
 const TODAY = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })
 const NOW = new Date().toISOString()
-const FIELD = "alte_nummern"
+const FIELD = "odoo_ids"
 // Odoo category → roots type. Fees per quarter (Odoo stores per month).
 const TYPES = {
   Trial: { fee_cents: 0, interval: "none" },
@@ -116,7 +116,8 @@ function mapRow(r) {
   if (status === "Paused") flag(r, "Paused: Pause ab heute, ohne Ende")
   // Fee: only when it differs from the type's (0 = exempt); per quarter.
   const monthly = r["Monthly Membership Fee"] === "" ? null : Number(r["Monthly Membership Fee"])
-  const quarter = monthly == null || Number.isNaN(monthly) ? null : Math.round(monthly * 300)
+  // ponytail: 75 "per month" (7 people) is taken as 75 per quarter until Coppi says otherwise
+  const quarter = monthly == null || Number.isNaN(monthly) ? null : monthly === 75 ? 7500 : Math.round(monthly * 300)
   const ownFee = quarter != null && quarter !== def.fee_cents ? quarter : null
   if (monthly != null && (monthly >= 50 || !Number.isInteger(monthly))) flag(r, `Auffälliger Monatsbeitrag ${monthly} €`)
   const bank = [r["Banking Institution"] && r["Banking Institution"] !== "//" && `Bank: ${r["Banking Institution"]}`, r["Bank Details"] && `Bankdaten: ${r["Bank Details"]}`, r["Last Payment"] && r["Last Payment"] !== "//" && `Letzte Zahlung (Odoo): ${r["Last Payment"]}`]
@@ -221,7 +222,7 @@ const checks = {
   birthday: pick((m) => m.contact.birthday),
   trial_visits: pick((m) => m.membership?.meta.visits_before >= 3),
 }
-const show = (m) => m && { odoo: { id: m.r["Membership ID"], name: m.r["Full Name"], former: m.r["Former Membership IDs"], dob: m.r["Date of Birth"], visit: m.r["Visit Status"] }, roots: { contact: m.contact, membership: m.membership, alte_nummern: m.old.join(" | ") } }
+const show = (m) => m && { odoo: { id: m.r["Membership ID"], name: m.r["Full Name"], former: m.r["Former Membership IDs"], dob: m.r["Date of Birth"], visit: m.r["Visit Status"] }, roots: { contact: m.contact, membership: m.membership, odoo_ids: m.old.join(" | ") } }
 writeFileSync(`${out}/checks.json`, JSON.stringify(Object.fromEntries(Object.entries(checks).map(([k, m]) => [k, show(m)])), null, 2))
 writeFileSync(`${out}/flags.csv`, ["id;name;what", ...flags.map((f) => [f.id, f.name, f.what].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";"))].join("\n"))
 writeFileSync(`${out}/sepa-without-iban.csv`, ["id;name;email", ...mapped.filter((m) => m.membership?.payment_method === "sepa").map((m) => [m.membership.member_no, m.r["Full Name"], m.contact.email ?? ""].join(";"))].join("\n"))
@@ -282,7 +283,7 @@ console.log(JSON.stringify({ contacts_created: made.length, contacts_updated: ma
 
 async function setup() {
   // "Full" becomes "Regular"; missing types are created as copies of Regular (or the org's first type) with this
-  // import's prices; the field "Alte Nummern" on contacts.
+  // import's prices; the field "Odoo-IDs" on contacts.
   const full = types.find((t) => t.name === "Full")
   if (full && !types.some((t) => t.name === "Regular")) await must(db.from("membership_types").update({ name: "Regular" }).eq("id", full.id))
   const { data: now } = await db.from("membership_types").select("*").eq("org_id", org.id)
@@ -294,7 +295,7 @@ async function setup() {
     await must(db.from("membership_types").insert({ ...copy, name, fee_cents: def.fee_cents, interval: def.interval, fee_is_minimum: !!def.fee_is_minimum, self_service: def.self_service ?? true, visit_limit: null, additional: false, term_months: null, ...extra[name] }))
   }
   const { data: f } = await db.from("custom_fields").select("id").eq("org_id", org.id).eq("entity", "contacts").eq("key", FIELD).maybeSingle()
-  if (!f) await must(db.from("custom_fields").insert({ org_id: org.id, entity: "contacts", key: FIELD, label: "Alte Nummern", type: "text" }))
+  if (!f) await must(db.from("custom_fields").insert({ org_id: org.id, entity: "contacts", key: FIELD, label: "Odoo-IDs", type: "text" }))
 }
 async function must(q) {
   const { error } = await q

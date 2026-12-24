@@ -90,6 +90,14 @@
   }
 }
 
+/* Home-screen App on iOS (standalone, translucent status bar): the layout viewport comes out one status bar too short,
+   which leaves an empty strip under fixed bottom bars. Making the document that much taller fills the screen. */
+@media (display-mode: standalone) {
+  html {
+    min-height: calc(100% + env(safe-area-inset-top));
+  }
+}
+
 /* Liquid-glass surfaces (phone tab bar, round primary button). Derived from the theme tokens, so a new theme.css just works. */
 :root {
   --glass: color-mix(in oklch, var(--background) 72%, transparent);

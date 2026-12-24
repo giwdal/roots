@@ -1993,7 +1993,7 @@
     "mapFirst": "Ordne mindestens eine Spalte zu, dann siehst du hier die Vorschau."
   },
   "tickets": {
-    "paymentLabel": "Ticket // {event} // {name} // {email}",
+    "paymentLabelMember": "Mitglied {number}", "paymentLabelFee": "Servicegebühr {amount}", "paymentLabelVat": "USt {rates} % {amount}",
     "codeTypesInfo": "Mit Auswahl zeigt der Code (und sein Link) nur diese Arten – gut für eigene Kontingente, z. B. ein Friends-Link mit einer versteckten Ticketart. Versteckte Arten gibt es nur mit einem Code, der sie hier auswählt.",
     "quotaHint": "Wie viele Tickets dieser Art es gibt. Leer = unbegrenzt (bis die Kapazität des Events erreicht ist).",
     "priceHint": "0 € = kostenlos: Besucher:innen melden sich an, statt ein Ticket zu kaufen.",

@@ -1993,7 +1993,7 @@
     "mapFirst": "Map at least one column to see the preview here."
   },
   "tickets": {
-    "paymentLabel": "Ticket // {event} // {name} // {email}",
+    "paymentLabelMember": "Member {number}", "paymentLabelFee": "Service fee {amount}", "paymentLabelVat": "VAT {rates}% {amount}",
     "codeTypesInfo": "With a selection the code (and its link) shows only these types – good for own quotas, e.g. a friends link with a hidden ticket type. Hidden types are only available with a code that selects them here.",
     "quotaHint": "How many tickets of this type there are. Empty = unlimited (until the event's capacity is reached).",
     "priceHint": "€0 = free: visitors sign up instead of buying a ticket.",

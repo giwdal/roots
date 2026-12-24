@@ -41,6 +41,9 @@ export default async function PortalPage({ searchParams }: PageProps<"/website/p
               ))}
             </div>
           </FormCard>
+          <FormCard title={t("website.portal.join")} description={t("website.portal.joinHint")}>
+            <input name="join_url" aria-label={t("website.portal.join")} defaultValue={site.draft.theme.join_url ?? ""} placeholder="/f/mitglied-werden" className="h-9 rounded-md border bg-background px-3 text-base md:text-sm" />
+          </FormCard>
           <AutoSave />
         </form>
         <Preview t={t} version={site.version} path="?page=portal" />

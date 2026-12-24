@@ -107,7 +107,14 @@ async function PortalBody({
       ))}
       {!tabs.length && (
         // Signed in, but nothing here concerns this person (no membership, tickets, courses …).
-        <p className="text-muted-foreground">{t("portal.nothing")}</p>
+        <p className="text-muted-foreground">
+          {t("portal.nothing")}{" "}
+          {readTheme(siteData?.theme).join_url && (
+            <a href={readTheme(siteData?.theme).join_url!.startsWith("/") ? sitePath(site, readTheme(siteData?.theme).join_url!) : readTheme(siteData?.theme).join_url} className="font-medium text-primary underline-offset-4 hover:underline">
+              {t("shop.members.join")}
+            </a>
+          )}
+        </p>
       )}
       {tabs.length > 1 && (
         // App-like tab bar at the bottom: the card opens alone (to show at the door), the rest is one tap away.

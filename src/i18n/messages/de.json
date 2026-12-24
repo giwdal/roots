@@ -2182,7 +2182,7 @@
     "memberTypesAll": "Alle Mitgliedsarten"
   },
   "shop": {
-    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es für Mitglieder, zum Preis deiner Mitgliedschaft. Melde dich an, dann kannst du hier kaufen.", "none": "Für deine Mitgliedschaft gibt es hier gerade kein Ticket.", "signIn": "Anmelden und Tickets kaufen", "open": "Zu den Tickets"},
+    "members": {"title": "Tickets für Mitglieder", "text": "Tickets für dieses Event gibt es für Mitglieder, zum Preis deiner Mitgliedschaft. Melde dich an, dann kannst du hier kaufen.", "none": "Für deine Mitgliedschaft gibt es hier gerade kein Ticket.", "signIn": "Anmelden", "join": "Mitglied werden", "open": "Zu den Tickets"},
     "inclVat": "inkl. {rate} % MwSt.",
     "title": "Tickets",
     "free": "Kostenlos",
@@ -7349,7 +7349,7 @@
       "intro": "Oben im Mitgliederbereich, wenn jemand angemeldet ist: z. B. Begrüßung, Neuigkeiten, Links. Darunter folgen die Bereiche eurer Module (Mitgliedschaft, Tickets, Kurse …) – jeweils nur für die, die es betrifft.",
       "welcome": "Willkommensbereich",
       "tabs": "Tabs",
-      "tabsHint": "Was Mitglieder im Mitgliederbereich sehen. Ein Tab erscheint ohnehin nur bei Personen, für die es dort etwas gibt.",
+      "tabsHint": "Was Mitglieder im Mitgliederbereich sehen. Ein Tab erscheint ohnehin nur bei Personen, für die es dort etwas gibt.", "join": "Mitglied werden", "joinHint": "Adresse, unter der man bei euch Mitglied wird, z. B. /f/mitglied-werden. Sie erscheint als zweiter Button bei Tickets für Mitglieder und im Mitgliederbereich, wenn dort für die Person nichts steht.",
       "hint": "HTML + <style>; {{person.first_name}} ist der Vorname der angemeldeten Person. Leer = kein Willkommensbereich. Skripte werden entfernt.",
       "fields": "{{person.first_name}}, {{person.name}}, {{org.name}}, {{org.url}}.",
       "tabsHere": "Hier folgen die Bereiche des Mitgliederbereichs (Karte, Mitgliedschaft, Tickets, Kurse …)."

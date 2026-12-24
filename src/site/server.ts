@@ -72,8 +72,12 @@ export async function saveDraft(db: Db, orgId: string, input: Record<string, unk
   const { draft } = await loadSite(db, orgId)
   const content = readContent(input)
   // The member area's hidden tabs live in the theme: the brand form doesn't carry them (kept), the portal page sends only them.
-  if (content.theme) content.theme.portal_hidden ??= draft.theme.portal_hidden
+  if (content.theme) {
+    content.theme.portal_hidden ??= draft.theme.portal_hidden
+    content.theme.join_url ??= draft.theme.join_url
+  }
   if ("portal_hidden" in input) content.theme = readTheme({ ...(content.theme ?? draft.theme), portal_hidden: input.portal_hidden })
+  if ("join_url" in input) content.theme = readTheme({ ...(content.theme ?? draft.theme), join_url: input.join_url })
   const next = { ...draft, ...content }
   return db.from("org_sites").upsert({ org_id: orgId, draft: next as never }, { onConflict: "org_id" }).select("org_id").single()
 }

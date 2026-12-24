@@ -2182,7 +2182,7 @@
     "memberTypesAll": "All membership types"
   },
   "shop": {
-    "members": {"title": "Tickets for members", "text": "Tickets for this event are for members, at your membership's price. Sign in, then you can buy here.", "none": "There is no ticket for your membership here right now.", "signIn": "Sign in to buy tickets", "open": "Go to tickets"},
+    "members": {"title": "Tickets for members", "text": "Tickets for this event are for members, at your membership's price. Sign in, then you can buy here.", "none": "There is no ticket for your membership here right now.", "signIn": "Sign in", "join": "Become a member", "open": "Go to tickets"},
     "inclVat": "incl. {rate} % VAT",
     "title": "Tickets",
     "free": "Free",
@@ -7349,7 +7349,7 @@
       "intro": "At the top of the member area when someone is signed in: e.g. greeting, news, links. Below come your modules' sections (membership, tickets, courses …) – each only for those it concerns.",
       "welcome": "Welcome area",
       "tabs": "Tabs",
-      "tabsHint": "What people see in the member area. A tab only shows for people who have something there anyway.",
+      "tabsHint": "What people see in the member area. A tab only shows for people who have something there anyway.", "join": "Become a member", "joinHint": "Where people become a member, e.g. /f/join. Shown as a second button next to members' tickets and in the member area when it has nothing for the person.",
       "hint": "HTML + <style>; {{person.first_name}} is the signed-in person's first name. Empty = no welcome area. Scripts are removed.",
       "fields": "{{person.first_name}}, {{person.name}}, {{org.name}}, {{org.url}}.",
       "tabsHere": "The member area's sections follow here (card, membership, tickets, courses …)."

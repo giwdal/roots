@@ -24,6 +24,7 @@ export type Theme = {
   font_body?: string // FONTS key
   font_heading?: string
   radius?: keyof typeof RADII
+  join_url?: string // where people become a member (a path on the site like /f/trial, or an https address)
   portal_hidden?: string[] // member area tabs the org doesn't show (keys of PORTAL_SECTIONS tabs)
 }
 
@@ -48,6 +49,7 @@ export function readTheme(input: unknown): Theme {
     font_body: font(t.font_body),
     font_heading: font(t.font_heading),
     radius: typeof t.radius === "string" && t.radius in RADII ? (t.radius as Theme["radius"]) : undefined,
+    join_url: typeof t.join_url === "string" && /^(\/[^\s/][^\s]*|https:\/\/[^\s]+)$/.test(t.join_url.trim()) ? t.join_url.trim().slice(0, 300) : undefined,
     portal_hidden: portalHidden(t.portal_hidden),
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Theme

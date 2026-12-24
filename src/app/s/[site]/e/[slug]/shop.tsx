@@ -10,6 +10,8 @@ import { SubmitButton } from "@/components/submit-button"
 import { joinWaitlistAction } from "./actions"
 import { buyAsMember } from "../../portal/actions"
 import { PortalLoginForm } from "@/portal/login-form"
+import { cachedSite } from "@/lib/public-cache"
+import { readTheme } from "@/site/theme"
 import { activeMemberTypes, memberOffers } from "@/portal/sections/tickets"
 
 // Ticket types with quantity fields; a plain GET form to the checkout step (works without JS).
@@ -153,7 +155,8 @@ export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: {
   const s = (await getSite(site))!
   const { data: has } = await s.db.rpc("event_members_tickets", { p_event: eventId })
   if (!has) return null
-  const [t, me] = await Promise.all([getT(), getPortalContact(orgId)])
+  const [t, me, siteData] = await Promise.all([getT(), getPortalContact(orgId), cachedSite(orgId)])
+  const join = readTheme(siteData?.theme).join_url // the org's "become a member" address (Website › Seiten › Mitgliederbereich)
   const mine = me ? await activeMemberTypes(orgId, me.contact.id) : []
   // ponytail: reuses the member area's loader (all upcoming member events, ≤ 20 offers); a one-event query if that shows up.
   const types = mine.length ? ((await memberOffers(orgId, mine)).find((e) => e.id === eventId)?.types ?? []) : []
@@ -168,9 +171,14 @@ export async function MemberTickets({ site, slug, eventId, orgId, max, sent }: {
           // the link in the mail leads back to this page, then the tickets show.
           <>
             <p className="text-sm text-muted-foreground">{t("shop.members.text")}</p>
-            <Button className="justify-self-start" popoverTarget="member-tickets-login">
-              {t("shop.members.signIn")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button popoverTarget="member-tickets-login">{t("shop.members.signIn")}</Button>
+              {join && (
+                <Button variant="outline" render={<a href={join.startsWith("/") ? sitePath(site, join) : join} />} nativeButton={false}>
+                  {t("shop.members.join")}
+                </Button>
+              )}
+            </div>
             <div id="member-tickets-login" popover="auto" className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl border bg-background p-5 text-foreground shadow-lg backdrop:bg-black/40">
               <div className="grid gap-3">
                 <h2 className="font-heading text-xl font-semibold">{t("site.portalDefault")}</h2>

@@ -237,6 +237,7 @@ export async function saveType(fd: FormData) {
   const { data: orgTypes } = await ctx.supabase.from("event_types").select("id").eq("org_id", ctx.org.id)
   const rule = readVisitTypes(fd.getAll("visit_event_types"), (orgTypes ?? []).map((x) => x.id))
   if ("error" in rule) back(TYPES, { error: t.dynamic(rule.error) })
+  const givenBy = fd.get("givenBy") // all = team + customers, team, none = inactive
   const row = {
     visit_event_types: rule.types,
     name,
@@ -244,7 +245,7 @@ export async function saveType(fd: FormData) {
     entry_fee_cents: cents(fd, "entry_fee"),
     interval,
     notice_months: Math.min(24, Math.max(0, Math.floor(Number(fd.get("notice_months")) || 0))),
-    active: !fd.has("active") || fd.getAll("active").includes("on"), // new types have no checkbox
+    active: givenBy !== "none",
     prorate: PRORATE_BY.includes(fd.get("prorate") as ProrateBy),
     prorate_by: PRORATE_BY.find((x) => x === fd.get("prorate")) ?? "months",
     fee_is_minimum: interval !== "none" && fd.get("fee_is_minimum") === "on", // the checkbox is hidden with "kein Beitrag"
@@ -256,7 +257,7 @@ export async function saveType(fd: FormData) {
       const ids = fd.getAll("assign_roles").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v))
       return ids.length ? ids : null // empty = everyone who manages memberships; the DB checks the roles belong to the org
     })(),
-    self_service: fd.get("self_service") === "on",
+    ...(givenBy !== "none" && { self_service: givenBy === "all" }), // "Niemand" keeps the stored value
     once_per_person: fd.get("once_per_person") === "on",
     term_months: (() => {
       const n = Math.floor(Number(fd.get("term_months")))

@@ -17,6 +17,7 @@ import { blockAvailable, DEFAULT_BLOCKS, readBlocks, readEventLinks } from "@/si
 import { createPublicClient } from "@/lib/supabase/server"
 import { siteUrl } from "@/lib/url"
 import { passOnFor, reconcileOrder } from "@/payments/server"
+import { payAgain, payState } from "@/payments/pay-link"
 import { sendLoginLink } from "@/portal/login"
 import { buyTickets, ticketsForBuyer } from "@/tickets/server"
 import { joinWaitlist, waitlistClaim } from "@/tickets/waitlist"
@@ -687,6 +688,36 @@ export const publicEndpoints: PublicEndpoint[] = [
       return { ok: true }
     },
   }),
+  endpoint({
+    method: "GET",
+    path: "/{org}/pay/{order_id}",
+    tag: "Payments",
+    summary: "An order's payment state (pay link)",
+    description: "For an order that may still be unpaid (a membership or form payment that failed or was abandoned): whether it is paid and whether it can be paid now. Asks the payment provider once more first.",
+    response: z.object({ paid: z.boolean(), payable: z.boolean(), amount_total: z.number().int().describe("Cents"), currency: z.string() }),
+    async handler({ org, params }) {
+      const o = await payState(org.id, params.order_id)
+      if (!o) throw notFound()
+      return { paid: o.paid, payable: o.payable, amount_total: o.amount_total, currency: o.currency }
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/{org}/pay/{order_id}",
+    tag: "Payments",
+    summary: "Start paying an unpaid order again",
+    description: "Opens a new checkout for an unpaid order and returns its `payment_url`; the provider sends the person to `return_url` afterwards (check the state there with GET). 409 not_payable: paid already, or an order that has to be placed again (tickets, shop).",
+    body: z.object({ return_url: z.string().url().max(2000) }).strict(),
+    response: z.object({ payment_url: z.string() }),
+    async handler({ org, params, body, t }) {
+      try {
+        return { payment_url: await payAgain(org.id, params.order_id, body.return_url) }
+      } catch {
+        throw new ApiError(409, "not_payable", t("payments.payLink.closed"))
+      }
+    },
+  }),
+
 ]
 
 export async function dispatchPublic(request: Request, path: string) {

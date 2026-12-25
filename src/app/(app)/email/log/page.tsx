@@ -18,6 +18,7 @@ const VIEWS = ["all", "system", "bulk"] as const
 // Where a row's record lives in the App.
 const HREF: Record<string, (id: string) => string> = {
   shop_orders: (id) => `/shop/orders/${id}`,
+  pay_orders: (id) => `/payments?edit=${id}`,
   events: (id) => `/events/${id}`,
   documents: (id) => `/invoices/${id}`,
   contacts: (id) => `/contacts/${id}`,

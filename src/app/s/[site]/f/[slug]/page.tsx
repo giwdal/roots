@@ -3,10 +3,10 @@ import { notFound, redirect } from "next/navigation"
 import { formGate, nextUrl, prefillFor } from "@/forms/links"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { getPortalContact } from "@/portal/session"
-import { reconcileOrder } from "@/payments/server"
+import { payState } from "@/payments/pay-link"
 import { confirmOf } from "@/forms/confirm"
 import { getT } from "@/i18n/server"
-import { param } from "@/lib/url"
+import { param, siteActionPath } from "@/lib/url"
 import { cachedForm } from "@/lib/public-cache"
 import { getSite } from "../../data"
 import type { PublicForm } from "./data"
@@ -44,7 +44,10 @@ export default async function PublicFormPage({ params, searchParams }: PageProps
   const moveOn = param(sp, "confirmed") === "1" || (param(sp, "done") === "1" && !param(sp, "unpaid") && !param(sp, "cash"))
   if (moveOn) {
     const paid = param(sp, "o")
-    if (paid && /^[0-9a-f-]{36}$/.test(paid)) await reconcileOrder(paid).catch(() => null)
+    // Back from the payment provider (it sends everyone here, paid or not): an order that isn't paid goes to its
+    // pay page (what happened + pay again) instead of on to the next step.
+    const o = paid && /^[0-9a-f-]{36}$/.test(paid) ? await payState(s.org.id, paid) : null
+    if (o && !o.paid && o.amount_total > 0) redirect(siteActionPath(site, `/pay/${o.id}`))
     const [{ data: f }, me] = await Promise.all([createAdminClient().from("forms").select("settings").eq("id", form.id).single(), getPortalContact(s.org.id)])
     // With double opt-in, "done" only means the mail went out: the next step comes after confirming.
     const waiting = param(sp, "done") === "1" && !!confirmOf(f?.settings)

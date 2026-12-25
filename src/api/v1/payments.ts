@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { canPayLater } from "@/payments/pay-later"
+import { payLinkUrl, sendPayLink } from "@/payments/pay-link"
 import { refundOrder } from "@/payments/server"
 import { ApiError, endpoint, list, notFound, page, paged, uuid, type Endpoint } from "../core"
 import { ts, type Db } from "./shared"
@@ -52,6 +54,16 @@ async function detail(db: Db, orgId: string, id: string) {
   const paid = payments.find((p) => p.status === "succeeded")
   const refundable = paid ? paid.amount - paid.refunds.filter((r) => r.status !== "failed").reduce((s, r) => s + r.amount, 0) : 0
   return { ...order, items: pay_order_items, payments, refundable }
+}
+
+async function payLink(db: Db, orgId: string, id: string) {
+  const [{ data: o }, { data: org }] = await Promise.all([
+    db.from("pay_orders").select("status, source_module, amount_total").eq("id", id).eq("org_id", orgId).maybeSingle(),
+    db.from("orgs").select("slug, site_domain").eq("id", orgId).single(),
+  ])
+  if (!o || !org) throw notFound()
+  const payable = canPayLater(o)
+  return { payable, url: payable ? payLinkUrl(org, id) : null }
 }
 
 export const endpoints: Endpoint[] = [
@@ -115,4 +127,31 @@ export const endpoints: Endpoint[] = [
       return { status, order: await detail(db, orgId, params.id) }
     },
   }),
+  endpoint({
+    method: "GET",
+    path: "/payments/orders/{id}/pay-link",
+    permission: "payments.view",
+    tag: "Payments",
+    summary: "Get the pay link of an unpaid order",
+    description: "The public address where the buyer pays an order that is still unpaid (open, failed or expired) online. `payable` is false for paid orders and for ticket and shop orders (those hold seats or stock and are bought again); `url` is null then.",
+    response: z.object({ payable: z.boolean(), url: z.string().nullable() }),
+    handler: ({ db, orgId, params }) => payLink(db, orgId, params.id),
+  }),
+  endpoint({
+    method: "POST",
+    path: "/payments/orders/{id}/pay-link/send",
+    permission: "payments.view",
+    tag: "Payments",
+    summary: "Email the pay link to the buyer",
+    description: "Sends the buyer of an unpaid order one email with the link to pay it online, in the org's name. Fails with `not_payable` when the order can't be paid by link or has no email address.",
+    response: z.object({ sent: z.boolean(), url: z.string() }),
+    async handler({ db, orgId, params }) {
+      const link = await payLink(db, orgId, params.id)
+      if (!link.url) throw new ApiError(422, "not_payable", "This order can't be paid through a pay link.")
+      const sent = await sendPayLink(orgId, params.id)
+      if (!sent) throw new ApiError(422, "not_sent", "The order has no email address, or the email could not be sent.")
+      return { sent, url: link.url }
+    },
+  }),
+
 ]

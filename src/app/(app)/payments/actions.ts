@@ -7,6 +7,7 @@ import { getContext, requirePerm } from "@/lib/context"
 import { back } from "@/lib/back"
 import { createOrder, refundOrder, startCheckout } from "@/payments/server"
 import { moneyCents } from "@/lib/inputs"
+import { sendPayLink } from "@/payments/pay-link"
 import { cancelTicket } from "@/tickets/server"
 
 const PATH = "/payments"
@@ -69,4 +70,14 @@ export async function createTestPayment(formData: FormData) {
     back(`${PATH}?new=test`, { error: errorText(t, e) })
   }
   redirect(url)
+}
+
+// Mails the buyer the link to pay an order that is still unpaid.
+export async function sendPayLinkAction(formData: FormData) {
+  const ctx = await requirePerm("payments.view")
+  const t = await getT()
+  const orderId = String(formData.get("id") ?? "")
+  if (!/^[0-9a-f-]{36}$/.test(orderId) || !ctx.modules.has("payments")) back(PATH, { error: t("errors.not_allowed") })
+  const sent = await sendPayLink(ctx.org.id, orderId) // checks the org itself
+  back(`${PATH}?edit=${orderId}`, sent ? { ok: t("payments.payLink.sent") } : { error: t("payments.payLink.notSent") })
 }

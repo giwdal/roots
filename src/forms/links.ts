@@ -106,7 +106,12 @@ export async function nextUrl(orgId: string, site: string, settings: unknown, co
   if (!contact) return accessOf(f.settings) === "public" ? siteActionPath(site, `/f/${f.slug}`) : null
   const who = contact.email ? `contact_id.eq.${contact.id},email.eq."${contact.email.replace(/"/g, "")}"` : `contact_id.eq.${contact.id}`
   const { count } = await db.from("form_submissions").select("id", { count: "exact", head: true }).eq("form_id", f.id).neq("status", "pending").or(who)
-  if (count) return portal()
+  if (count) {
+    // Submitted, but the payment didn't go through: on to paying it, not to a member area with nothing in it.
+    const { unpaidFormOrder } = await import("@/payments/pay-link")
+    const unpaid = await unpaidFormOrder(orgId, f.id, who)
+    return unpaid ? siteActionPath(site, `/pay/${unpaid}`) : portal()
+  }
   const { data: open } = await db.from("form_links").select("token").eq("form_id", f.id).eq("contact_id", contact.id).is("used_at", null).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle()
   const token = open?.token ?? (await createFormLink(db, orgId, f.id, { contact_id: contact.id })).token
   return siteActionPath(site, `/f/${f.slug}?l=${token}`)

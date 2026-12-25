@@ -1162,6 +1162,25 @@
     "passwordHint": "Anmelden mit E-Mail und Passwort."
   },
   "payments": {
+    "payLink": {
+      "title": "Zahlung offen",
+      "failed": "Die Zahlung wurde nicht abgeschlossen. Es wurde nichts abgebucht; du kannst es hier noch einmal versuchen.",
+      "total": "Gesamt",
+      "pay": "Jetzt bezahlen",
+      "closed": "Diese Bestellung kann hier nicht mehr bezahlt werden. Bitte bestelle neu.",
+      "paidTitle": "Bezahlt",
+      "paidText": "Danke, die Zahlung ist angekommen.",
+      "mailSubject": "Deine Zahlung bei {org} ist noch offen",
+      "mailHello": "Hallo {name},",
+      "mailBody": "deine Zahlung über {amount} bei {org} ist noch offen. Über diesen Link kannst du sie abschließen:",
+      "copy": "Zahllink kopieren",
+      "send": "Zahllink per E-Mail senden",
+      "label": "Zahllink",
+      "hint": "Die Person kann die offene Zahlung über diesen Link online abschließen.",
+      "sent": "Zahllink gesendet.",
+      "notSent": "Der Zahllink konnte nicht gesendet werden.",
+      "confirmSend": "Zahllink per E-Mail an die Käufer:in senden?"
+    },
     "nav": "Zahlungen",
     "title": "Zahlungen",
     "notConnected": "Verbinde einen Zahlungsanbieter (Stripe oder SumUp), um Zahlungen anzunehmen.",
@@ -4146,7 +4165,8 @@
         "guestlist": "Gästeliste",
         "waitlist": "Warteliste: Platz frei"
       },
-      "files": "Dateien"
+      "files": "Dateien",
+      "payment": { "link": "Zahllink" }
     },
     "kind": "Art",
     "logHint": "Alle E-Mails, die in eurem Namen rausgehen – Kampagnen, Automationen, Shop, Tickets, Rechnungen. Ohne Inhalt; System-Mails werden 90 Tage aufbewahrt.",

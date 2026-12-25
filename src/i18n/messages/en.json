@@ -1162,6 +1162,25 @@
     "passwordHint": "Sign in with email and password."
   },
   "payments": {
+    "payLink": {
+      "title": "Payment open",
+      "failed": "The payment wasn't completed. Nothing was charged; you can try again here.",
+      "total": "Total",
+      "pay": "Pay now",
+      "closed": "This order can no longer be paid here. Please order again.",
+      "paidTitle": "Paid",
+      "paidText": "Thank you, your payment has arrived.",
+      "mailSubject": "Your payment to {org} is still open",
+      "mailHello": "Hi {name},",
+      "mailBody": "your payment of {amount} to {org} is still open. You can complete it with this link:",
+      "copy": "Copy pay link",
+      "send": "Send pay link by email",
+      "label": "Pay link",
+      "hint": "The person can complete the open payment online with this link.",
+      "sent": "Pay link sent.",
+      "notSent": "The pay link couldn't be sent.",
+      "confirmSend": "Email the pay link to the buyer?"
+    },
     "nav": "Payments",
     "title": "Payments",
     "notConnected": "Connect a payment provider (Stripe or SumUp) to take payments.",
@@ -4146,7 +4165,8 @@
         "guestlist": "Guest list",
         "waitlist": "Waiting list: place free"
       },
-      "files": "Files"
+      "files": "Files",
+      "payment": { "link": "Pay link" }
     },
     "kind": "Kind",
     "logHint": "Every email sent in your name – campaigns, automations, shop, tickets, invoices. Without content; system mails are kept for 90 days.",

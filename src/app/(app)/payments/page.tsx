@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { FileTextIcon, FlaskConicalIcon, ShoppingBagIcon, TicketIcon, UserIcon, XIcon } from "lucide-react"
+import { FileTextIcon, FlaskConicalIcon, MailIcon, ShoppingBagIcon, TicketIcon, UserIcon, XIcon } from "lucide-react"
 import { ActionsMenu, MenuExport, MenuLink } from "@/components/actions-menu"
 import { DataTable, ListToolbar, Pager, pageRange, PAGE_SIZE, SearchBox } from "@/components/data-table"
 import { DetailList } from "@/components/detail-list"
@@ -20,7 +20,10 @@ import { getT } from "@/i18n/server"
 import type { T } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import { pageParam, pageSize, param, withParams } from "@/lib/url"
-import { cancelTicketAction, createTestPayment, refund } from "./actions"
+import { canPayLater } from "@/payments/pay-later"
+import { payLinkUrl } from "@/payments/pay-link"
+import { CopyButton } from "@/components/copy-button"
+import { cancelTicketAction, createTestPayment, refund, sendPayLinkAction } from "./actions"
 import { PayStatusBadge } from "./badges"
 
 const STATUSES = ["open", "paid", "partially_refunded", "refunded", "failed", "expired"]
@@ -333,6 +336,25 @@ async function PaymentSheet({ t, ctx, orderId, error, ok }: { t: T; ctx: Ctx; or
           },
         ]}
       />
+
+      {canPayLater(order) && (
+        // Still unpaid: the link the person pays it with online, to copy or to mail to them.
+        <Section id="pay-link" title={t("payments.payLink.label")}>
+          <p className="text-sm text-muted-foreground">{t("payments.payLink.hint")}</p>
+          <div className="flex items-center gap-2">
+            <Input readOnly value={payLinkUrl(ctx.org, order.id)} aria-label={t("payments.payLink.label")} className="min-w-0 flex-1" />
+            <CopyButton value={payLinkUrl(ctx.org, order.id)} label={t("payments.payLink.copy")} />
+          </div>
+          {order.customer_email && (
+            <form action={sendPayLinkAction}>
+              <input type="hidden" name="id" value={order.id} />
+              <SubmitButton variant="outline" size="sm" data-confirm="payments.payLink.confirmSend">
+                <MailIcon /> {t("payments.payLink.send")}
+              </SubmitButton>
+            </form>
+          )}
+        </Section>
+      )}
 
       {links.length > 0 && (
         <Section id="pay-links" title={t("payments.links")}>

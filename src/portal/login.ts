@@ -29,9 +29,10 @@ export async function sendLoginLink(org: { id: string; name: string; site_domain
         to: email,
         subject: t("portal.mailSubject", { org: org.name }),
         text,
+        // The link also stands as plain text under the button, for mail programs that don't show or open the button.
         html: `<div style="font:15px/1.6 system-ui,sans-serif">${text
           .split("\n")
-          .map((l) => (l === link ? `<p><a href="${link}" style="display:inline-block;padding:10px 16px;background:#15803d;color:#fff;border-radius:8px;text-decoration:none">${t("portal.mailButton")}</a></p>` : `<p style="margin:0 0 8px">${l.replace(/[<>&]/g, "")}</p>`))
+          .map((l) => (l === link ? `<p><a href="${link}" style="display:inline-block;padding:10px 16px;background:#15803d;color:#fff;border-radius:8px;text-decoration:none">${t("portal.mailButton")}</a></p><p style="margin:0 0 8px;font-size:13px;color:#666">${t("portal.mailLinkHint")}<br><a href="${link}" style="color:#666;word-break:break-all">${link}</a></p>` : `<p style="margin:0 0 8px">${l.replace(/[<>&]/g, "")}</p>`))
           .join("")}</div>`,
       }, false).catch((e) => (console.error(e), false))
     }

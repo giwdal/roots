@@ -3,6 +3,7 @@ import { param, sitePath } from "@/lib/url"
 import { notFound } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Notice } from "@/components/notice"
 import { readEventLinks } from "@/site/blocks"
 import { getT } from "@/i18n/server"
 import type { Metadata } from "next"
@@ -47,6 +48,8 @@ export default async function PublicEvent({ params, searchParams }: PageProps<"/
     e.status === "published" ? (
       // #tickets is the page's anchor for "to the tickets" (event templates link to it), whatever is on sale.
       <div id="tickets" className="grid scroll-mt-20 gap-4 empty:hidden">
+        {/* What a purchase or sign-in on this page answered (sold out, limit reached, not a member …). */}
+        <Notice error={param(sp, "error")} ok={param(sp, "ok")} />
         <TicketShop site={site} slug={slug} eventId={e.id} max={e.max_tickets_per_order} code={code} waitlist={waitlist} codeField={e.show_code_field} waitlistOn={e.waitlist} />
         <MemberTickets site={site} slug={slug} eventId={e.id} orgId={s.org.id} max={e.max_tickets_per_order} sent={!!param(sp, "sent")} />
       </div>

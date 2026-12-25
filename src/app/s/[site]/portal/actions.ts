@@ -136,17 +136,22 @@ export async function buyAsMember(fd: FormData) {
   const t = await getT()
   const s = await site(fd)
   const me = await getPortalContact(s.org.id)
-  if (!me) back(s.here, { error: t("portal.signInFirst") })
+  // Every refusal goes to the server log too (who, why): "nothing happens" reports can be looked up.
+  const refuse: (error: string) => never = (error) => {
+    console.warn("member tickets refused", s.slug, me?.contact.id ?? "not signed in", error)
+    return back(s.here, { error })
+  }
+  if (!me) refuse(t("portal.signInFirst"))
   const memberTypes = me.contact.email ? await activeMemberTypes(s.org.id, me.contact.id) : []
-  if (!me.contact.email || !memberTypes.length) back(s.here, { error: t("portal.tickets.membersOnly") })
+  if (!me.contact.email || !memberTypes.length) refuse(t("portal.tickets.membersOnly"))
   const eventId = String(fd.get("event") ?? "")
   const typeId = String(fd.get("type") ?? "")
   const { data: ev } = await createAdminClient().from("events").select("id, max_tickets_per_order").eq("id", eventId).eq("org_id", s.org.id).eq("status", "published").is("deleted_at", null).maybeSingle()
   const n = Math.floor(Number(fd.get("quantity")))
-  if (!ev || !/^[0-9a-f-]{36}$/.test(typeId)) back(s.here, { error: t("tickets.notOnSale") })
-  if (!(n >= 1 && n <= ev.max_tickets_per_order)) back(s.here, { error: t("shop.tooMany", { max: ev.max_tickets_per_order }) })
+  if (!ev || !/^[0-9a-f-]{36}$/.test(typeId)) refuse(t("tickets.notOnSale"))
+  if (!(n >= 1 && n <= ev.max_tickets_per_order)) refuse(t("shop.tooMany", { max: ev.max_tickets_per_order }))
   const held = await heldMemberTickets(s.org.id, ev.id, me.contact.email)
-  if (held + n > ev.max_tickets_per_order) back(s.here, { error: t("portal.tickets.limit", { max: ev.max_tickets_per_order }) })
+  if (held + n > ev.max_tickets_per_order) refuse(t("portal.tickets.limit", { max: ev.max_tickets_per_order }))
   const name = [me.contact.first_name, me.contact.last_name].filter(Boolean).join(" ") || me.contact.email
   let url: string
   try {
@@ -164,7 +169,7 @@ export async function buyAsMember(fd: FormData) {
   } catch (e) {
     const key = e instanceof Error ? e.message : ""
     if (!BUYER_ERRORS.includes(key)) console.error("member tickets", s.slug, key)
-    back(s.here, { error: BUYER_ERRORS.includes(key) ? t.dynamic(key) : t("shop.unavailable") })
+    refuse(BUYER_ERRORS.includes(key) ? t.dynamic(key) : t("shop.unavailable"))
   }
   redirect(url)
 }

@@ -165,22 +165,14 @@ function TypeForm({ t, type, eventTypes, roles }: { t: T; type?: Tables<"members
       {type && <input type="hidden" name="id" value={type.id} />}
       <div className="grid gap-4">
         <Field id={`t-name-${id}`} name="name" label={t("membership.typeName")} required maxLength={100} defaultValue={type?.name ?? ""} placeholder={type ? undefined : t("membership.typePlaceholder")} />
-        {type && (
-          <div className="grid gap-1">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="hidden" name="active" value="off" />
-              <input type="checkbox" className="size-4 accent-primary" name="active" value="on" defaultChecked={type.active} aria-describedby={`t-active-hint-${id}`} />
-              {t("membership.typeActive")}
-            </label>
-            <p id={`t-active-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.typeActiveHint")}</p>
-          </div>
-        )}
-        <div className="grid gap-1">
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4 accent-primary" name="self_service" value="on" defaultChecked={type?.self_service ?? true} aria-describedby={`t-self-hint-${id}`} />
-            {t("membership.assign.selfService")}
-          </label>
-          <p id={`t-self-hint-${id}`} className="pl-6 text-xs text-muted-foreground">{t("membership.assign.selfServiceHint")}</p>
+        <div className="group/given grid gap-2">
+          <Label htmlFor={`t-given-${id}`}>{t("membership.assign.givenBy")}</Label>
+          <Choice id={`t-given-${id}`} name="givenBy" label={t("membership.assign.givenBy")} required defaultValue={type?.active === false ? "none" : (type?.self_service ?? true) ? "all" : "team"} options={(type ? (["all", "team", "none"] as const) : (["all", "team"] as const)).map((v) => ({ value: v, label: t(`membership.assign.given.${v}`) }))} />
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            <span className="hidden group-has-[input[name=givenBy][value=all]:checked]/given:inline">{t("membership.assign.givenHint.all")}</span>
+            <span className="hidden group-has-[input[name=givenBy][value=team]:checked]/given:inline">{t("membership.assign.givenHint.team")}</span>
+            <span className="hidden group-has-[input[name=givenBy][value=none]:checked]/given:inline">{t("membership.assign.givenHint.none")}</span>
+          </p>
         </div>
         <div className="grid gap-1">
           <label className="flex items-center gap-2 text-sm font-medium">

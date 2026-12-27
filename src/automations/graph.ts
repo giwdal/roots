@@ -159,6 +159,10 @@ export function validate(g: Graph): { key: string; node?: string }[] {
   return out
 }
 
+// A search rule needs a field and a value: "is" with an empty value would match every record without one.
+const rulesFilled = (rules: unknown) =>
+  (rules as { field: string; op: string; value: string }[]).every((r) => /^[a-z_]+\.[a-z_]/.test(r.field) && (r.op === "empty" || r.op === "not_empty" || !!r.value.trim()))
+
 // Required values per type (zod allows empty strings so drafts can be saved).
 function filled(type: NodeType, d: Record<string, unknown>) {
   switch (type) {
@@ -167,7 +171,7 @@ function filled(type: NodeType, d: Record<string, unknown>) {
     case "condition":
       return (d.rules as { field: string }[]).length > 0 && (d.rules as { field: string }[]).every((r) => /^[a-z_]+\.[a-z_]/.test(r.field))
     case "send_email":
-      return (!!d.template_id || (!!d.subject && !!d.body)) && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z0-9_.]+\}$/.test(String(d.to)))
+      return (!!d.template_id || (!!d.subject && !!d.body)) && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z0-9_.]+\}$/i.test(String(d.to)))
     case "add_tag":
     case "remove_tag":
       return !!d.tag
@@ -181,10 +185,10 @@ function filled(type: NodeType, d: Record<string, unknown>) {
     case "delete_record":
       return !!d.object
     case "for_each":
-      return !!d.object
+      return !!d.object && rulesFilled(d.rules)
     case "find_record":
     case "aggregate":
-      return !!d.object && (d.op === undefined || d.op === "count" || !!d.field)
+      return !!d.object && rulesFilled(d.rules) && (d.op === undefined || d.op === "count" || !!d.field)
     case "wait":
       return d.mode !== "until" || !!d.until
     case "send_form_link":

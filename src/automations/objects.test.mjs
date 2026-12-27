@@ -53,3 +53,13 @@ test("searching reaches one relation further, loaded with the rows and filtered 
     for (const f of def(k).fields) assert.ok(!targets.includes(f.key), `${k}.${f.key}`)
   }
 })
+
+test("a found row: catalog fields, its related record, nothing from the trash", async () => {
+  const { searchRow } = await import("./objects.ts")
+  const list = { id: "l", name: "Crew", event_id: "e", link_token: "secret", deleted_at: null }
+  const guest = { id: "g", list_id: "l", name: "Ana", email: "a@b.de", ticket_id: "t", guest_list: list }
+  assert.deepEqual(searchRow("guest", ["guest_list"], guest), { id: "g", list_id: "l", name: "Ana", email: "a@b.de", guest_list: { id: "l", name: "Crew", event_id: "e" } })
+  assert.equal(searchRow("guest", ["guest_list"], { ...guest, guest_list: { ...list, deleted_at: "2026-12-27T10:00:00Z" } }), null) // the list is in the trash
+  assert.equal(searchRow("contact", [], { id: "c", deleted_at: "2026-12-27T10:00:00Z" }), null)
+  assert.equal(searchRow("guest", ["guest_list"], { ...guest, guest_list: null }).guest_list, null)
+})

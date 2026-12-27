@@ -428,6 +428,13 @@ export function searchPlan(o: ObjectKey, rules: { field: string; op: string; val
   return { select: ["*", ...embed].join(", "), eq, related: related.map(([, via]) => via) }
 }
 
+/** A row searchPlan() loaded, catalog fields only, with its related records; null = it or one of those is in the trash. */
+export function searchRow(o: ObjectKey, related: ObjectKey[], raw: Record<string, unknown>): Record<string, unknown> | null {
+  const of = (k: ObjectKey) => (raw[k] ?? null) as Record<string, unknown> | null
+  if (raw.deleted_at || related.some((k) => of(k)?.deleted_at)) return null
+  return { ...pickFields(o, raw), ...Object.fromEntries(related.map((k) => [k, pickFields(k, of(k))])) }
+}
+
 /** "contact.custom.level" → { object: "contact", field: "custom.level" } */
 export const splitPath = (path: string) => {
   const i = path.indexOf(".")

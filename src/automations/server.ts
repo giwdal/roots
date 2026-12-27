@@ -18,7 +18,7 @@ import { createFormLink, sendFormLink } from "@/forms/links"
 import { orgT } from "@/i18n/server"
 import { aggregate, calc, fill, Graph, MAX_EACH, NODE_DATA, next, passes, pickFirst, query, readable, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { pickCurrent } from "@/members/assign"
-import { def, objectsFor, parseRecordTrigger, pickFields, searchPlan, splitPath, type Field, type ObjectKey } from "./objects"
+import { def, objectsFor, parseRecordTrigger, pickFields, searchPlan, searchRow, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
 type Db = ReturnType<typeof createAdminClient>
@@ -164,10 +164,8 @@ async function step(db: Db, run: Run) {
             contact_id: d.object === "contact" ? String(item.id) : typeof item.contact_id === "string" ? item.contact_id : run.contact_id,
             context: { ...((run.context as Row) ?? {}), steps: { ...steps, [key]: item }, loop: run.id } as NonNullable<Json>,
           }))
-          for (let i = 0; i < rows.length; i += 500) {
-            const { error } = await db.from("workflow_runs").insert(rows.slice(i, i + 500))
-            if (error) throw new Error(error.message)
-          }
+          const { error } = await db.from("workflow_runs").insert(rows) // one statement: all runs start or none
+          if (error) throw new Error(error.message)
         }
         log.push({ at, node: node.id, type, ok: true, note: `${picked.length} of ${items.length} started${items.length > picked.length ? " (limit)" : ""}` })
       } catch (e) {
@@ -314,9 +312,7 @@ export async function dataStep(db: Db, orgId: string, d: Record<string, unknown>
   for (const [column, id] of plan.eq) q = q.eq(column as "id", id)
   const { data, error } = await q
   if (error) throw new Error(error.message)
-  const rows = ((data ?? []) as Row[])
-    .filter((r) => !r.deleted_at && !plan.related.some((k) => (r[k] as Row | null)?.deleted_at)) // nor what belongs to something in the trash
-    .map((r): Row => ({ ...pickFields(object, r)!, ...Object.fromEntries(plan.related.map((k) => [k, pickFields(k, r[k] as Row | null)])) }))
+  const rows = ((data ?? []) as Row[]).map((r) => searchRow(object, plan.related, r)).filter((r) => r !== null)
   const hits = query(rows, object, rules, ctx)
   if (d.op !== undefined) return { value: aggregate(hits, d.op as "count", String(d.field ?? "").replace(`${object}.`, "")), count: hits.length }
   if (d.all) return sortRows(hits, String(d.sort ?? "").replace(`${object}.`, ""), d.dir === "asc" ? "asc" : "desc").map((r) => ({ ...r, __object: object }))

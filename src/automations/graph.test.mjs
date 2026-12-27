@@ -117,6 +117,7 @@ it("for each: needs an object, limit at most 1000", () => {
 it("send_email goes to a step's address, also with the editor's ids (digits)", () => {
   const g = (to) => ({ ...good, nodes: good.nodes.map((x) => (x.id === "m" ? n("m", "send_email", { to, subject: "a", body: "b" }) : x)) })
   assert.deepEqual(validate(g("{step_for_each_ab12cd34.email}")), [])
+  assert.deepEqual(validate(g("{step_forEach.email}")), []) // ids from the API / imports
   assert.deepEqual(validate(g("{contact.email}")), [])
   assert.deepEqual(validate(g("{a b}")).map((p) => p.key), ["incomplete"])
 })
@@ -146,4 +147,18 @@ it("texts for people show dates readable, everything else stays", async () => {
   const trace = await simulate(g, { event: { starts_at: "2026-12-31T22:30:00+00:00" } }, undefined, 100, show)
   assert.equal(trace[1].preview.text, "31.12.2026, 23:30")
   assert.equal(trace[2].preview.value, "2026-12-31T22:30:00+00:00")
+})
+
+it("data steps: a rule without a field or value is incomplete (an empty value would match records without one)", () => {
+  const g = (type, rules, extra) => ({ nodes: [n("t", "trigger", { event: "event.cancelled" }), n("f", type, { object: "guest", rules, ...extra }), n("m", "add_tag", { tag: "x" })], edges: [e("t", "f"), e("f", "m")] })
+  const keys = (...a) => validate(g(...a)).map((p) => p.key)
+  const rule = (field, value, op = "eq") => ({ field, op, value })
+  for (const type of ["for_each", "find_record"]) {
+    assert.deepEqual(keys(type, [rule("guest.guest_list.event_id", "")]), ["incomplete"], type)
+    assert.deepEqual(keys(type, [rule("guest.name", "  ")]), ["incomplete"], type)
+    assert.deepEqual(keys(type, [rule("guest.", "x")]), ["incomplete"], type)
+    assert.deepEqual(keys(type, [rule("guest.guest_list.event_id", "{event.id}"), rule("guest.email", "", "not_empty"), rule("guest.note", "", "empty")]), [], type)
+    assert.deepEqual(keys(type, []), [], type)
+  }
+  assert.deepEqual(keys("aggregate", [rule("guest.name", "")], { op: "count" }), ["incomplete"])
 })

@@ -395,13 +395,45 @@ export const OPS_FOR: Record<Kind, (typeof OPS)[number][]> = {
   link: ["eq", "neq", "empty", "not_empty"],
 }
 
-/** An object's fields for searching: its catalog fields plus its relations as links ("membership.contact_id"). */
-export const searchFields = (o: ObjectKey): Field[] => [
-  ...def(o).fields,
-  ...Object.entries(def(o).relations ?? {})
-    .filter(([col]) => !def(o).fields.some((f) => f.key === col))
-    .map(([col, target]) => ({ key: col, kind: "link" as const, target })),
-]
+/**
+ * An object's fields for searching: its catalog fields plus its relations as links ("membership.contact_id"), also
+ * those of a related object ("guest_list.event_id": the guests of an event, whatever their list).
+ */
+export const searchFields = (o: ObjectKey): Field[] => {
+  const relations = Object.entries(def(o).relations ?? {}) as [string, ObjectKey][]
+  return [
+    ...def(o).fields,
+    ...relations.filter(([col]) => !def(o).fields.some((f) => f.key === col)).map(([col, target]) => ({ key: col, kind: "link" as const, target })),
+    ...relations
+      .filter(([, via]) => via !== o)
+      .flatMap(([, via]) => Object.entries(def(via).relations ?? {}).map(([col, target]) => ({ key: `${via}.${col}`, kind: "link" as const, target }))),
+  ]
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+/**
+ * What a search asks the database for (rule values already filled): the related objects its rules look at, loaded with
+ * the rows under their object's name, and "is this id" rules as filters – the API returns at most 1000 rows per
+ * request, so matching those in code alone would miss records. All other rules are checked in code (query()).
+ */
+export function searchPlan(o: ObjectKey, rules: { field: string; op: string; value: string }[]) {
+  const fields = searchFields(o)
+  const eq = rules.flatMap((r): [string, string][] => {
+    const { object, field } = splitPath(r.field)
+    const f = object === o && fields.find((x) => x.key === field)
+    return f && (f.kind === "link" || f.kind === "ref") && r.op === "eq" && UUID.test(r.value.trim()) ? [[field, r.value.trim()]] : []
+  })
+  const related = (Object.entries(def(o).relations ?? {}) as [string, ObjectKey][]).filter(([, via]) => via !== o && rules.some((r) => r.field.startsWith(`${o}.${via}.`)))
+  const embed = related.map(([col, via]) => `${via}:${def(via).table}!${col}${eq.some(([f]) => f.startsWith(`${via}.`)) ? "!inner" : ""}(*)`)
+  return { select: ["*", ...embed].join(", "), eq, related: related.map(([, via]) => via) }
+}
+
+/** A row searchPlan() loaded, catalog fields only, with its related records; null = it or one of those is in the trash. */
+export function searchRow(o: ObjectKey, related: ObjectKey[], raw: Record<string, unknown>): Record<string, unknown> | null {
+  const of = (k: ObjectKey) => (raw[k] ?? null) as Record<string, unknown> | null
+  if (raw.deleted_at || related.some((k) => of(k)?.deleted_at)) return null
+  return { ...pickFields(o, raw), ...Object.fromEntries(related.map((k) => [k, pickFields(k, of(k))])) }
+}
 
 /** "contact.custom.level" → { object: "contact", field: "custom.level" } */
 export const splitPath = (path: string) => {

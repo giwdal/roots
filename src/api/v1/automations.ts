@@ -92,7 +92,7 @@ export const endpoints: Endpoint[] = [
         operators: { all: OPS, by_field_kind: OPS_FOR },
         templates: templates ?? [],
         ...(objects ? { objects } : {}),
-        placeholders: "Texts can use {object.field} (e.g. {contact.first_name}, {event.title}) and {now.date}. Dates in values: today, today+10, today-1m, {membership.ends_on}+30d. Edges: { source, target, sourceHandle: 'yes'|'no' for conditions }.",
+        placeholders: "Texts can use {object.field} (e.g. {contact.first_name}, {event.title}) and {now.date}. In rules of data steps (find_record, aggregate, for_each) fields are {object}.{field} of the searched object, its relations (guest.list_id) and the relations of a related object (guest.guest_list.event_id = {event.id}: all guests of an event). Dates in values: today, today+10, today-1m, {membership.ends_on}+30d. Edges: { source, target, sourceHandle: 'yes'|'no' for conditions }.",
       }
     },
   }),

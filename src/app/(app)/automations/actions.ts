@@ -1,12 +1,12 @@
 "use server"
 
 import { redirect } from "next/navigation"
-import { getT } from "@/i18n/server"
+import { getT, orgT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
 import { requirePerm } from "@/lib/context"
 import type { Json } from "@/lib/supabase/types"
 import { back } from "@/lib/back"
-import { Graph, GraphInput, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
+import { Graph, GraphInput, readable, simulate, triggerOf, validate, type TraceStep } from "@/automations/graph"
 import { def, OBJECTS, objectsFor, parseRecordTrigger, type ObjectKey } from "@/automations/objects"
 import { contextForEvent, dataStep, scheduleNext, templatesInOrg } from "@/automations/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -202,7 +202,7 @@ export async function testRun(input: { eventId: string; graph: unknown; picks?: 
   // Only data the tester may see anyway (person data needs crm.view, memberships members.view …).
   const data = Object.fromEntries(Object.entries(full).filter(([k]) => !(k in OBJECTS) || ctx.can(`${OBJECTS[k as ObjectKey].module}.view`)))
   // Data steps really read (search/count, nothing changes), so later steps see real results.
-  const trace = await simulate(parsed.data, data, (_node, d, c) => dataStep(db, ctx.org.id, d, c))
+  const trace = await simulate(parsed.data, data, (_node, d, c) => dataStep(db, ctx.org.id, d, c), undefined, readable((await orgT(ctx.org.id)).date))
   return { trace, data }
 }
 

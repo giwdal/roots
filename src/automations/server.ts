@@ -15,9 +15,10 @@ import { syncTickets } from "@/guestlists/server"
 import { contactVars, memberVars, renderMail } from "@/email/render"
 import { recipient } from "./recipient"
 import { createFormLink, sendFormLink } from "@/forms/links"
-import { aggregate, calc, fill, Graph, NODE_DATA, next, passes, pickFirst, query, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
+import { orgT } from "@/i18n/server"
+import { aggregate, calc, fill, Graph, MAX_EACH, NODE_DATA, next, passes, pickFirst, query, readable, sortRows, stepKey, templateIdsOf, test, triggerOf, waitMs, type GraphNode, type NodeData, type NodeType } from "./graph"
 import { pickCurrent } from "@/members/assign"
-import { def, objectsFor, parseRecordTrigger, pickFields, splitPath, type Field, type ObjectKey } from "./objects"
+import { def, objectsFor, parseRecordTrigger, pickFields, searchPlan, searchRow, splitPath, type Field, type ObjectKey } from "./objects"
 import { berlinDay, dateMatchesSince, nextRun, resolveDate, type Schedule } from "./schedule"
 
 type Db = ReturnType<typeof createAdminClient>
@@ -153,7 +154,7 @@ async function step(db: Db, run: Run) {
         const d = data as NodeData<"for_each">
         const items = (await dataStep(db, run.org_id, { ...d, all: true }, ctx)) as Row[]
         const after = next(g, node.id)
-        const picked = items.slice(0, Math.min(d.limit, 200))
+        const picked = items.slice(0, Math.min(d.limit, MAX_EACH))
         if (after && picked.length) {
           const key = stepKey(node.id)
           const rows = picked.map((item) => ({
@@ -163,7 +164,7 @@ async function step(db: Db, run: Run) {
             contact_id: d.object === "contact" ? String(item.id) : typeof item.contact_id === "string" ? item.contact_id : run.contact_id,
             context: { ...((run.context as Row) ?? {}), steps: { ...steps, [key]: item }, loop: run.id } as NonNullable<Json>,
           }))
-          const { error } = await db.from("workflow_runs").insert(rows)
+          const { error } = await db.from("workflow_runs").insert(rows) // one statement: all runs start or none
           if (error) throw new Error(error.message)
         }
         log.push({ at, node: node.id, type, ok: true, note: `${picked.length} of ${items.length} started${items.length > picked.length ? " (limit)" : ""}` })
@@ -297,16 +298,22 @@ export async function contextForEvent(db: Db, orgId: string, event: { type: stri
 /**
  * Find record / count & calculate: rows of the object (org only, catalog fields), filtered by the step's rules
  * (values may use the run: "{contact.id}", "today-90"), then the first by sort, or the aggregate as { value }.
- * Read only (also used by the test run). ponytail: up to 5000 rows per object; filter in SQL if orgs grow past it.
+ * Read only (also used by the test run). Ids are matched in the database, other rules in code (searchPlan()).
+ * ponytail: at most 1000 rows come back per search (the API's limit); page through them if a search needs more.
  */
 export async function dataStep(db: Db, orgId: string, d: Record<string, unknown>, ctx: Row) {
   const object = String(d.object) as ObjectKey
   const table = def(object)?.table
   if (!table) throw new Error(`unknown object ${d.object}`)
-  const { data, error } = await db.from(table as "contacts").select("*").eq("org_id", orgId).limit(5000)
+  const rules = (d.rules ?? []) as Parameters<typeof query>[2]
+  const plan = searchPlan(object, rules.map((r) => ({ ...r, value: fill(r.value, ctx) })))
+  let q = db.from(table as "contacts").select(plan.select as "*").eq("org_id", orgId)
+  if (def(object).remove === "soft") q = q.is("deleted_at", null)
+  for (const [column, id] of plan.eq) q = q.eq(column as "id", id)
+  const { data, error } = await q
   if (error) throw new Error(error.message)
-  const rows = ((data ?? []) as Row[]).filter((r) => !r.deleted_at).map((r) => pickFields(object, r)!)
-  const hits = query(rows, object, (d.rules ?? []) as never, ctx)
+  const rows = ((data ?? []) as Row[]).map((r) => searchRow(object, plan.related, r)).filter((r) => r !== null)
+  const hits = query(rows, object, rules, ctx)
   if (d.op !== undefined) return { value: aggregate(hits, d.op as "count", String(d.field ?? "").replace(`${object}.`, "")), count: hits.length }
   if (d.all) return sortRows(hits, String(d.sort ?? "").replace(`${object}.`, ""), d.dir === "asc" ? "asc" : "desc").map((r) => ({ ...r, __object: object }))
   const first = pickFirst(hits, String(d.sort ?? "").replace(`${object}.`, ""), d.dir === "asc" ? "asc" : "desc")
@@ -367,8 +374,9 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
         mail = renderMail(tpl, { ...ctx.payload, ...contactVars(contact as never, ctx.org.name), ...memberVars(person as never) } as never, { org: ctx.org.name })
       } else {
         const esc = (x: string) => x.replace(/[&<>"]/g, (y) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[y]!)
-        const html = fill(String(d.body), ctx, esc)
-        mail = { subject: fill(String(d.subject), ctx).slice(0, 200), html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }
+        const show = readable((await orgT(run.org_id)).date)
+        const html = fill(String(d.body), ctx, (x) => esc(show(x)))
+        mail = { subject: fill(String(d.subject), ctx, show).slice(0, 200), html, text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }
       }
       const ok = await sendOrgEmail(run.org_id, { to, ...mail }, { kind: "workflow", entity: "workflows", entityId: run.workflow_id })
       if (!ok) throw new Error("no email provider connected")
@@ -419,7 +427,7 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
       const { error } = await db.rpc("emit_event", {
         p_org: run.org_id,
         p_type: "workflow.notified",
-        p_payload: { workflow_id: run.workflow_id, text: fill(String(d.text), ctx).slice(0, 500), contact_id: contact?.id ?? null } as NonNullable<Json>,
+        p_payload: { workflow_id: run.workflow_id, text: fill(String(d.text), ctx, readable((await orgT(run.org_id)).date)).slice(0, 500), contact_id: contact?.id ?? null } as NonNullable<Json>,
         p_subject_table: "workflows",
         p_subject_id: run.workflow_id,
       })
@@ -438,7 +446,7 @@ async function act(db: Db, run: Run, node: GraphNode, type: NodeType, d: Record<
     case "telegram": {
       const secret = await getSecret(run.org_id, "telegram")
       if (!secret?.botToken) throw new Error("telegram bot not connected")
-      await tg(secret.botToken, "sendMessage", { chat_id: Number(d.chat_id), text: fill(String(d.text), ctx).slice(0, 4000) })
+      await tg(secret.botToken, "sendMessage", { chat_id: Number(d.chat_id), text: fill(String(d.text), ctx, readable((await orgT(run.org_id)).date)).slice(0, 4000) })
       return
     }
   }
@@ -587,7 +595,7 @@ async function finish(db: Db, run: Run, log: LogEntry[], patch: { status: string
 
 /**
  * A run failed: tell the people who manage automations (event automation.failed), at most once per workflow and day
- * – with how many runs failed since – so a "for each" over 200 records doesn't send 200 notifications.
+ * – with how many runs failed since – so a "for each" over 1000 records doesn't send 1000 notifications.
  */
 async function failed(db: Db, run: Run, error: string) {
   const since = new Date(Date.now() - 86_400_000).toISOString()

@@ -2,6 +2,7 @@
 // the node catalog, validation and walking the graph. Pure (node --test: graph.test.mjs); the canvas, the server
 // actions, the API and the worker all use it, and export/import is just this JSON.
 import { z } from "zod"
+import type { T } from "../i18n/translate.ts"
 import { berlinDay, resolveDate } from "./schedule.ts"
 
 export const DATA_STEPS = ["find_record", "aggregate", "for_each"] as const // read only: they put a result into the run (for_each: one run per record)
@@ -9,6 +10,7 @@ export const ACTIONS = ["send_email", "add_tag", "remove_tag", "set_field", "cre
 export const NODE_TYPES = ["trigger", "condition", "wait", ...DATA_STEPS, ...ACTIONS] as const
 export type NodeType = (typeof NODE_TYPES)[number]
 export const OPS = ["eq", "neq", "contains", "not_contains", "gt", "gte", "lt", "lte", "empty", "not_empty"] as const
+export const MAX_EACH = 1000 // records one "for each" may start runs for
 export const WAIT_UNITS = ["minutes", "hours", "days"] as const
 
 const text = (max: number) => z.string().max(max)
@@ -46,14 +48,14 @@ export const NODE_DATA = {
     dir: z.enum(["asc", "desc"]).default("desc"),
     label: text(60).default(""),
   }),
-  // For each matching record (sorted, at most `limit`, max 200): its own run from the next step on, the record as this
+  // For each matching record (sorted, at most `limit`, max 1000): its own run from the next step on, the record as this
   // step's result. The current run ends here; no "for each" inside such a run (no loops in loops).
   for_each: z.object({
     object: text(40),
     rules: z.array(z.object({ field: text(100), op: z.enum(OPS), value: text(500).default("") })).max(20).default([]),
     sort: text(100).default(""),
     dir: z.enum(["asc", "desc"]).default("asc"),
-    limit: z.number().int().min(1).max(200).default(50),
+    limit: z.number().int().min(1).max(MAX_EACH).default(50),
     label: text(60).default(""),
   }),
   // Count / sum / average / min / max over the records that match.
@@ -165,7 +167,7 @@ function filled(type: NodeType, d: Record<string, unknown>) {
     case "condition":
       return (d.rules as { field: string }[]).length > 0 && (d.rules as { field: string }[]).every((r) => /^[a-z_]+\.[a-z_]/.test(r.field))
     case "send_email":
-      return (!!d.template_id || (!!d.subject && !!d.body)) && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z_.]+\}$/.test(String(d.to)))
+      return (!!d.template_id || (!!d.subject && !!d.body)) && (!d.to || /^[^@\s{}]+@[^@\s]+\.[^@\s]+$|^\{[a-z0-9_.]+\}$/.test(String(d.to)))
     case "add_tag":
     case "remove_tag":
       return !!d.tag
@@ -348,7 +350,16 @@ export const fill = (template: string, ctx: Record<string, unknown>, escape = (s
     return v == null || typeof v === "object" ? m : escape(String(v))
   })
 
+/** For fill() in texts people read: a date or timestamp value in the org's language (Berlin time), the rest as it is. */
+export const readable = (date: T["date"]) => (s: string) => {
+  const m = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}\S*)?$/.exec(s)
+  if (!m || Number.isNaN(Date.parse(s))) return s
+  return date(s, m[1] ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" })
+}
+
 // ---------- test run ----------
+
+const READ_BY_PEOPLE = new Set<NodeType>(["send_email", "notify_team", "telegram"])
 
 export type TraceStep = {
   node: string
@@ -365,6 +376,7 @@ export async function simulate(
   ctx: Record<string, unknown>,
   lookup?: (node: GraphNode, d: Record<string, unknown>, ctx: Record<string, unknown>) => Promise<unknown>,
   maxSteps = 100,
+  show = (s: string) => s, // how values look in texts for people (readable())
 ): Promise<TraceStep[]> {
   const trace: TraceStep[] = []
   const trigger = triggerOf(g)
@@ -382,7 +394,8 @@ export async function simulate(
       node = next(g, node.id, yes ? "yes" : "no")
       continue
     }
-    const step: TraceStep = { node: node.id, type: node.type }
+    const type = node.type
+    const step: TraceStep = { node: node.id, type }
     if (node.type === "find_record" || node.type === "aggregate" || node.type === "for_each") {
       // Data steps really read (for each: the test follows the first record) (nothing is changed), so later steps can be tested with the result.
       const result = lookup ? await lookup(node, d, ctx) : null
@@ -393,7 +406,7 @@ export async function simulate(
       step.preview = Object.fromEntries(
         Object.entries(d)
           .filter(([, v]) => typeof v === "string")
-          .map(([k, v]) => [k, k === "field" ? String(v) : fill(String(v), ctx)]),
+          .map(([k, v]) => [k, k === "field" ? String(v) : fill(String(v), ctx, READ_BY_PEOPLE.has(type) ? show : undefined)]),
       )
     trace.push(step)
     node = next(g, node.id)

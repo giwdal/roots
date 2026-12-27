@@ -6098,7 +6098,7 @@
     "dateWhich": "Which date",
     "eachOf": "Each",
     "eachLimit": "At most",
-    "eachHint": "Starts its own run for every match from the next step on – the match is available there as the result (e.g. to email each person). At most 200 per run; no further “For each” inside such a run.",
+    "eachHint": "Starts its own run for every match from the next step on – the match is available there as the result (e.g. to email each person). At most 1000 per run; no further “For each” inside such a run.",
     "valuesHint": "Calculate: numbers {x}+1, {x}*3, floor({x}/100) · dates today+6m, {x}+2q (quarters), quarterend(today), max({x}, today)+6m",
     "activeSwitch": "Switch the automation on or off",
     "backToList": "Back to automations",

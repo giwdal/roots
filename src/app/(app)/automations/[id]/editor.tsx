@@ -43,7 +43,7 @@ import { ActionsMenu, MenuSubmit } from "@/components/actions-menu"
 import { useT } from "@/i18n/client"
 import { usePhone } from "@/lib/use-phone"
 import { cn } from "@/lib/utils"
-import { ACTIONS, DATA_STEPS, stepKey, triggerKey, validate, WAIT_UNITS, GraphInput, type Graph, type NodeType, type TraceStep } from "@/automations/graph"
+import { ACTIONS, DATA_STEPS, MAX_EACH, stepKey, triggerKey, validate, WAIT_UNITS, GraphInput, type Graph, type NodeType, type TraceStep } from "@/automations/graph"
 import { creatableFor, deletableFor, def, OBJECTS, searchFields, objectsFor, OPS_FOR, parseRecordTrigger, SCHEDULE_OBJECTS, splitPath, writableFor, type Field, type Kind, type ObjectKey, type RefList } from "@/automations/objects"
 import { SegmentGroup, Segment } from "@/components/choice"
 import { saveStepAsTemplate, saveWorkflow, setActiveAction, testPickers, testRun, testSamples, type TestPicker } from "../actions"
@@ -85,7 +85,7 @@ function fieldsOf(o: string, options: EditorOptions, label: (k: string) => strin
       : fieldsOf(step.object, options, label, write, search)
   if (!o || !isObject(o)) return []
   if (search && !write)
-    return searchFields(o).map((f) => ({ ...f, label: f.kind === "link" ? label(`automations.objects.${f.target}`) : label(`automations.fields.${o}.${f.key}`) }))
+    return searchFields(o).map((f) => ({ ...f, label: f.kind === "link" ? [...f.key.split(".").slice(0, -1), f.target].map((k) => label(`automations.objects.${k}`)).join(" › ") : label(`automations.fields.${o}.${f.key}`) }))
   const base = def(o).fields.filter((f) => !write || f.write).map((f) => ({ ...f, label: label(`automations.fields.${o}.${f.key}`) }))
   const custom = (options.customFields[o] ?? []).map((f) => ({
     key: `custom.${f.key}`,
@@ -1575,7 +1575,7 @@ function DataStepForm({ type, d, options, trigger, extra = [], canEdit, onChange
           {type === "for_each" && (
             <label className="flex items-center gap-2 text-sm">
               {t("automations.eachLimit")}
-              <Input type="number" min={1} max={200} value={Number(d.limit ?? 50)} disabled={!canEdit} onChange={(e) => onChange({ limit: Math.max(1, Math.min(200, Number(e.target.value) || 1)) })} className="w-24" />
+              <Input type="number" min={1} max={MAX_EACH} value={Number(d.limit ?? 50)} disabled={!canEdit} onChange={(e) => onChange({ limit: Math.max(1, Math.min(MAX_EACH, Number(e.target.value) || 1)) })} className="w-24" />
             </label>
           )}
           <p className="text-xs text-muted-foreground">{t(type === "aggregate" ? "automations.aggHint" : type === "for_each" ? "automations.eachHint" : "automations.findHint")}</p>

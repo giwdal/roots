@@ -107,9 +107,43 @@ it("layout: missing positions by distance from the trigger, given ones kept", ()
   assert.deepEqual(GraphInput.parse({ nodes: [{ id: "t", type: "trigger", data: {} }], edges: [] }).nodes[0].position, { x: 0, y: 0 })
 })
 
-it("for each: needs an object, limit at most 200", () => {
+it("for each: needs an object, limit at most 1000", () => {
   const g = (data) => ({ nodes: [n("t", "trigger", { event: "event.cancelled" }), n("f", "for_each", data), n("m", "send_email", { subject: "Abgesagt", body: "x" })], edges: [e("t", "f"), e("f", "m")] })
-  assert.deepEqual(validate(g({ object: "guest", limit: 100 })), [])
+  assert.deepEqual(validate(g({ object: "guest", limit: 1000 })), [])
   assert.deepEqual(validate(g({ object: "" })).map((p) => p.key), ["incomplete"])
-  assert.deepEqual(validate(g({ object: "guest", limit: 500 })).map((p) => p.key), ["incomplete"])
+  assert.deepEqual(validate(g({ object: "guest", limit: 1001 })).map((p) => p.key), ["incomplete"])
+})
+
+it("send_email goes to a step's address, also with the editor's ids (digits)", () => {
+  const g = (to) => ({ ...good, nodes: good.nodes.map((x) => (x.id === "m" ? n("m", "send_email", { to, subject: "a", body: "b" }) : x)) })
+  assert.deepEqual(validate(g("{step_for_each_ab12cd34.email}")), [])
+  assert.deepEqual(validate(g("{contact.email}")), [])
+  assert.deepEqual(validate(g("{a b}")).map((p) => p.key), ["incomplete"])
+})
+
+it("search over a relation of a relation: guests of an event, whatever the list", async () => {
+  const { query } = await import("./graph.ts")
+  const rows = [
+    { id: "a", list_id: "crew", guest_list: { event_id: "e1" } },
+    { id: "b", list_id: "dj", guest_list: { event_id: "e1" } },
+    { id: "c", list_id: "press", guest_list: { event_id: "e2" } },
+    { id: "d", list_id: "always", guest_list: { event_id: null } },
+  ]
+  const of = (run) => query(rows, "guest", [{ field: "guest.guest_list.event_id", op: "eq", value: "{event.id}" }], run).map((r) => r.id)
+  assert.deepEqual(of({ event: { id: "e1" } }), ["a", "b"])
+  assert.deepEqual(of({ event: null }), []) // no event in the run: nobody, never everybody
+})
+
+it("texts for people show dates readable, everything else stays", async () => {
+  const { readable, simulate } = await import("./graph.ts")
+  const { createT } = await import("../i18n/translate.ts")
+  const show = readable(createT("de", {}).date)
+  assert.equal(show("2026-12-31T22:30:00+00:00"), "31.12.2026, 23:30") // Berlin
+  assert.equal(show("2026-12-31"), "31.12.2026")
+  assert.equal(show("Session 2026-12-31"), "Session 2026-12-31")
+  assert.equal(show("2026-13-99"), "2026-13-99")
+  const g = { nodes: [n("t", "trigger", { event: "event.cancelled" }), n("m", "notify_team", { text: "{event.starts_at}" }), n("s", "set_field", { field: "event.custom.x", value: "{event.starts_at}" })], edges: [e("t", "m"), e("m", "s")] }
+  const trace = await simulate(g, { event: { starts_at: "2026-12-31T22:30:00+00:00" } }, undefined, 100, show)
+  assert.equal(trace[1].preview.text, "31.12.2026, 23:30")
+  assert.equal(trace[2].preview.value, "2026-12-31T22:30:00+00:00")
 })

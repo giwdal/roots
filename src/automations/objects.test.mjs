@@ -35,3 +35,21 @@ test("form answers: flat person fields, custom, membership without bank details,
   const row = { id: "s", status: "new", data: { contact: { first_name: "Ana" }, custom: { level: "pro" }, membership: { type_id: "t", starts_on: null, iban: "DE02120300000000202051", bic: "X" }, consents: [{ label: "AGB", accepted: true }, { label: "News", accepted: false }] } }
   assert.deepEqual(pickFields("submission", row).answers, { first_name: "Ana", custom: { level: "pro" }, membership: { type_id: "t", starts_on: null, iban: "DE02…2051" }, consents: ["AGB"] })
 })
+
+test("searching reaches one relation further, loaded with the rows and filtered in the database", async () => {
+  const { def, searchFields, searchPlan } = await import("./objects.ts")
+  assert.deepEqual(searchFields("guest").find((f) => f.key === "guest_list.event_id"), { key: "guest_list.event_id", kind: "link", target: "event" })
+  const E = "11111111-1111-4111-8111-111111111111"
+  const rule = (field, value, op = "eq") => ({ field, op, value })
+  // The relation is loaded; an id is matched in the database (inner join), the rest in code.
+  assert.deepEqual(searchPlan("guest", [rule("guest.guest_list.event_id", E), rule("guest.email", "", "not_empty")]), { select: "*, guest_list:guest_lists!list_id!inner(*)", eq: [["guest_list.event_id", E]], related: ["guest_list"] })
+  assert.deepEqual(searchPlan("guest", [rule("guest.list_id", E)]), { select: "*", eq: [["list_id", E]], related: [] })
+  // Unfilled placeholders and unknown fields never reach the database.
+  assert.deepEqual(searchPlan("guest", [rule("guest.guest_list.event_id", "{event.id}"), rule("guest.secret", E)]), { select: "*, guest_list:guest_lists!list_id(*)", eq: [], related: ["guest_list"] })
+  // The related record sits under its object's name: no field may have that name, no two relations the same target.
+  for (const k of Object.keys(OBJECTS)) {
+    const targets = Object.values(def(k).relations ?? {})
+    assert.equal(new Set(targets).size, targets.length, k)
+    for (const f of def(k).fields) assert.ok(!targets.includes(f.key), `${k}.${f.key}`)
+  }
+})

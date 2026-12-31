@@ -9,6 +9,7 @@ import { checkElements, PURPOSES, readElements, type Purpose } from "@/forms/ele
 import { confirmProblem } from "@/forms/confirm"
 import { saveTemplate } from "@/email/event-mail"
 import { createFormLink, sendFormLink } from "@/forms/links"
+import { confirmForPerson } from "@/forms/public"
 import { acceptSubmission as accept, insertForm } from "@/forms/server"
 import { getT } from "@/i18n/server"
 import { dbError } from "@/i18n/translate"
@@ -144,6 +145,15 @@ export async function acceptSubmission(fd: FormData) {
   if (r === "not_allowed") back(here, { error: t("errors.not_allowed") })
   deliverSoon()
   back(here, { ok: t("forms.accepted") })
+}
+
+/** "Übernehmen" on an unconfirmed submission: the team confirms in the person's place. */
+export async function confirmForPersonAction(fd: FormData) {
+  const { ctx, t } = await manager()
+  const back_ = String(fd.get("back") ?? "")
+  const here = back_.startsWith("/forms/") ? back_ : PATH
+  const r = await confirmForPerson(ctx.org.id, str(fd, "id", 36) ?? "", () => ctx.can("members.manage"))
+  back(here, r === "ok" ? { ok: t("forms.takenOver") } : { error: t(r === "not_allowed" ? "errors.not_allowed" : "forms.takeOverFailed") })
 }
 
 export async function rejectSubmission(fd: FormData) {

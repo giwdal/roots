@@ -358,11 +358,12 @@ export function Scanner({ eventId, members, saleHref, panelKey, panel, idle, sid
           actions={
             m.result === "ok" ? (
               doneActions
-            ) : m.result === "not_member" && m.contact_id ? (
+            ) : (m.result === "not_member" || m.result === "no_ticket") && m.contact_id ? (
+              // Their card (server panel) has the next step: set a membership, or sell the ticket that fits it.
               <>
                 {back}
                 <Button render={<Link href={personHref(m.contact_id)} />} nativeButton={false} size="lg" className={cn(big, "flex-1")} onClick={() => setLast(null)}>
-                  {t("door.screen.addMembership")}
+                  {t(m.result === "no_ticket" ? "door.screen.sellTicket" : "door.screen.addMembership")}
                 </Button>
               </>
             ) : (

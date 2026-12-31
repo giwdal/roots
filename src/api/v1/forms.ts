@@ -5,6 +5,7 @@ import { deliverSoon } from "@/events/worker"
 import { checkElements, type Element } from "@/forms/elements"
 import { CONFIRM_PLACEHOLDERS, confirmOf, confirmProblem, sendsThanks } from "@/forms/confirm"
 import { accessOf, nextOf, createFormLink, formLinkUrl, LINK_COLS, sendFormLink } from "@/forms/links"
+import { confirmForPerson } from "@/forms/public"
 import { acceptSubmission, insertForm } from "@/forms/server"
 import { defaultLocale, messages } from "@/i18n/config"
 import { createT } from "@/i18n/translate"
@@ -392,6 +393,24 @@ export const endpoints: Endpoint[] = [
       }
       if (r === "not_allowed") throw new ApiError(403, "forbidden", 'Accepting a membership application also needs the permission "members.manage".')
       deliverSoon()
+      return subOut(await getSubmission(db, orgId, params.id))
+    },
+  }),
+  endpoint({
+    method: "POST",
+    path: "/form-submissions/{id}/confirm",
+    permission: "forms.manage",
+    tag: "Forms",
+    summary: "Confirm a waiting submission for the person",
+    description:
+      "Only `pending` submissions (double opt-in, the person has not clicked the link in the mail). Does what their click does: a contact form creates/updates the contact with the form's tags, a membership form that accepts directly creates the member (needs `members.manage` too), other membership forms move to `new`. The contact's email counts as confirmed and `form.submitted` fires, so automations start.",
+    response: Submission,
+    async handler({ db, orgId, params }) {
+      await getSubmission(db, orgId, params.id)
+      const r = await confirmForPerson(orgId, params.id, async () => (await db.rpc("has_perm", { p_org: orgId, p_perm: "members.manage" })).data === true)
+      if (r === "not_pending") throw new ApiError(409, "not_pending", "This submission is not waiting for confirmation.")
+      if (r === "not_allowed") throw new ApiError(403, "forbidden", 'Confirming this membership application also needs the permission "members.manage".')
+      if (r === "failed") throw new ApiError(422, "invalid_input", "The submission could not be processed.")
       return subOut(await getSubmission(db, orgId, params.id))
     },
   }),

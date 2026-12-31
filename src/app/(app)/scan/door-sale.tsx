@@ -48,7 +48,7 @@ const subscribe = (cb: () => void) => {
 // Door sale, made for a phone/tablet at the door: tap ticket types (or a free amount), pick how they pay, done.
 // Cash asks what was given (change); QR shows the online checkout for the buyer's phone; terminal sends the amount
 // to the card reader. Both card ways poll until the provider confirms; paid tickets are let in at once.
-export function DoorSale({ eventId, initial, types, methods, provider, left, currency, settingsHref }: { eventId: string; initial?: string; types: Type[]; methods: DoorMethod[]; provider: string | null; left: number | null; currency: string; settingsHref?: string }) {
+export function DoorSale({ eventId, initial, buyer: person, types, methods, provider, left, currency, settingsHref }: { eventId: string; initial?: string; buyer?: { name: string; email: string }; types: Type[]; methods: DoorMethod[]; provider: string | null; left: number | null; currency: string; settingsHref?: string }) {
   const t = useT()
   // "SumUp-Bezahlcode", "Stripe-Bezahlcode", "SumUp-Terminal": staff see which account takes the money.
   const providerName = provider === "sumup" ? "SumUp" : provider === "stripe" ? "Stripe" : ""
@@ -63,7 +63,7 @@ export function DoorSale({ eventId, initial, types, methods, provider, left, cur
   const [free, setFree] = useState<{ amount: string; quantity: number } | null>(initial === "free" ? { amount: "", quantity: 1 } : null)
   // A custom amount = tickets of the main (first) type at that price; without types it's a plain amount.
   const mainType = types[0]
-  const [buyer, setBuyer] = useState({ name: "", email: "" })
+  const [buyer, setBuyer] = useState(person ?? { name: "", email: "" }) // the person whose card the sale was opened from
   const [editing, setEditing] = useState<number | null>(null)
   const [error, setError] = useState("")
   const [pending, start] = useTransition()

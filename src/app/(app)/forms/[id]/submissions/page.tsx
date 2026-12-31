@@ -12,7 +12,7 @@ import { getT } from "@/i18n/server"
 import { requirePerm } from "@/lib/context"
 import { loadFields } from "@/lib/custom-fields"
 import { pageParam, pageSize, param, withParams } from "@/lib/url"
-import { acceptSubmission, rejectSubmission } from "../../actions"
+import { acceptSubmission, confirmForPersonAction, rejectSubmission } from "../../actions"
 import { SubmissionBadge } from "../../badges"
 import { formHeader } from "../header"
 
@@ -79,6 +79,14 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
         <SubmitButton data-confirm={membership ? "forms.confirmAcceptMember" : "forms.confirmAccept"}>{t(membership ? "forms.acceptMember" : "forms.accept")}</SubmitButton>
       </form>
     </div>
+  )
+  // Unconfirmed (the person never clicked the mail's link): the team can confirm in their place.
+  const takeOver = sub && canManage && sub.status === "pending" && (
+    <form action={confirmForPersonAction} className="grid sm:justify-end">
+      <input type="hidden" name="id" value={sub.id} />
+      <input type="hidden" name="back" value={`${here}?edit=${sub.id}`} />
+      <SubmitButton data-confirm="forms.confirmTakeOver">{t("forms.takeOver")}</SubmitButton>
+    </form>
   )
 
   return (
@@ -147,6 +155,7 @@ export default async function SubmissionsPage({ params, searchParams }: PageProp
             ]}
           />
           {decide}
+          {takeOver}
         </UrlSheet>
       )}
     </>

@@ -120,7 +120,7 @@ export default async function DoorPage({ searchParams }: PageProps<"/scan">) {
     )
     const guest = canGuests && /^[0-9a-f-]{36}$/.test(param(sp, "guest") ?? "") ? param(sp, "guest") : undefined
     const panel = sale ? (
-      <SalePanel eventId={eventId} initial={sale} closeHref={withParams(sp, { sale: undefined })} settingsHref={settingsHref} />
+      <SalePanel eventId={eventId} initial={sale} who={who} closeHref={withParams(sp, { sale: undefined })} settingsHref={settingsHref} />
     ) : who ? (
       <PersonPanel eventId={eventId} who={who} sp={sp} />
     ) : ticket ? (
@@ -247,15 +247,21 @@ function guestRow(t: T, eventId: string, r: GuestRow, back: { tab: string; q?: s
 }
 
 // Abendkasse: sell tickets / free amounts.
-async function Sale({ eventId, settingsHref, initial }: { eventId: string; settingsHref?: string; initial?: string }) {
+async function Sale({ eventId, settingsHref, initial, who }: { eventId: string; settingsHref?: string; initial?: string; who?: string }) {
   const ctx = await getContext()
-  const [offer, stats] = await Promise.all([doorOffer(ctx.org.id, eventId), doorStats(ctx.org.id, eventId)])
+  // Opened from a person's card (`?who=`): the sale starts with their name and email, so the ticket is theirs.
+  const [offer, stats, { data: buyer }] = await Promise.all([
+    doorOffer(ctx.org.id, eventId),
+    doorStats(ctx.org.id, eventId),
+    ctx.supabase.from("contacts").select("first_name, last_name, email").eq("org_id", ctx.org.id).eq("id", who ?? "00000000-0000-0000-0000-000000000000").maybeSingle(),
+  ])
   if (!offer) return <p className="text-sm text-muted-foreground">{(await getT())("door.screen.saleUnavailable")}</p>
   return (
     <DoorSale
-      key={`${eventId}-${initial ?? ""}`}
+      key={`${eventId}-${initial ?? ""}-${who ?? ""}`}
       eventId={eventId}
       initial={initial}
+      buyer={buyer ? { name: [buyer.first_name, buyer.last_name].filter(Boolean).join(" "), email: buyer.email ?? "" } : undefined}
       types={offer.types.map((ty) => ({ ...ty, left: stats?.capacity ? null : (stats?.left[ty.id] ?? null) }))}
       methods={offer.methods}
       provider={offer.provider}
@@ -502,11 +508,16 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
   const person = member.result === "already" && justNow(member.checked_in_at) ? { ...member, result: "ok" as const } : member
   const running = person.state === "active" || person.state === "upcoming"
   const members = ctx.modules.has("members")
-  const [history, types, offer] = await Promise.all([
+  const [history, types, offer, { data: mine }, { data: forTypes }] = await Promise.all([
     doorHistory(ctx.org.id, who),
     members ? doorAssignTypes(ctx.org.id, ctx.userId, eventId, who) : [],
     members ? doorOffer(ctx.org.id, eventId) : null,
+    ctx.supabase.from("memberships").select("type_id").eq("org_id", ctx.org.id).eq("id", member.membership_id ?? "00000000-0000-0000-0000-000000000000").maybeSingle(),
+    ctx.supabase.from("ticket_types").select("id, member_types").eq("org_id", ctx.org.id).eq("event_id", eventId),
   ])
+  // No ticket yet: the tickets made for this person's membership type (all door tickets when none is), sold right here.
+  const fits = new Set((forTypes ?? []).filter((x) => mine && x.member_types?.includes(mine.type_id)).map((x) => x.id))
+  const sellable = person.result === "no_ticket" && offer?.methods.length ? offer.types.filter((x) => !fits.size || fits.has(x.id)) : null
   const clear = withParams(sp, { who: undefined, q: undefined, ok: undefined, error: undefined })
   const big = "h-14 text-base"
   // New or lost card: print it right here (the org's label printer), before or after letting them in.
@@ -544,6 +555,17 @@ async function PersonPanel({ eventId, who, sp }: { eventId: string; who: string;
               {memberClear(person) ? t("door.member.admit") : t("door.member.override")}
             </SubmitButton>
           </form>
+          </>
+        ) : sellable ? (
+          <>
+            {sellable.map((x) => (
+              <Button key={x.id} render={<Link href={withParams(sp, { sale: x.id, ok: undefined, error: undefined })} />} nativeButton={false} size="lg" className={cn(big, "flex-1")}>
+                <TicketIcon /> {x.name} · {t.money(x.price)}
+              </Button>
+            ))}
+            <Button render={<Link href={withParams(sp, { sale: "free", ok: undefined, error: undefined })} />} nativeButton={false} size="lg" variant="outline" className={big}>
+              {t("door.sale.freeAmount")}
+            </Button>
           </>
         ) : undefined
       }
@@ -784,7 +806,7 @@ async function IdlePanel({ eventId, sells, members }: { eventId: string; sells: 
   )
 }
 
-async function SalePanel({ eventId, initial, closeHref, settingsHref }: { eventId: string; initial: string; closeHref: string; settingsHref?: string }) {
+async function SalePanel({ eventId, initial, who, closeHref, settingsHref }: { eventId: string; initial: string; who?: string; closeHref: string; settingsHref?: string }) {
   const t = await getT()
   return (
     <DoorPanel
@@ -796,7 +818,7 @@ async function SalePanel({ eventId, initial, closeHref, settingsHref }: { eventI
         </Link>
       }
     >
-      <Sale eventId={eventId} settingsHref={settingsHref} initial={initial} />
+      <Sale eventId={eventId} settingsHref={settingsHref} initial={initial} who={who} />
     </DoorPanel>
   )
 }

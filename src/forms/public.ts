@@ -290,6 +290,18 @@ async function sendConfirmMail(orgId: string, form: PublicForm, s: Submission, m
 }
 
 /**
+ * The team confirms in the person's place (the mail got lost, no network at the door): exactly what the person's own
+ * click does, the address counts as confirmed too. Only waiting (`pending`) submissions.
+ */
+export async function confirmForPerson(orgId: string, id: string, canMembers: () => boolean | Promise<boolean>): Promise<"ok" | "not_pending" | "not_allowed" | "failed"> {
+  const { data } = await createAdminClient().from("form_submissions").select("confirm_token, forms(purpose, settings)").eq("org_id", orgId).eq("id", id).eq("status", "pending").maybeSingle()
+  if (!data?.confirm_token) return "not_pending"
+  // A membership form that accepts directly makes a member: that needs the right to, as accepting by hand does.
+  if (data.forms?.purpose === "membership" && (data.forms.settings as { auto_accept?: boolean } | null)?.auto_accept && !(await canMembers())) return "not_allowed"
+  return (await confirmSubmission(orgId, data.confirm_token)) ? "ok" : "failed"
+}
+
+/**
  * The person clicked "confirm" (public, token only): now the form does what it does for its purpose (contact form →
  * contact + tags, membership form with direct acceptance → member, else → waits for the board as "new"), the contact
  * counts as confirmed and form.submitted fires (DB trigger on leaving pending). The link keeps working for 30 days
